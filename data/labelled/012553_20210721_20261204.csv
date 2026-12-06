@@ -1,0 +1,13 @@
+﻿fund,start_date,end_date,label,scale,source,note
+012553,2021-07-21,2024-09-27,range,main,model,
+012553,2024-09-30,2024-11-14,up,main,model,
+012553,2024-11-15,2025-07-23,range,main,model,
+012553,2025-07-24,2025-09-24,up,main,model,
+012553,2025-09-25,2025-11-24,down,main,model,
+012553,2025-11-25,2026-01-23,up,main,model,
+012553,2026-01-26,2026-03-20,down,main,model,
+012553,2026-03-23,2026-06-30,up,main,model,
+012553,2026-07-01,2026-07-31,down,main,model,
+012553,2026-08-03,2026-09-01,up,main,model,
+012553,2026-09-02,2026-11-03,down,main,model,
+012553,2026-11-04,2026-12-04,up,main,model,

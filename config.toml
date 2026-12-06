@@ -1,0 +1,35 @@
+# trends_recogniser 設定檔
+# 這個檔案是唯一的參數來源；程式不得硬編碼這些值。
+
+[data]
+nav_output_dir = 'C:\Users\user\Desktop\Finance\codes\alipay_funds\fund_analyzer\output'
+# 資料目錄約定（相對路徑一律以專案根目錄解析；改這裡就能換資料來源）
+raw_dir = 'data/non_labelled'      # 原始淨值：<code>.csv 或 <code>_daily_nav.csv
+label_dir = 'data/labelled'        # 人手標注完成的 7 欄 gold
+candidate_dir = 'data/candidates'  # 機器預標候選（可隨時重建）
+
+[scale.main]
+min_len = 10          # up/down 硬下限（交易日數，月尺度）：< 此值 → error
+warn_len = 20         # up/down 建議長度：min_len <= n < warn_len → 只給提示，不擋存檔
+
+[scale.sub]
+min_len = 5           # 次段最短交易日數（週尺度）
+warn_len = 20         # 次段建議長度（同上；range 一律不看長度）
+
+[labeling]
+range_tol_log = 0.05        # |log(NAV_end/NAV_start)| <= 此值 視為 range（僅警告）
+boundary_tolerance_days = 5 # 評估時邊界容差
+ignore_band_days = 3        # 訓練時邊界兩側忽略帶（逐日標籤設為忽略）
+max_segments_per_year = 12  # 超過視為定義漂移（警告）
+
+[prelabel]
+hmm_states = 3
+hmm_iters = 200
+pelt_penalty = 6.0          # 以 log-return 方差歸一化的懲罰係數
+rule_windows = [20, 60]     # 斜率檢定視窗
+rule_slope_t = 2.0          # 斜率 t 值門檻
+merge_gap_days = 5          # 相鄰候選切點合併距離
+
+[training]
+window = 250                # 訓練視窗（交易日）
+stride = 20

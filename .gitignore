@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# 暫存與快取（可重建）
+data/.tmp/
+data/.cache/
+data/.autosave/
+data/in_progress/
+tmp*/
+.tmp_*/
+.dedupe/
+*.csv.bak
+
+# 可重新抓取 / 可重算的資料（不入庫；需要時用 scripts/fetch_nav.py 重抓）
+data/non_labelled/
+data/candidates/
+data/retired_raw/
+
+# 沙箱殘留
+tmpfq3me0bb/
+tmpo3fg8wp8/

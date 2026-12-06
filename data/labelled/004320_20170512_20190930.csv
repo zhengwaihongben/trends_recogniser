@@ -1,0 +1,13 @@
+﻿fund,start_date,end_date,label,scale,source,note
+004320,2017-05-12,2017-11-21,up,main,human_edited,
+004320,2017-11-22,2017-12-26,down,main,human_edited,
+004320,2017-12-27,2018-01-23,up,main,human_edited,
+004320,2018-01-24,2018-04-23,down,main,human_edited,
+004320,2018-04-24,2018-10-08,down,main,human_edited,
+004320,2018-10-09,2018-11-16,range,main,human_edited,
+004320,2018-11-19,2018-12-26,down,main,human_edited,
+004320,2018-12-27,2019-04-03,up,main,human_edited,
+004320,2019-04-04,2019-05-23,down,main,human_edited,
+004320,2019-05-24,2019-06-21,up,main,human_edited,
+004320,2019-06-24,2019-08-16,range,main,human_edited,
+004320,2019-08-19,2019-09-30,range,main,human,

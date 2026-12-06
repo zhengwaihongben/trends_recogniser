@@ -1,0 +1,12 @@
+﻿fund,start_date,end_date,label,scale,source,note
+016452,2024-01-02,2024-03-22,up,main,human_edited,
+016452,2024-03-25,2024-04-18,down,main,human_edited,
+016452,2024-04-19,2024-06-06,range,main,human_edited,
+016452,2024-06-07,2024-07-10,up,main,human_edited,
+016452,2024-07-11,2024-08-06,down,main,human_edited,
+016452,2024-08-07,2024-09-05,range,main,human_edited,
+016452,2024-09-06,2024-12-16,up,main,human,
+016452,2024-12-17,2025-02-18,range,main,human_edited,
+016452,2025-02-19,2025-04-07,down,main,human_edited,
+016452,2025-04-08,2025-10-28,up,main,human_edited,
+016452,2025-10-29,2025-12-05,range,main,human,
