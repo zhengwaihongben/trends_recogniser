@@ -1,0 +1,11 @@
+﻿fund,start_date,end_date,label,scale,source,note
+SH000934,2014-01-02,2014-02-18,range,main,human_edited,
+SH000934,2014-02-19,2014-03-10,down,main,human_edited,
+SH000934,2014-03-11,2014-03-19,range,main,human_edited,
+SH000934,2014-03-20,2014-04-10,up,main,human_edited,
+SH000934,2014-04-11,2014-07-18,range,main,human_edited,
+SH000934,2014-07-21,2014-08-04,up,main,human_edited,
+SH000934,2014-08-05,2014-10-24,range,main,human_edited,
+SH000934,2014-10-27,2014-11-12,up,main,human_edited,
+SH000934,2014-11-13,2014-11-18,range,main,human_edited,
+SH000934,2014-11-19,2014-12-31,up,main,human_edited,

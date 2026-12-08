@@ -12,7 +12,13 @@ from ._env import bootstrap_env_dlls
 # （詳見 trendseg/_env.py 的說明）。
 bootstrap_env_dlls()
 
-from .dataio import load_config, list_funds, load_nav, DEFAULT_OUTPUT_DIR  # noqa: E402
+from .dataio import (  # noqa: E402
+    load_config,
+    list_funds,
+    load_nav,
+    load_window_nav,
+    DEFAULT_OUTPUT_DIR,
+)
 from .labeling import (
     Issue,
     COLUMNS,

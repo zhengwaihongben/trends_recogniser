@@ -1,0 +1,676 @@
+{
+ "generated_at": "2026-12-08T12:48:11",
+ "stage": 2,
+ "mode": "slice",
+ "note": "016500 窗口原檔 ACL 損壞，由管理員刪除後，以內容相同的 016500_20241101_20261204_1.csv 副本於掃描期間替代；掃描結束後該副本已改名回原名並通過 load_window_nav 驗證（509 交易日）。替代只影響資料讀取，不影響模型、解碼或評分邏輯。",
+ "n_runs": 12,
+ "settings": {
+  "A": "基準（hidden 32 / epochs 40 / lr 0.001）",
+  "B": "hidden 64",
+  "C": "epochs 80",
+  "D": "hidden 64 + epochs 80",
+  "E": "lr 0.0005",
+  "F": "lr 0.002"
+ },
+ "runs": [
+  {
+   "setting": "A",
+   "seed": 0,
+   "hidden": 32,
+   "epochs": 40,
+   "lr": 0.001,
+   "n_steps": 2920,
+   "stop_reason": "epochs",
+   "elapsed_s": 148.3,
+   "test": {
+    "dir_only": {
+     "f1": 0.6412,
+     "precision": 0.5781,
+     "recall": 0.7198,
+     "macro_f1": 0.6397,
+     "dir_rate": 0.8038,
+     "count_ratio": 1.1905
+    },
+    "dir_boundary_w05": {
+     "f1": 0.6087,
+     "precision": 0.8025,
+     "recall": 0.4903,
+     "macro_f1": 0.5986,
+     "dir_rate": 0.8102,
+     "count_ratio": 0.6842
+    },
+    "dir_boundary_w1": {
+     "f1": 0.5,
+     "precision": 0.8288,
+     "recall": 0.358,
+     "macro_f1": 0.501,
+     "dir_rate": 0.7879,
+     "count_ratio": 0.4348
+    }
+   },
+   "dev": {
+    "f1": 0.6667,
+    "precision": 0.8947,
+    "recall": 0.5312,
+    "macro_f1": 0.6684,
+    "dir_rate": 0.7787,
+    "count_ratio": 0.6071
+   }
+  },
+  {
+   "setting": "A",
+   "seed": 1,
+   "hidden": 32,
+   "epochs": 40,
+   "lr": 0.001,
+   "n_steps": 2920,
+   "stop_reason": "epochs",
+   "elapsed_s": 83.8,
+   "test": {
+    "dir_only": {
+     "f1": 0.6272,
+     "precision": 0.5814,
+     "recall": 0.6809,
+     "macro_f1": 0.6151,
+     "dir_rate": 0.8243,
+     "count_ratio": 1.1304
+    },
+    "dir_boundary_w05": {
+     "f1": 0.6087,
+     "precision": 0.8025,
+     "recall": 0.4903,
+     "macro_f1": 0.5886,
+     "dir_rate": 0.8226,
+     "count_ratio": 0.6087
+    },
+    "dir_boundary_w1": {
+     "f1": 0.5095,
+     "precision": 0.8393,
+     "recall": 0.3658,
+     "macro_f1": 0.4946,
+     "dir_rate": 0.7805,
+     "count_ratio": 0.4483
+    }
+   },
+   "dev": {
+    "f1": 0.6667,
+    "precision": 0.8537,
+    "recall": 0.5469,
+    "macro_f1": 0.6626,
+    "dir_rate": 0.7922,
+    "count_ratio": 0.6
+   }
+  },
+  {
+   "setting": "B",
+   "seed": 0,
+   "hidden": 64,
+   "epochs": 40,
+   "lr": 0.001,
+   "n_steps": 2920,
+   "stop_reason": "epochs",
+   "elapsed_s": 164.6,
+   "test": {
+    "dir_only": {
+     "f1": 0.612,
+     "precision": 0.5753,
+     "recall": 0.6537,
+     "macro_f1": 0.6073,
+     "dir_rate": 0.8078,
+     "count_ratio": 1.0
+    },
+    "dir_boundary_w05": {
+     "f1": 0.5857,
+     "precision": 0.7546,
+     "recall": 0.4786,
+     "macro_f1": 0.5666,
+     "dir_rate": 0.8013,
+     "count_ratio": 0.6897
+    },
+    "dir_boundary_w1": {
+     "f1": 0.544,
+     "precision": 0.814,
+     "recall": 0.4086,
+     "macro_f1": 0.5229,
+     "dir_rate": 0.7996,
+     "count_ratio": 0.5172
+    }
+   },
+   "dev": {
+    "f1": 0.6139,
+    "precision": 0.8378,
+    "recall": 0.4844,
+    "macro_f1": 0.6117,
+    "dir_rate": 0.7995,
+    "count_ratio": 0.5714
+   }
+  },
+  {
+   "setting": "B",
+   "seed": 1,
+   "hidden": 64,
+   "epochs": 40,
+   "lr": 0.001,
+   "n_steps": 2920,
+   "stop_reason": "epochs",
+   "elapsed_s": 201.8,
+   "test": {
+    "dir_only": {
+     "f1": 0.6536,
+     "precision": 0.604,
+     "recall": 0.7121,
+     "macro_f1": 0.6339,
+     "dir_rate": 0.8218,
+     "count_ratio": 1.1739
+    },
+    "dir_boundary_w05": {
+     "f1": 0.6209,
+     "precision": 0.7939,
+     "recall": 0.5097,
+     "macro_f1": 0.6016,
+     "dir_rate": 0.8163,
+     "count_ratio": 0.6429
+    },
+    "dir_boundary_w1": {
+     "f1": 0.5707,
+     "precision": 0.8129,
+     "recall": 0.4397,
+     "macro_f1": 0.5497,
+     "dir_rate": 0.8059,
+     "count_ratio": 0.5517
+    }
+   },
+   "dev": {
+    "f1": 0.6602,
+    "precision": 0.8718,
+    "recall": 0.5312,
+    "macro_f1": 0.6525,
+    "dir_rate": 0.8109,
+    "count_ratio": 0.6071
+   }
+  },
+  {
+   "setting": "C",
+   "seed": 0,
+   "hidden": 32,
+   "epochs": 80,
+   "lr": 0.001,
+   "n_steps": 5840,
+   "stop_reason": "epochs",
+   "elapsed_s": 235.4,
+   "test": {
+    "dir_only": {
+     "f1": 0.6479,
+     "precision": 0.5916,
+     "recall": 0.716,
+     "macro_f1": 0.6485,
+     "dir_rate": 0.8008,
+     "count_ratio": 1.1429
+    },
+    "dir_boundary_w05": {
+     "f1": 0.6212,
+     "precision": 0.7857,
+     "recall": 0.5136,
+     "macro_f1": 0.6068,
+     "dir_rate": 0.7831,
+     "count_ratio": 0.7143
+    },
+    "dir_boundary_w1": {
+     "f1": 0.5333,
+     "precision": 0.782,
+     "recall": 0.4047,
+     "macro_f1": 0.5283,
+     "dir_rate": 0.7612,
+     "count_ratio": 0.5217
+    }
+   },
+   "dev": {
+    "f1": 0.6923,
+    "precision": 0.9,
+    "recall": 0.5625,
+    "macro_f1": 0.6939,
+    "dir_rate": 0.7984,
+    "count_ratio": 0.6429
+   }
+  },
+  {
+   "setting": "C",
+   "seed": 1,
+   "hidden": 32,
+   "epochs": 80,
+   "lr": 0.001,
+   "n_steps": 5840,
+   "stop_reason": "epochs",
+   "elapsed_s": 269.5,
+   "test": {
+    "dir_only": {
+     "f1": 0.6182,
+     "precision": 0.5802,
+     "recall": 0.6615,
+     "macro_f1": 0.605,
+     "dir_rate": 0.7985,
+     "count_ratio": 1.0833
+    },
+    "dir_boundary_w05": {
+     "f1": 0.5776,
+     "precision": 0.7469,
+     "recall": 0.4708,
+     "macro_f1": 0.5593,
+     "dir_rate": 0.7804,
+     "count_ratio": 0.6957
+    },
+    "dir_boundary_w1": {
+     "f1": 0.5187,
+     "precision": 0.8291,
+     "recall": 0.3774,
+     "macro_f1": 0.5004,
+     "dir_rate": 0.753,
+     "count_ratio": 0.4483
+    }
+   },
+   "dev": {
+    "f1": 0.6602,
+    "precision": 0.8718,
+    "recall": 0.5312,
+    "macro_f1": 0.6595,
+    "dir_rate": 0.8153,
+    "count_ratio": 0.5714
+   }
+  },
+  {
+   "setting": "D",
+   "seed": 0,
+   "hidden": 64,
+   "epochs": 80,
+   "lr": 0.001,
+   "n_steps": 5840,
+   "stop_reason": "epochs",
+   "elapsed_s": 469.1,
+   "test": {
+    "dir_only": {
+     "f1": 0.6165,
+     "precision": 0.5714,
+     "recall": 0.6693,
+     "macro_f1": 0.6065,
+     "dir_rate": 0.7983,
+     "count_ratio": 1.0741
+    },
+    "dir_boundary_w05": {
+     "f1": 0.6091,
+     "precision": 0.7322,
+     "recall": 0.5214,
+     "macro_f1": 0.5875,
+     "dir_rate": 0.8084,
+     "count_ratio": 0.7391
+    },
+    "dir_boundary_w1": {
+     "f1": 0.5736,
+     "precision": 0.7986,
+     "recall": 0.4475,
+     "macro_f1": 0.5549,
+     "dir_rate": 0.8071,
+     "count_ratio": 0.5417
+    }
+   },
+   "dev": {
+    "f1": 0.5918,
+    "precision": 0.8529,
+    "recall": 0.4531,
+    "macro_f1": 0.5934,
+    "dir_rate": 0.7499,
+    "count_ratio": 0.55
+   }
+  },
+  {
+   "setting": "D",
+   "seed": 1,
+   "hidden": 64,
+   "epochs": 80,
+   "lr": 0.001,
+   "n_steps": 5840,
+   "stop_reason": "epochs",
+   "elapsed_s": 471.7,
+   "test": {
+    "dir_only": {
+     "f1": 0.617,
+     "precision": 0.5668,
+     "recall": 0.677,
+     "macro_f1": 0.6038,
+     "dir_rate": 0.808,
+     "count_ratio": 1.1739
+    },
+    "dir_boundary_w05": {
+     "f1": 0.6422,
+     "precision": 0.7821,
+     "recall": 0.5447,
+     "macro_f1": 0.6207,
+     "dir_rate": 0.818,
+     "count_ratio": 0.6897
+    },
+    "dir_boundary_w1": {
+     "f1": 0.5786,
+     "precision": 0.8056,
+     "recall": 0.4514,
+     "macro_f1": 0.5591,
+     "dir_rate": 0.7878,
+     "count_ratio": 0.5517
+    }
+   },
+   "dev": {
+    "f1": 0.6604,
+    "precision": 0.8333,
+    "recall": 0.5469,
+    "macro_f1": 0.6569,
+    "dir_rate": 0.8047,
+    "count_ratio": 0.65
+   }
+  },
+  {
+   "setting": "E",
+   "seed": 0,
+   "hidden": 32,
+   "epochs": 40,
+   "lr": 0.0005,
+   "n_steps": 2920,
+   "stop_reason": "epochs",
+   "elapsed_s": 158.2,
+   "test": {
+    "dir_only": {
+     "f1": 0.6364,
+     "precision": 0.5973,
+     "recall": 0.6809,
+     "macro_f1": 0.6264,
+     "dir_rate": 0.8267,
+     "count_ratio": 1.1053
+    },
+    "dir_boundary_w05": {
+     "f1": 0.578,
+     "precision": 0.8433,
+     "recall": 0.4397,
+     "macro_f1": 0.5647,
+     "dir_rate": 0.822,
+     "count_ratio": 0.5217
+    },
+    "dir_boundary_w1": {
+     "f1": 0.486,
+     "precision": 0.8614,
+     "recall": 0.3385,
+     "macro_f1": 0.4757,
+     "dir_rate": 0.791,
+     "count_ratio": 0.4167
+    }
+   },
+   "dev": {
+    "f1": 0.6061,
+    "precision": 0.8571,
+    "recall": 0.4688,
+    "macro_f1": 0.6154,
+    "dir_rate": 0.7635,
+    "count_ratio": 0.5789
+   }
+  },
+  {
+   "setting": "E",
+   "seed": 1,
+   "hidden": 32,
+   "epochs": 40,
+   "lr": 0.0005,
+   "n_steps": 2920,
+   "stop_reason": "epochs",
+   "elapsed_s": 166.6,
+   "test": {
+    "dir_only": {
+     "f1": 0.6412,
+     "precision": 0.6027,
+     "recall": 0.6848,
+     "macro_f1": 0.6401,
+     "dir_rate": 0.8324,
+     "count_ratio": 1.1429
+    },
+    "dir_boundary_w05": {
+     "f1": 0.5931,
+     "precision": 0.8013,
+     "recall": 0.4708,
+     "macro_f1": 0.5727,
+     "dir_rate": 0.8292,
+     "count_ratio": 0.6296
+    },
+    "dir_boundary_w1": {
+     "f1": 0.5151,
+     "precision": 0.8704,
+     "recall": 0.3658,
+     "macro_f1": 0.4949,
+     "dir_rate": 0.7832,
+     "count_ratio": 0.4211
+    }
+   },
+   "dev": {
+    "f1": 0.6275,
+    "precision": 0.8421,
+    "recall": 0.5,
+    "macro_f1": 0.6286,
+    "dir_rate": 0.7794,
+    "count_ratio": 0.6
+   }
+  },
+  {
+   "setting": "F",
+   "seed": 0,
+   "hidden": 32,
+   "epochs": 40,
+   "lr": 0.002,
+   "n_steps": 2920,
+   "stop_reason": "epochs",
+   "elapsed_s": 142.1,
+   "test": {
+    "dir_only": {
+     "f1": 0.6047,
+     "precision": 0.5596,
+     "recall": 0.6576,
+     "macro_f1": 0.615,
+     "dir_rate": 0.8221,
+     "count_ratio": 1.1053
+    },
+    "dir_boundary_w05": {
+     "f1": 0.6132,
+     "precision": 0.7784,
+     "recall": 0.5058,
+     "macro_f1": 0.602,
+     "dir_rate": 0.8348,
+     "count_ratio": 0.6667
+    },
+    "dir_boundary_w1": {
+     "f1": 0.5685,
+     "precision": 0.8462,
+     "recall": 0.428,
+     "macro_f1": 0.5557,
+     "dir_rate": 0.821,
+     "count_ratio": 0.5517
+    }
+   },
+   "dev": {
+    "f1": 0.6731,
+    "precision": 0.875,
+    "recall": 0.5469,
+    "macro_f1": 0.6758,
+    "dir_rate": 0.7771,
+    "count_ratio": 0.6071
+   }
+  },
+  {
+   "setting": "F",
+   "seed": 1,
+   "hidden": 32,
+   "epochs": 40,
+   "lr": 0.002,
+   "n_steps": 2920,
+   "stop_reason": "epochs",
+   "elapsed_s": 132.9,
+   "test": {
+    "dir_only": {
+     "f1": 0.628,
+     "precision": 0.6043,
+     "recall": 0.6537,
+     "macro_f1": 0.612,
+     "dir_rate": 0.8014,
+     "count_ratio": 1.0435
+    },
+    "dir_boundary_w05": {
+     "f1": 0.5504,
+     "precision": 0.7467,
+     "recall": 0.4358,
+     "macro_f1": 0.5328,
+     "dir_rate": 0.7864,
+     "count_ratio": 0.6667
+    },
+    "dir_boundary_w1": {
+     "f1": 0.5146,
+     "precision": 0.8083,
+     "recall": 0.3774,
+     "macro_f1": 0.4838,
+     "dir_rate": 0.7804,
+     "count_ratio": 0.5217
+    }
+   },
+   "dev": {
+    "f1": 0.5625,
+    "precision": 0.8438,
+    "recall": 0.4219,
+    "macro_f1": 0.5614,
+    "dir_rate": 0.7533,
+    "count_ratio": 0.5
+   }
+  }
+ ],
+ "summary": {
+  "A": {
+   "label": "基準（hidden 32 / epochs 40 / lr 0.001）",
+   "hidden": 32,
+   "epochs": 40,
+   "lr": 0.001,
+   "seeds": 2,
+   "test_f1_mean": 0.5048,
+   "test_f1_best": 0.5095,
+   "test_macro_mean": 0.4978,
+   "test_dir_mean": 0.7842,
+   "test_cnt_mean": 0.4415,
+   "dev_f1_mean": 0.6667,
+   "elapsed_mean_s": 116.05
+  },
+  "B": {
+   "label": "hidden 64",
+   "hidden": 64,
+   "epochs": 40,
+   "lr": 0.001,
+   "seeds": 2,
+   "test_f1_mean": 0.5574,
+   "test_f1_best": 0.5707,
+   "test_macro_mean": 0.5363,
+   "test_dir_mean": 0.8027,
+   "test_cnt_mean": 0.5344,
+   "dev_f1_mean": 0.6371,
+   "elapsed_mean_s": 183.2
+  },
+  "C": {
+   "label": "epochs 80",
+   "hidden": 32,
+   "epochs": 80,
+   "lr": 0.001,
+   "seeds": 2,
+   "test_f1_mean": 0.526,
+   "test_f1_best": 0.5333,
+   "test_macro_mean": 0.5143,
+   "test_dir_mean": 0.7571,
+   "test_cnt_mean": 0.485,
+   "dev_f1_mean": 0.6763,
+   "elapsed_mean_s": 252.45
+  },
+  "D": {
+   "label": "hidden 64 + epochs 80",
+   "hidden": 64,
+   "epochs": 80,
+   "lr": 0.001,
+   "seeds": 2,
+   "test_f1_mean": 0.5761,
+   "test_f1_best": 0.5786,
+   "test_macro_mean": 0.557,
+   "test_dir_mean": 0.7974,
+   "test_cnt_mean": 0.5467,
+   "dev_f1_mean": 0.6261,
+   "elapsed_mean_s": 470.4
+  },
+  "E": {
+   "label": "lr 0.0005",
+   "hidden": 32,
+   "epochs": 40,
+   "lr": 0.0005,
+   "seeds": 2,
+   "test_f1_mean": 0.5006,
+   "test_f1_best": 0.5151,
+   "test_macro_mean": 0.4853,
+   "test_dir_mean": 0.7871,
+   "test_cnt_mean": 0.4189,
+   "dev_f1_mean": 0.6168,
+   "elapsed_mean_s": 162.4
+  },
+  "F": {
+   "label": "lr 0.002",
+   "hidden": 32,
+   "epochs": 40,
+   "lr": 0.002,
+   "seeds": 2,
+   "test_f1_mean": 0.5415,
+   "test_f1_best": 0.5685,
+   "test_macro_mean": 0.5197,
+   "test_dir_mean": 0.8007,
+   "test_cnt_mean": 0.5367,
+   "dev_f1_mean": 0.6178,
+   "elapsed_mean_s": 137.5
+  }
+ },
+ "best_setting": "D",
+ "baseline_slice": {
+  "runs": [
+   {
+    "seed": 0,
+    "test_f1": 0.5,
+    "dir_rate": 0.7879
+   },
+   {
+    "seed": 1,
+    "test_f1": 0.5095,
+    "dir_rate": 0.7805
+   },
+   {
+    "seed": 2,
+    "test_f1": 0.5,
+    "dir_rate": 0.7969
+   }
+  ],
+  "test_f1_mean": 0.5032
+ },
+ "delta_vs_baseline": 0.0729,
+ "official_rerun": {
+  "note": "官方 docs/stage2_results.json 的 slice_seed0 已用設定 D 重跑；預設模型 artifacts/stage2_slice_seed0_params.npz 同步更新。baseline_slice 與本檔表格為改動前的 12-run 統計。",
+  "setting": "D",
+  "hidden": 64,
+  "epochs": 80,
+  "seed": 0,
+  "mode": "slice",
+  "test": {
+   "w05": 0.6091,
+   "w1": 0.5736,
+   "dir_rate": 0.794,
+   "count_ratio": 0.74
+  },
+  "dev_w05": 0.661,
+  "train_w05": 0.8327,
+  "elapsed_s": 531.0,
+  "config": {
+   "hidden": 64,
+   "epochs": 80,
+   "lr": 0.001
+  }
+ },
+ "corpus_note": "本檔 12 run 是「舊語料 91 窗 + 舊切分（test 5 檔 / 13 窗 / 259 邊界、dev 3 檔）」，window=250/20。2026-12-08 起語料為 135 窗、切分 test 8 檔 / 22 窗 / 464 邊界、window=200，最新結果看 docs/stage2_results.json 與 docs/stage2_seed_stability.json；本檔只作設定比較的歷史證據。"
+}

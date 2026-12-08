@@ -31,6 +31,18 @@ TOTAL = 0
 FAILED: list[str] = []
 
 
+def list_rows(out: str) -> list[str]:
+    """從 `--list` 輸出挑出「資料列」（一列一個窗口）。
+
+    代碼欄可能是純數字基金，也可能是兩字母前綴的指數（`SH000001`…），所以不能
+    用「首字是數字」判斷；改認「代碼欄 + 空白 + `YYYY-MM-DD..YYYY-MM-DD`」。
+    """
+    import re
+
+    pattern = re.compile(r"^\S+\s+\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2}")
+    return [ln for ln in out.splitlines() if pattern.match(ln)]
+
+
 def check(name: str):
     """把單一測試的斷言失敗收集起來，最後統一 exit code，不中斷其他案例。"""
 
@@ -787,6 +799,14 @@ def _() -> None:
     from trendseg import dataio
 
     cfg = load_config()
+    # 使用者可能已經把所有窗口標完 → non_labelled 全空、原始檔都在 retired_raw。
+    # 那時只把 cfg 的 raw_dir 指到歸檔目錄（格式相同、只讀），其餘設定不動，
+    # `run_list` 走的還是同一條生產路徑，下面的「不寫 labelled」也照樣驗得到。
+    if not dataio.list_raw_entries(cfg):
+        import copy
+
+        cfg = copy.deepcopy(cfg)
+        cfg.setdefault("data", {})["raw_dir"] = str(dataio.get_retired_dir(load_config()))
     before = {p.name for p in dataio.get_label_dir(cfg).glob("*.csv")}
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
@@ -798,7 +818,7 @@ def _() -> None:
         assert col in head, head
     for text in ("已審核", "已開啟", "只有候選", "未標注"):
         assert text in out, text
-    rows = [ln for ln in out.splitlines() if ln[:1].isdigit()]
+    rows = list_rows(out)
     assert len(rows) == len(G.raw_entries(cfg)), (len(rows), len(G.raw_entries(cfg)))
     after = {p.name for p in dataio.get_label_dir(cfg).glob("*.csv")}
     assert before == after, f"--list 不該寫檔：{before} → {after}"
@@ -850,7 +870,15 @@ def _() -> None:
     # 不要硬編某檔：資料會被「標注完成後自動刪除 raw」移走，
     # 挑一個現存最長的窗口就足夠驗「整檔窗口」行為。
     entries = dataio.list_raw_entries(cfg)
-    assert entries, "data/non_labelled 沒有任何檔案，無法驗 resolve_window"
+    if not entries:
+        # 全部窗口都標完、raw 已歸檔 → 改驗 retired_raw 的歸檔檔（格式完全相同）：
+        # 只把 cfg 的 raw_dir 指過去，標注／候選目錄等其餘設定不動。
+        import copy
+
+        cfg = copy.deepcopy(cfg)
+        cfg.setdefault("data", {})["raw_dir"] = str(dataio.get_retired_dir(load_config()))
+        entries = dataio.list_raw_entries(cfg)
+    assert entries, "data/non_labelled 與 data/retired_raw 都沒有任何檔案，無法驗 resolve_window"
     pick = max(entries, key=lambda e: e.days)
     # 同一檔基金可能有多個 raw 窗口（161725 就有 5 個）：用 pick 自己的起訖去解，
     # 才驗得到「這個檔名 = 這個窗口」。檔名邊界不一定是交易日（例如 2022-05-01），
@@ -983,7 +1011,7 @@ def _() -> None:
             rc = G.run_list(cfg)
         out = buf.getvalue()
         assert rc == 0, rc
-        body = [ln for ln in out.splitlines() if ln[:1].isdigit()]
+        body = list_rows(out)
         assert len(body) == 3, body
         assert sum(1 for ln in body if ln.startswith("000700")) == 2, body
         assert any("2024-01-02..2024-06-28" in ln for ln in body), body

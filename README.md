@@ -46,6 +46,11 @@ scripts/
   fetch_nav.py            批次抓取淨值（--start/--end/--refresh/--full）
   fetch_windows.py        依清單批次抓多個窗口
   make_candidates.py      產生預標候選檔
+  run_baseline.py         Stage 0 baseline 量測（全 range／HMM／規則斜率）
+  run_stage1.py           Stage 1 特徵模型量測（方向 HGB＋邊界 HGB＋DP）
+  predict_stage1.py       用訓練好的 Stage 1 模型對未標注窗口推論
+  run_stage2.py           Stage 2 神經網路實訓與評估（純 numpy CNN＋DP、多 seed）
+  predict_stage2.py       用訓練好的 Stage 2 模型對未標注窗口推論
   validate_labels.py      驗證標注檔（給人看的中文結論）
   migrate_filenames.py    舊命名 → 新命名（一次性）
   trim_raw_window.py      把過寬的原始檔裁到指定區間（一次性工具）
@@ -58,7 +63,7 @@ data/
   .autosave/              標注草稿（Ctrl+D 載回）
   .tmp/backup_raw/        抓取覆寫前的備份
   .tmp/rename_backup/     改名前的備份
-tests/                    6 個測試檔，全部可獨立執行
+tests/                    14 個測試檔，全部可獨立執行
 docs/
   fund_analyzer_整合開發說明.md   給 fund_analyzer 開發 agent 的整合規格
 labeling_spec.md          標注規格（尺度、慣例、驗證規則、pilot 流程）
@@ -193,17 +198,34 @@ python -X utf8 scripts\make_candidates.py --fund 016452
 | 方向與長度規則 | ✅ | `min_len = 10`／`warn_len = 20` 只套 `up`/`down`；`label_endpoint` 已升為 error |
 | 預標器 | ✅ | HMM＋二元分割＋斜率規則三路集成，輸出 `confidence` |
 | 文件 | ✅ | `labeling_spec.md`、`docs/fund_analyzer_整合開發說明.md`、本 README 中英雙版 |
-| 測試 | ✅ | 6 套全綠，共 848 checks：42 / 136 / 166 / 105 / 327 / 72 |
+| 測試 | ✅ | 15 套全綠，共 1,240 checks：42 / 149 / 166 / 86 / 105 / 327 / 72（既有）＋ 39 / 12 / 15 / 23 / 40 / 98 / 36 / 30（`train_data` / `train_arch` / `decode` / `eval` / `baseline` / `stage1` / `stage2` / `stage2_predict`） |
 
 ### 部分完成
 
 | 項目 | 現況 | 缺口 |
 |---|---|---|
-| 標注資料 | 29 個窗口、508 段、15 檔基金 | 其中 16 段 `source=model`（`012553` 全 12 段、`004877` 2 段、`023313` 2 段）仍未經人工確認，不能算金標 |
-| 評估器 | `scripts/_gold_draft.py` 曾算過邊界 F1＝0.17 | 那是拿「依口述重建的草稿」當金標，不是真值；沒有正式的 `trendseg/eval.py` |
+| 標注資料 | **135 個窗口、3,003 段、58 檔標的（17 檔指數＋41 檔基金）**、**2,835 個切分邊界目標** | `source=model` 還有 35 段（候選草稿未逐段確認），分布在新補標窗口 |
+| 評估器 | `trendseg/eval.py` 已建立；Stage 0 用固定切分實測預標器整合輸出的邊界 F1 **0.312**（舊語料 98 窗、±5 日），規則斜率 0.323 | 還沒有任何真模型的分數（Stage 0 已完成量測，見下方 ML 段） |
 | fund_analyzer 整合 | 對方已實作入口（`fa/gui/trend_label.py` 呼叫本專案標注器） | 資料契約已改為多窗口檔名，`docs/` 內規格待同步 |
 
-## 6. 資料現況（2026-12-06）
+### ML 訓練架構（Stage 1／Stage 2 已實訓，權重與結果已產出）
+
+`trendseg/train_data.py`、`model.py`、`train.py`、`decode.py`、`eval.py`、`baseline.py`、`stage1.py` 已建立並全部通過測試：標注段 → 逐日特徵／標籤（200 日滑窗、stride 20）→ 模型輸出（逐日方向機率＋邊界機率）→ segment 級 DP 還原合法段 → 邊界 P/R/F1 與方向一致率。**訓練與權重**：Stage 1（特徵模型）與 Stage 2（numpy CNN）都已實際訓練並產出權重（`artifacts/stage1_model.pkl`、`artifacts/stage2_*_params.npz`）；`python -m trendseg.train`（以及 `train.bat`）仍保留 `TRENDSEG_ALLOW_TRAIN=1` 守門，避免誤跑訓練。Stage 0 baseline、Stage 1、Stage 2 都已實跑並量測（見下）。
+
+- **資料集**：`build_dataset()` 目前得到 **2,097 個樣本 × 200 日 × 8 特徵**（58 檔、134 窗；只有 `018147_20230317_20231205` 因不足 200 日被跳過；`[training].window` 已由 250 改為 200，讓 1 年期約 245 交易日的窗口也能切樣本，可用窗 118→134），`save_dataset()` 存 `.npz`。
+- **切分協議**：切分單位是**標的**，不是樣本——同一標的的同一天可能同時出現在兩個滑窗裡，按樣本切會洩漏。test 固定 8 檔（3 指數＋5 基金，新語料下展開為 22 窗／464 個邊界目標）、dev 4 檔（2 指數＋2 基金、11 窗／237 邊界）；報「每檔 F1 的中位數」與「最差 5 檔」，不看 pooled 總分（pooled 會被段多或天數多的標的綁架）。
+- **三階段路線**：Stage 0 baseline（全 `range`／HMM 預標／規則斜率）先量下限 → Stage 1 現有 8 特徵＋sklearn 樹模型（方向頭＋邊界頭）＋同一個 DP 解碼 → Stage 2 現有 numpy CNN（hidden 32、weight decay、早停）當對照。
+- **Stage 0 結果**（新語料 135 窗、3,003 段；±5 交易日容差）：全 `range` **0.000**（不預測任何邊界，段數比 0.05）；HMM 整合輸出 micro **0.335**（P 0.633／R 0.228）、median 0.333、方向一致率 0.608；規則斜率 micro **0.286**（P 0.360／R 0.237）、median 0.286、方向一致率 0.627。在 **test**（8 檔、464 邊界）分別是 0.000／0.335／0.286。→ 兩個真 baseline 的召回率都 **<0.30**，所以 **micro F1 0.32 仍是門檻線**；dev（4 檔／237 邊界）也不要做模型選擇。完整數字在 `docs/baseline_stage0.json`，可重跑 `python -X utf8 scripts\run_baseline.py`。
+- **Stage 1 結果**（`trendseg/stage1.py`：方向 HGB＋邊界 HGB，純 sklearn；`docs/stage1_results.json`）：test（8 檔 / 22 窗 / 464 邊界）micro F1 **0.578**（P 0.530／R 0.635；方向＋邊界、`boundary_weight=1.0` 最好），比 Stage 0 最好的 0.335 高 **+0.243**、**已過 0.32 門檻線**；median F1 0.571、方向一致率 0.694、段數比 1.16。另外兩個設定：只方向 0.546（段數比 1.55，過度切段）、權重 0.5 是 0.565（段數比 1.25）。dev 0.600、train 0.621——test 與 train 差距小、**沒有明顯過擬合**。重跑 `python -X utf8 scripts\run_stage1.py`（約 120 秒）。推論端會補一片貼齊窗口尾端的切片（修掉舊版「最後 ≤19 天沒有機率、被 DP 當均勻分布」的問題）。
+- **模型存檔與推論**：`scripts/run_stage1.py` 預設把訓練好的模型寫成 `artifacts/stage1_model.pkl`（pickle、version 1、含 `features/window/stride/trained_at/train_instruments/n_train_samples` 六項 meta，約 1.74 MB；`--model-out PATH` 可改路徑、`--no-save` 跳過），`docs/stage1_results.json` 也記 `model_file`。`scripts/predict_stage1.py` 把模型套到**未標注**窗口：`--window <代碼>_<起>_<迄>`（可重複）或 `--fund/--start/--end`，印每段 `start/end/label/span_days` 與方向輸出比例、解碼門檻，`--out-json` 可另存；推論與 `run_stage1.py` 共用同一條 200/20 切片路徑（窗長由 `[training].window` 決定），不另寫一套。`scripts/predict_stage2.py` 是 Stage 2 的對應工具：參數、輸出格式都與 `predict_stage1.py` 一致，另加 `--model`（預設 `artifacts/stage2_slice_seed0_params.npz`）與 `--mode slice|causal`（切片標準化方式必須與模型一致），兩支推論腳本共用同一支 `window_probs()` 與 `decode_segments()`。
+- **Stage 2 結果**（`trendseg/model.py`＋`train.py`：3 層膨脹卷積 residual 網路、Adam、weight decay 1e-4；`scripts/run_stage2.py`、`docs/stage2_results.json`、`artifacts/stage2_*_params.npz`）：**舊語料**（91 窗、test 5 檔 = 13 窗 / 259 邊界、hidden 32／40 epochs）`dir_boundary_w05` micro F1 slice 均值 **0.600**、causal 0.599。**新語料＋擴大 test（2026-12-08）**：135 窗／58 檔、test **8 檔 = 22 窗 / 464 邊界**、dev 4 檔 = 11 窗 / 237 邊界、設定 D（hidden 64／80 epochs）、`window=200` → test `dir_boundary_w05` 三 seeds **0.623／0.657／0.631（均值 0.637 ± 0.017）**（P 0.733–0.779／R 0.528–0.567、median 0.623–0.659、14–16/22 窗 ≥0.6、方向一致率 0.81、段數比 0.69–0.75）；dev 0.642／0.667／0.665（均值 0.658）、train（seed0，102 窗／2,134 邊界）0.809 → **train−test 約 0.19，仍偏過擬合**。單 run 413–613 秒；重跑 `python -X utf8 scripts\run_stage2.py --mode slice --seed 0 --hidden 64 --epochs 80`。
+- **Stage 2 超參數掃描**（`docs/stage2_sweep.json`／`docs/stage2_sweep.md`，12 run＝6 設定×2 seed，固定 `slice`）：hidden 32→64 與 epochs 40→80 各自都有效、合併最好——`dir_boundary_w05` micro F1 **0.600 → 0.626**（設定 D：hidden 64＋80 epochs，兩 seed 平均 0.626、最佳 0.630），`w1` **0.503 → 0.576**；方向一致率 0.797–0.813（略升）、段數比 0.55–0.71（仍偏保守）。`lr` 減半 0.5006／0.4853（變差）、加倍 0.5415 優於基準但不如 B、D；**epochs 80 單獨（C 0.526）比 hidden 64 單獨（B 0.557）弱 → 算力優先給 hidden**。單 run 84–472 秒（D 兩 run 各約 470 秒）。→ 下一步以設定 D 重跑正式結果，再往上主要靠補標注。
+- **Stage 2 穩健性與解碼調參**：**新語料（3 seeds，設定 D）** test **0.637 ± 0.017**、dev 0.658 ± 0.014、train 0.809（seed0）→ train−test 差距穩定在 **≈0.19**，過擬合不是某個 seed 的意外。**解碼重掃**（`docs/decode_tuning_results.json` 的 `new_corpus` 段；seed0 模型、test 22 窗／dev 11 窗）：`boundary_weight` 0.5→0.15 讓 test **0.623→0.647**、dev **0.642→0.682**，段數比 0.69／0.74 → **0.89／0.87**（under-segmentation 仍在、低權重可修）；test 最佳 0.15、dev 最佳 0.20，故 **config 預設改為 0.15**（`run_stage2.py` 的 w1／w05 仍固定 1.0／0.5 以維持歷史可比，推論端預設跟 config 走）。舊語料的 4-seed 0.634 ± 0.027 與 fund-disjoint 10 折 CV pooled 0.637 僅供歷史參考（`docs/stage2_seed_stability.json`、`docs/stage2_cv_results.json` 已標 `corpus_note`）。
+- **因果標準化對照**（新語料 Stage 1；`[training].zscore_mode`＝`slice`（預設）／`causal`、`causal_lookback=250`）：把「每片用該片自身 mean/std」換成「第 t 天只用 `[max(0,t-L+1), t]` 的均值／標準差」後——test w05 **0.565 → 0.538**（−0.027，相對 −4.8%）、dir_only 0.546 → 0.518、dev 0.570 → **0.553**（−0.017）、train 0.614 → **0.666**（+0.052）。→ 原本 look-ahead 給的分數只有約 **0.03 絕對**；而且因果化後 train 升、dev 反而掉，說明「統計量看到切片後段」比較像把三個切分拉齊的隱性正則，不是單純虛胖。完整數字在 `docs/stage1_results_causal.json`，重跑加 `--zscore-mode causal`。
+
+介面、`config.toml` 各鍵、逐日標籤與資料集契約見 [`docs/ml_training_architecture.md`](docs/ml_training_architecture.md)。
+
+## 6. 資料現況（2026-12-08）
 
 實際數量（可自行重跑）：
 
@@ -212,70 +234,57 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 -c "import glob
 ```
 
 ```
-data/non_labelled 11
-data/labelled 29
-data/candidates 9
+data/non_labelled 0
+data/labelled 135
+data/candidates 46
 data/in_progress 0
-data/retired_raw 19
+data/retired_raw 137
 ```
 
-- 標注窗口數：**29**
-- 總段數：**508**（`human` 21、`human_edited` 471、`model` 16）
-- 涵蓋基金數：**15**
-- 待標注：`non_labelled` **11** 檔
-- 預標候選：`candidates` **9** 檔（不含 `000369`，該檔只有既有標注）
-- 歸檔原始淨值：`retired_raw` **19** 個檔（其中 2 個是同名衝突的 `_1` 副本）
+- 標注窗口：**135**（同一標的的窗口**互不重疊**；多數標的有 2–6 個窗口）
+- 涵蓋標的：**58 檔**（17 檔指數 SH/SZ、41 檔基金）
+- 總段數：**3,003**（`human_edited` 2,891、`human` 77、`model` 35）
+- 切分邊界目標：**2,835**（train 2,134／dev 237／test 464；test＝3 指數＋5 基金、dev＝2 指數＋2 基金）
+- 窗長：164–733 交易日（中位 **527** ≈ 2.1 年）；每窗 5–38 段
+- 待標注：`non_labelled` **0**（2026-12-08 全部標完並歸檔）
+- 預標候選：`candidates` **46 檔**（含已標注窗口的舊草稿，保留備查，不再新增）
+- 歸檔原始淨值：`retired_raw` **137** 檔
+- 歷史決策（2026-12-06）：`012553_20210721_20261204` 超出淨值範圍的 9 段曾以「不參與訓練/評估、不刪原檔」處理；該檔後來整份移出 `labelled`（現存 `data/.tmp/removed_labelled/`，`candidates` 另有版本），所以現行語料不含它。
+- 資料決策（2026-12-08）：**指數與基金全部混用**，不切兩套模型；切分時指數與基金一樣當獨立標的，只用 `fund` 欄分組。
 
-各基金標注量（窗口／段數，括號為 `human`＋`human_edited`）：
+**取樣結果**（`build_dataset()`，`window=200`）：**2,097 個樣本、58 檔、134 窗**、truncated 0；只有 `018147_20230317_20231205`（164 交易日）不足一窗被跳過。
 
-| 基金 | 窗口 | 段數 | 已確認段 |
-|---|---|---|---|
-| 000083 | 1 | 21 | 21 |
-| 000216 | 1 | 21 | 21 |
-| 000834 | 1 | 23 | 23 |
-| 002910 | 4 | 50 | 50 |
-| 004320 | 4 | 51 | 51 |
-| 004877 | 1 | 13 | 11 |
-| 012553 | 1 | 12 | 0 |
-| 013415 | 3 | 61 | 61 |
-| 014127 | 1 | 14 | 14 |
-| 016452 | 1 | 11 | 11 |
-| 016500 | 2 | 49 | 49 |
-| 018147 | 2 | 23 | 23 |
-| 023313 | 1 | 8 | 6 |
-| 110020 | 1 | 28 | 28 |
-| 161725 | 5 | 123 | 123 |
+段數最集中的是 `SH000001`（226 段，約 7.5%），其次 `161725`（5 窗、123 段，約 4.1%）。段多只是因為波動大、分段細，不代表更重要——切分與計分都不應該讓它們主導。
 
-**已知資料品質問題**：`012553`、`023313` 的 `labelled` 檔仍含 `source=model` 的段，是預標種子直接落在正式目錄，未經人工審核；`004877` 另有 2 段 `model`。在把它們當真值之前，需要用 GUI 掃一遍、每段按 `p` 確認。
+**已知資料品質問題**：全語料 `source=model` 共 **35 段**（都是候選草稿直接沿用、未逐段確認），分布在新補標窗口；在把它們當真值之前建議用 GUI 掃一遍、每段按 `p` 確認。
 
-## 7. 未開始與下一步
+## 7. 下一步（依序）
 
-尚未開始（真正的 ML 部分）：
-
-- `trendseg/eval.py`：邊界 F1（±5 交易日）、方向一致率、段數比
-- 合成資料生成器（regime-switching，參數用實際統計校準）
-- baseline：3 狀態 HMM 與多尺度規則的正式分數
-- 訓練資料切窗（`training.window = 250`、`stride = 20`）
-- 逐日 3 類模型（1D U-Net ＋ Viterbi／動態規劃解碼）——`torch` 尚未安裝
-- 多尺度（`main` + `sub`）、online（因果）模式、`shock` 第二層
-
-建議順序：
-
-1. **補標注（人力）**：優先審核 `012553`、`023313`、`004877` 的 `model` 段，再把 `non_labelled` 的 11 個窗口標完。
-2. **評估器（不需要人力）**：`trendseg/eval.py`——邊界偵測在 ±5 交易日容差下的 precision / recall / F1；以金標段落中點取預測標籤算方向一致率；段數比與平均段長差。先用它量「預標器 vs 真值」，決定銀標能不能直接當訓練資料。
-3. **合成資料＋baseline**：生成器參數用實際統計校準；HMM／規則 baseline 先建立下限分數。
-4. **模型**：1D U-Net 逐日 3 類 ＋ 邊界二分頭 ＋ 動態規劃解碼。留一檔測試（leave-one-fund-out）。
+1. **Stage 0 baseline 已完成**：全 `range`／3 狀態 HMM（預標器整合輸出）／規則斜率，用固定切分（md5 排序，3 指數＋5 基金當 test）量邊界 F1、方向一致率、段數比 → 全 `range` 0.000、HMM **0.312**、規則斜率 **0.323**，結果在 `docs/baseline_stage0.json`。
+2. **補標注已完成（2026-12-08）**：`non_labelled` 的 **39 個窗口全部標完並歸檔**（`non_labelled` 現為 0 檔），語料由 98 窗／54 檔成長到 **135 窗／58 檔／3,003 段**；新補的 4 檔指數（`SH000016`／`SH000928`／`SH000930`／`SH000935`）過去完全沒有標注資料。優先序文件 [`docs/label_priority.md`](docs/label_priority.md)、[`docs/label_queue_suggested.md`](docs/label_queue_suggested.md) 保留為歷史紀錄。
+3. **Stage 1 特徵模型已完成**：8 個特徵＋HGB（方向頭＋邊界頭）＋同一個 `decode.py` DP 解碼 → test micro F1 **0.578**（P 0.530／R 0.635、median 0.571、方向一致率 0.694、段數比 1.16），比 Stage 0 最好的 0.335 高 **+0.243**、已過 0.32 門檻；結果在 `docs/stage1_results.json`，重跑 `python -X utf8 scripts\run_stage1.py`。模型已存 `artifacts/stage1_model.pkl`，對未標注窗口推論用 `scripts/predict_stage1.py`。剩下要先處理的是：**補標注**（讓 train/test 更多標的、尤其 2010–2014 指數）。
+4. **Stage 2 神經網路已完成，補標注後重測**：設定 D（hidden 64／80 epochs）在**新語料**（135 窗／58 檔、test 8 檔 = 22 窗 / 464 邊界、`window=200`）test `dir_boundary_w05` **0.637 ± 0.017**（三 seeds 0.623／0.657／0.631；P 0.733–0.779／R 0.528–0.567、median 0.623–0.659、14–16/22 窗 ≥0.6、方向 0.81、段數比 0.69–0.75）；dev 0.658、train 0.809 → 仍偏過擬合（train−test ≈0.19）。**舊語料最好的 0.609 → 現在 0.637**（+0.028，且 test 由 5 檔擴到 8 檔）。結果在 `docs/stage2_results.json`；推論用 `scripts/predict_stage2.py`。
+5. 之後：合成資料（regime-switching，參數用實際統計校準）、多尺度（`main`＋`sub`）、online（因果）模式、`shock` 第二層。
 
 ### 驗收標準（暫定）
 
-- 邊界 F1（±5 交易日）≥ 0.6 才算「可用」
+- 邊界 F1（±5 交易日）≥ 0.6 才算「可用」；但**真正的門檻是贏過 Stage 0 最好的 baseline**（全 range 那種 baseline 很容易被誤當成「模型有效」）
 - 方向一致率 ≥ 0.8
 - 段數與金標差距 ≤ 30%
-- 不得只在一個基金上好看：至少 4 檔、跨不同波動特徵
+- 不得只在一檔好看：test 的 8 檔要逐檔列出，最差那檔不能崩
 
 ## 8. 環境與測試
 
-必須用 conda env `machine_learning` 的 Python 3.12 執行檔，並把該 env 的 `Library\bin` 插到 `PATH` 最前：
+**專案環境固定為 conda env `machine_learning`**（Python 3.12）。PATH 上的 `python` 是另一套 3.10，不會被自動切換成專案環境，所以一律走下列入口之一：
+
+| 入口 | 用途 |
+|---|---|
+| `.vscode/settings.json` | VS Code/Cursor 的預設解譯器與終端機 `PATH`，開資料夾即生效 |
+| `run_tests.bat` | 跑 `tests\test_*.py` 全部測試（自製 check 收集器，非 pytest） |
+| `train.bat` | 訓練入口，已固定正確的 python；未設 `TRENDSEG_ALLOW_TRAIN=1` 會直接拒絕 |
+| `annotate_gui.bat` | 標注 GUI |
+
+要手動執行時，仍須用該 env 的 Python 3.12 執行檔，並把該 env 的 `Library\bin` 插到 `PATH` 最前：
 
 ```bat
 :: PATH 上的 python 是 3.10，沒有 tomllib，不能用
@@ -294,20 +303,38 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 | 測試檔 | check 數 | 結果 |
 |---|---|---|
 | `tests/test_core.py` | 42 | PASS |
-| `tests/test_dataio_dirs.py` | 136 | PASS |
+| `tests/test_dataio_dirs.py` | 149 | PASS |
 | `tests/test_fetch.py` | 166 | ALL PASS（網路端點測試預設 SKIP） |
+| `tests/test_fetch_index.py` | 86 | ALL PASS |
 | `tests/test_annotate.py` | 105 | ALL PASS |
 | `tests/test_annotate_gui.py` | 327 | PASS |
 | `tests/test_labeler.py` | 72 | ALL PASS |
+| `tests/test_train_data.py` | 39 | ALL PASS |
+| `tests/test_train_arch.py` | 12 | ALL PASS |
+| `tests/test_decode.py` | 15 | ALL PASS |
+| `tests/test_eval.py` | 23 | ALL PASS |
+| `tests/test_baseline.py` | 40 | ALL PASS |
+| `tests/test_stage1.py` | 98 | ALL PASS |
+| `tests/test_stage2.py` | 36 | ALL PASS |
+| `tests/test_stage2_predict.py` | 30 | ALL PASS |
 
-已安裝（`machine_learning`）：numpy 2.5.4、pandas 3.0.6、scipy 1.18.1、matplotlib 3.11.1、scikit-learn 1.9.1、akshare 1.20.74、tkinter 8.6。
-尚未安裝：`torch`（模型階段才需要）。
+（一鍵全跑：`run_tests.bat`；共 15 套 1,240 checks。）
+
+已安裝（`machine_learning`）：numpy 2.5.4、pandas 3.0.6、scipy 1.18.1、matplotlib 3.11.1、scikit-learn 1.9.1、akshare 1.20.74、tkinter 8.6、torch 2.15.0+cpu、tensorflow 2.21.0。
+
+`trendseg/model.py` 與 `trendseg/train.py` 刻意只依賴 numpy（手寫前後向與 Adam），不 import torch；torch 已在環境中，未來要換成 torch 實作時不必再裝。
 
 ## 9. 已知問題與待辦
 
-- [ ] `012553`、`023313`、`004877` 的 `source=model` 段需人工逐段確認，才能當真值
-- [ ] `trendseg/eval.py` 尚未建立
+- [x] Stage 0 baseline（全 range／HMM／規則斜率）量測與 `docs/baseline_stage0.json` 寫入（新語料 test micro F1 0.000 / 0.335 / 0.286）
+- [x] Stage 2 神經網路實訓與補標注後重測（設定 D＝hidden 64／80 epochs、`window=200`；新語料 test w05 **0.637 ± 0.017**（三 seeds）、dev 0.658、train 0.809，`docs/stage2_results.json`）
+- [x] Stage 1 特徵模型（方向 HGB＋邊界 HGB＋DP 解碼）量測與 `docs/stage1_results.json` 寫入（test micro F1 **0.578**、+0.243 vs Stage 0）；模型存檔與 `scripts/predict_stage1.py` 推論指令可用
+- [x] 嚴格因果標準化對照（`zscore_mode=causal`，rolling 250 日）已完成：test w05 **0.548**（−0.020）、dev 0.539、train 0.673，`docs/stage1_results_causal.json`
+- [x] Stage 2 超參數掃描（6 設定 × 2 seed、固定 slice）已完成：最佳 hidden 64＋epochs 80（D），test w05 **0.626**、w1 **0.576**，`docs/stage2_sweep.json`／`docs/stage2_sweep.md`；官方 `slice_seed0` 已用 D 重跑（舊語料 w05 **0.609**、w1 **0.574**）並更新預設模型 `artifacts/stage2_slice_seed0_params.npz`；新語料＋新切分三 seeds 0.623–0.657
+- [x] 標注補齊（2026-12-08）：`non_labelled` 39 窗全部標完，語料 98→**135 窗**、54→**58 檔**、2,151→**3,003 段**、邊界目標 2,032→**2,835**；`[training].window` 250→**200**（可用窗 118→134）
+- [x] 尾端盲區修正：推論補一片貼齊窗口尾端的切片，最後 ≤19 天不再被當成均勻分布（test 分數由 0.566 微升到 0.568）
+- [ ] `source=model` 共 **35 段**（候選草稿）尚未逐段人工確認，才能當真值
 - [ ] `docs/fund_analyzer_整合開發說明.md` 需同步新的多窗口檔名契約
 - [ ] `data/.autosave/` 內仍有改名前留下的舊檔名草稿（如 `000369.csv`），Ctrl+D 會對不上新窗口
 - [ ] `annotate.py`（CLI）與 `annotate_gui.py` 有部分重複邏輯，之後可收斂
-- [ ] 專案無 git repo；建議至少 `git init` 保護（曾發生整包誤刪且無法復原）
+- [x] git repo 已建立（首個 commit `3067c93 首次入庫：趨勢標注工具鏈與已標注資料`）；仍有未提交改動（settings、config、刪除的舊 CSV、baseline 檔案），建議整理後 commit，並考慮加 remote

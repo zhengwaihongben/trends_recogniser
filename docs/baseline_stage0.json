@@ -1,0 +1,2802 @@
+{
+  "generated_at": "2026-12-08T21:59:12",
+  "scale": "main",
+  "limit": null,
+  "n_windows": 135,
+  "n_windows_ok": 135,
+  "failed_windows": [],
+  "label_order": [
+    "up",
+    "down",
+    "range"
+  ],
+  "baselines": [
+    "all_range",
+    "hmm",
+    "rule_slope"
+  ],
+  "split": {
+    "train": [
+      "000071",
+      "000127",
+      "000166",
+      "000179",
+      "000220",
+      "000522",
+      "000596",
+      "000698",
+      "001223",
+      "001579",
+      "001594",
+      "002910",
+      "004320",
+      "004432",
+      "004905",
+      "005223",
+      "005669",
+      "008279",
+      "008281",
+      "013415",
+      "014127",
+      "016500",
+      "018147",
+      "023313",
+      "050025",
+      "100038",
+      "160213",
+      "161005",
+      "161017",
+      "161725",
+      "164205",
+      "260112",
+      "270042",
+      "519066",
+      "SH000001",
+      "SH000300",
+      "SH000905",
+      "SH000922",
+      "SH000928",
+      "SH000929",
+      "SH000930",
+      "SH000931",
+      "SH000932",
+      "SH000935",
+      "SZ399005",
+      "SZ399330"
+    ],
+    "dev": [
+      "001410",
+      "162411",
+      "SH000933",
+      "SH000934"
+    ],
+    "test": [
+      "000057",
+      "000216",
+      "001092",
+      "004854",
+      "161125",
+      "SH000016",
+      "SZ399001",
+      "SZ399006"
+    ]
+  },
+  "split_sizes": {
+    "train": {
+      "instruments": 46
+    },
+    "dev": {
+      "instruments": 4
+    },
+    "test": {
+      "instruments": 8
+    }
+  },
+  "overall": {
+    "windows": 135,
+    "n_gold_boundaries": 2835,
+    "instruments": [
+      "000057",
+      "000071",
+      "000127",
+      "000166",
+      "000179",
+      "000216",
+      "000220",
+      "000522",
+      "000596",
+      "000698",
+      "001092",
+      "001223",
+      "001410",
+      "001579",
+      "001594",
+      "002910",
+      "004320",
+      "004432",
+      "004854",
+      "004905",
+      "005223",
+      "005669",
+      "008279",
+      "008281",
+      "013415",
+      "014127",
+      "016500",
+      "018147",
+      "023313",
+      "050025",
+      "100038",
+      "160213",
+      "161005",
+      "161017",
+      "161125",
+      "161725",
+      "162411",
+      "164205",
+      "260112",
+      "270042",
+      "519066",
+      "SH000001",
+      "SH000016",
+      "SH000300",
+      "SH000905",
+      "SH000922",
+      "SH000928",
+      "SH000929",
+      "SH000930",
+      "SH000931",
+      "SH000932",
+      "SH000933",
+      "SH000934",
+      "SH000935",
+      "SZ399001",
+      "SZ399005",
+      "SZ399006",
+      "SZ399330"
+    ],
+    "all_range": {
+      "windows": 135,
+      "windows_ok": 135,
+      "windows_error": 0,
+      "errors": [],
+      "micro": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2815,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "median_f1": 0.0,
+      "median_direction_rate": 0.3390928725701944,
+      "median_count_ratio": 0.045454545454545456
+    },
+    "hmm": {
+      "windows": 135,
+      "windows_ok": 135,
+      "windows_error": 0,
+      "errors": [],
+      "micro": {
+        "tp": 626,
+        "fp": 504,
+        "fn": 2189,
+        "precision": 0.5539823008849557,
+        "recall": 0.22238010657193605,
+        "f1": 0.3173637515842839
+      },
+      "median_f1": 0.2962962962962963,
+      "median_direction_rate": 0.5942857142857143,
+      "median_count_ratio": 0.42105263157894735
+    },
+    "rule_slope": {
+      "windows": 135,
+      "windows_ok": 135,
+      "windows_error": 0,
+      "errors": [],
+      "micro": {
+        "tp": 783,
+        "fp": 1270,
+        "fn": 2032,
+        "precision": 0.38139308329274235,
+        "recall": 0.27815275310834814,
+        "f1": 0.3216926869350863
+      },
+      "median_f1": 0.32,
+      "median_direction_rate": 0.6242937853107344,
+      "median_count_ratio": 0.7307692307692307
+    }
+  },
+  "per_split": {
+    "train": {
+      "codes": [
+        "000071",
+        "000127",
+        "000166",
+        "000179",
+        "000220",
+        "000522",
+        "000596",
+        "000698",
+        "001223",
+        "001579",
+        "001594",
+        "002910",
+        "004320",
+        "004432",
+        "004905",
+        "005223",
+        "005669",
+        "008279",
+        "008281",
+        "013415",
+        "014127",
+        "016500",
+        "018147",
+        "023313",
+        "050025",
+        "100038",
+        "160213",
+        "161005",
+        "161017",
+        "161725",
+        "164205",
+        "260112",
+        "270042",
+        "519066",
+        "SH000001",
+        "SH000300",
+        "SH000905",
+        "SH000922",
+        "SH000928",
+        "SH000929",
+        "SH000930",
+        "SH000931",
+        "SH000932",
+        "SH000935",
+        "SZ399005",
+        "SZ399330"
+      ],
+      "summary": {
+        "windows": 102,
+        "n_gold_boundaries": 2134,
+        "instruments": [
+          "000071",
+          "000127",
+          "000166",
+          "000179",
+          "000220",
+          "000522",
+          "000596",
+          "000698",
+          "001223",
+          "001579",
+          "001594",
+          "002910",
+          "004320",
+          "004432",
+          "004905",
+          "005223",
+          "005669",
+          "008279",
+          "008281",
+          "013415",
+          "014127",
+          "016500",
+          "018147",
+          "023313",
+          "050025",
+          "100038",
+          "160213",
+          "161005",
+          "161017",
+          "161725",
+          "164205",
+          "260112",
+          "270042",
+          "519066",
+          "SH000001",
+          "SH000300",
+          "SH000905",
+          "SH000922",
+          "SH000928",
+          "SH000929",
+          "SH000930",
+          "SH000931",
+          "SH000932",
+          "SH000935",
+          "SZ399005",
+          "SZ399330"
+        ],
+        "all_range": {
+          "windows": 102,
+          "windows_ok": 102,
+          "windows_error": 0,
+          "errors": [],
+          "micro": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2119,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "median_f1": 0.0,
+          "median_direction_rate": 0.3107595359876977,
+          "median_count_ratio": 0.045454545454545456
+        },
+        "hmm": {
+          "windows": 102,
+          "windows_ok": 102,
+          "windows_error": 0,
+          "errors": [],
+          "micro": {
+            "tp": 453,
+            "fp": 398,
+            "fn": 1666,
+            "precision": 0.5323149236192715,
+            "recall": 0.21378008494572912,
+            "f1": 0.30505050505050507
+          },
+          "median_f1": 0.2928921568627451,
+          "median_direction_rate": 0.5836664244186047,
+          "median_count_ratio": 0.40617848970251713
+        },
+        "rule_slope": {
+          "windows": 102,
+          "windows_ok": 102,
+          "windows_error": 0,
+          "errors": [],
+          "micro": {
+            "tp": 607,
+            "fp": 984,
+            "fn": 1512,
+            "precision": 0.38152105593966057,
+            "recall": 0.2864558754129306,
+            "f1": 0.32722371967654984
+          },
+          "median_f1": 0.3299319727891156,
+          "median_direction_rate": 0.6159822364647004,
+          "median_count_ratio": 0.7338056680161943
+        }
+      },
+      "by_instrument": [
+        {
+          "fund": "000071",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 26,
+          "n_gold_segments": 27,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 26,
+              "median_direction_rate": 0.20246913580246914,
+              "median_count_ratio": 0.037037037037037035,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.29411764705882354,
+              "tp": 5,
+              "fp": 3,
+              "fn": 21,
+              "median_direction_rate": 0.5111111111111111,
+              "median_count_ratio": 0.3333333333333333,
+              "n_pred_segments": 9,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.4090909090909091,
+              "tp": 9,
+              "fp": 9,
+              "fn": 17,
+              "median_direction_rate": 0.7086419753086419,
+              "median_count_ratio": 0.7037037037037037,
+              "n_pred_segments": 19,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "000127",
+          "is_index": false,
+          "windows": 2,
+          "n_gold_boundaries": 42,
+          "n_gold_segments": 44,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 42,
+              "median_direction_rate": 0.24185035785372466,
+              "median_count_ratio": 0.045454545454545456,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.4745762711864407,
+              "tp": 14,
+              "fp": 3,
+              "fn": 28,
+              "median_direction_rate": 0.6592978444077415,
+              "median_count_ratio": 0.4318181818181818,
+              "n_pred_segments": 19,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.41025641025641024,
+              "tp": 16,
+              "fp": 20,
+              "fn": 26,
+              "median_direction_rate": 0.6453913098716808,
+              "median_count_ratio": 0.8636363636363636,
+              "n_pred_segments": 38,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "000166",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 4,
+          "n_gold_segments": 5,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 4,
+              "median_direction_rate": 0.7896551724137931,
+              "median_count_ratio": 0.2,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.4,
+              "tp": 2,
+              "fp": 4,
+              "fn": 2,
+              "median_direction_rate": 0.9137931034482759,
+              "median_count_ratio": 1.4,
+              "n_pred_segments": 7,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.1,
+              "tp": 1,
+              "fp": 15,
+              "fn": 3,
+              "median_direction_rate": 0.2793103448275862,
+              "median_count_ratio": 3.4,
+              "n_pred_segments": 17,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "000179",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 27,
+          "n_gold_segments": 28,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 27,
+              "median_direction_rate": 0.021844660194174758,
+              "median_count_ratio": 0.03571428571428571,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.06666666666666667,
+              "tp": 1,
+              "fp": 2,
+              "fn": 26,
+              "median_direction_rate": 0.14563106796116504,
+              "median_count_ratio": 0.14285714285714285,
+              "n_pred_segments": 4,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.4230769230769231,
+              "tp": 11,
+              "fp": 14,
+              "fn": 16,
+              "median_direction_rate": 0.6116504854368932,
+              "median_count_ratio": 0.9285714285714286,
+              "n_pred_segments": 26,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "000220",
+          "is_index": false,
+          "windows": 2,
+          "n_gold_boundaries": 34,
+          "n_gold_segments": 36,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 34,
+              "median_direction_rate": 0.349815542934809,
+              "median_count_ratio": 0.06923076923076923,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.3793103448275862,
+              "tp": 11,
+              "fp": 13,
+              "fn": 23,
+              "median_direction_rate": 0.6917940876656473,
+              "median_count_ratio": 0.8384615384615385,
+              "n_pred_segments": 26,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.2222222222222222,
+              "tp": 7,
+              "fp": 22,
+              "fn": 27,
+              "median_direction_rate": 0.6958667054997331,
+              "median_count_ratio": 1.0884615384615386,
+              "n_pred_segments": 31,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "000522",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 21,
+          "n_gold_segments": 22,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 21,
+              "median_direction_rate": 0.19956616052060738,
+              "median_count_ratio": 0.045454545454545456,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.25,
+              "tp": 4,
+              "fp": 7,
+              "fn": 17,
+              "median_direction_rate": 0.6442516268980477,
+              "median_count_ratio": 0.5454545454545454,
+              "n_pred_segments": 12,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.3783783783783784,
+              "tp": 7,
+              "fp": 9,
+              "fn": 14,
+              "median_direction_rate": 0.7418655097613883,
+              "median_count_ratio": 0.7727272727272727,
+              "n_pred_segments": 17,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "000596",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 21,
+          "n_gold_segments": 22,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 21,
+              "median_direction_rate": 0.403470715835141,
+              "median_count_ratio": 0.045454545454545456,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.26666666666666666,
+              "tp": 4,
+              "fp": 5,
+              "fn": 17,
+              "median_direction_rate": 0.6464208242950108,
+              "median_count_ratio": 0.45454545454545453,
+              "n_pred_segments": 10,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.3157894736842105,
+              "tp": 6,
+              "fp": 11,
+              "fn": 15,
+              "median_direction_rate": 0.5704989154013015,
+              "median_count_ratio": 0.8181818181818182,
+              "n_pred_segments": 18,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "000698",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 35,
+          "n_gold_segments": 36,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 35,
+              "median_direction_rate": 0.09895833333333333,
+              "median_count_ratio": 0.027777777777777776,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.2916666666666667,
+              "tp": 7,
+              "fp": 6,
+              "fn": 28,
+              "median_direction_rate": 0.5859375,
+              "median_count_ratio": 0.3888888888888889,
+              "n_pred_segments": 14,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.36363636363636365,
+              "tp": 10,
+              "fp": 10,
+              "fn": 25,
+              "median_direction_rate": 0.640625,
+              "median_count_ratio": 0.5833333333333334,
+              "n_pred_segments": 21,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "001223",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 29,
+          "n_gold_segments": 30,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 29,
+              "median_direction_rate": 0.23214285714285715,
+              "median_count_ratio": 0.03333333333333333,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.3157894736842105,
+              "tp": 6,
+              "fp": 3,
+              "fn": 23,
+              "median_direction_rate": 0.5153061224489796,
+              "median_count_ratio": 0.3333333333333333,
+              "n_pred_segments": 10,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.3673469387755102,
+              "tp": 9,
+              "fp": 11,
+              "fn": 20,
+              "median_direction_rate": 0.6122448979591837,
+              "median_count_ratio": 0.7,
+              "n_pred_segments": 21,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "001579",
+          "is_index": false,
+          "windows": 2,
+          "n_gold_boundaries": 53,
+          "n_gold_segments": 55,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 53,
+              "median_direction_rate": 0.349901185770751,
+              "median_count_ratio": 0.03647214854111406,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.2702702702702703,
+              "tp": 10,
+              "fp": 11,
+              "fn": 43,
+              "median_direction_rate": 0.5722273889793071,
+              "median_count_ratio": 0.4204244031830239,
+              "n_pred_segments": 23,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.3516483516483517,
+              "tp": 16,
+              "fp": 22,
+              "fn": 37,
+              "median_direction_rate": 0.6182602883050453,
+              "median_count_ratio": 0.7354111405835544,
+              "n_pred_segments": 40,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "001594",
+          "is_index": false,
+          "windows": 3,
+          "n_gold_boundaries": 90,
+          "n_gold_segments": 93,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 90,
+              "median_direction_rate": 0.1336405529953917,
+              "median_count_ratio": 0.034482758620689655,
+              "n_pred_segments": 3,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.3076923076923077,
+              "tp": 18,
+              "fp": 9,
+              "fn": 72,
+              "median_direction_rate": 0.3594306049822064,
+              "median_count_ratio": 0.2631578947368421,
+              "n_pred_segments": 30,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.3087248322147651,
+              "tp": 23,
+              "fp": 36,
+              "fn": 67,
+              "median_direction_rate": 0.5811764705882353,
+              "median_count_ratio": 0.6538461538461539,
+              "n_pred_segments": 62,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "002910",
+          "is_index": false,
+          "windows": 4,
+          "n_gold_boundaries": 45,
+          "n_gold_segments": 49,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 45,
+              "median_direction_rate": 0.26075121034244264,
+              "median_count_ratio": 0.08333333333333333,
+              "n_pred_segments": 4,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.2988505747126437,
+              "tp": 13,
+              "fp": 29,
+              "fn": 32,
+              "median_direction_rate": 0.6454270198249179,
+              "median_count_ratio": 0.9583333333333333,
+              "n_pred_segments": 46,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.19834710743801653,
+              "tp": 12,
+              "fp": 64,
+              "fn": 33,
+              "median_direction_rate": 0.6523453155757328,
+              "median_count_ratio": 1.75,
+              "n_pred_segments": 80,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "004320",
+          "is_index": false,
+          "windows": 4,
+          "n_gold_boundaries": 46,
+          "n_gold_segments": 50,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 45,
+              "median_direction_rate": 0.15809557287089654,
+              "median_count_ratio": 0.08012820512820512,
+              "n_pred_segments": 4,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.24390243902439024,
+              "tp": 10,
+              "fp": 27,
+              "fn": 35,
+              "median_direction_rate": 0.6066978469097308,
+              "median_count_ratio": 0.6961538461538461,
+              "n_pred_segments": 41,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.21818181818181817,
+              "tp": 12,
+              "fp": 53,
+              "fn": 33,
+              "median_direction_rate": 0.6761660256934784,
+              "median_count_ratio": 1.4083333333333332,
+              "n_pred_segments": 69,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "004432",
+          "is_index": false,
+          "windows": 2,
+          "n_gold_boundaries": 55,
+          "n_gold_segments": 57,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 55,
+              "median_direction_rate": 0.28576150854392873,
+              "median_count_ratio": 0.035625000000000004,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.38961038961038963,
+              "tp": 15,
+              "fp": 7,
+              "fn": 40,
+              "median_direction_rate": 0.5542118084301685,
+              "median_count_ratio": 0.431875,
+              "n_pred_segments": 24,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.41379310344827586,
+              "tp": 18,
+              "fp": 14,
+              "fn": 37,
+              "median_direction_rate": 0.576523106428346,
+              "median_count_ratio": 0.6056250000000001,
+              "n_pred_segments": 34,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "004905",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 27,
+          "n_gold_segments": 28,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 27,
+              "median_direction_rate": 0.2567237163814181,
+              "median_count_ratio": 0.03571428571428571,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.2631578947368421,
+              "tp": 5,
+              "fp": 6,
+              "fn": 22,
+              "median_direction_rate": 0.7163814180929096,
+              "median_count_ratio": 0.42857142857142855,
+              "n_pred_segments": 12,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.23809523809523808,
+              "tp": 5,
+              "fp": 10,
+              "fn": 22,
+              "median_direction_rate": 0.6185819070904646,
+              "median_count_ratio": 0.5714285714285714,
+              "n_pred_segments": 16,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "005223",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 26,
+          "n_gold_segments": 27,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 26,
+              "median_direction_rate": 0.2318181818181818,
+              "median_count_ratio": 0.037037037037037035,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.16216216216216217,
+              "tp": 3,
+              "fp": 8,
+              "fn": 23,
+              "median_direction_rate": 0.49772727272727274,
+              "median_count_ratio": 0.4444444444444444,
+              "n_pred_segments": 12,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.4230769230769231,
+              "tp": 11,
+              "fp": 15,
+              "fn": 15,
+              "median_direction_rate": 0.509090909090909,
+              "median_count_ratio": 1.0,
+              "n_pred_segments": 27,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "005669",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 23,
+          "n_gold_segments": 24,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 22,
+              "median_direction_rate": 0.2693333333333333,
+              "median_count_ratio": 0.043478260869565216,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.2857142857142857,
+              "tp": 4,
+              "fp": 2,
+              "fn": 18,
+              "median_direction_rate": 0.8053333333333333,
+              "median_count_ratio": 0.30434782608695654,
+              "n_pred_segments": 7,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.34285714285714286,
+              "tp": 6,
+              "fp": 7,
+              "fn": 16,
+              "median_direction_rate": 0.68,
+              "median_count_ratio": 0.6086956521739131,
+              "n_pred_segments": 14,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "008279",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 23,
+          "n_gold_segments": 24,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 23,
+              "median_direction_rate": 0.46070460704607047,
+              "median_count_ratio": 0.041666666666666664,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.36363636363636365,
+              "tp": 6,
+              "fp": 4,
+              "fn": 17,
+              "median_direction_rate": 0.6476964769647696,
+              "median_count_ratio": 0.4583333333333333,
+              "n_pred_segments": 11,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.26666666666666666,
+              "tp": 6,
+              "fp": 16,
+              "fn": 17,
+              "median_direction_rate": 0.6260162601626016,
+              "median_count_ratio": 0.9583333333333334,
+              "n_pred_segments": 23,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "008281",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 28,
+          "n_gold_segments": 29,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 28,
+              "median_direction_rate": 0.19005847953216373,
+              "median_count_ratio": 0.034482758620689655,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.43902439024390244,
+              "tp": 9,
+              "fp": 4,
+              "fn": 19,
+              "median_direction_rate": 0.7076023391812866,
+              "median_count_ratio": 0.4827586206896552,
+              "n_pred_segments": 14,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.5,
+              "tp": 11,
+              "fp": 5,
+              "fn": 17,
+              "median_direction_rate": 0.6374269005847953,
+              "median_count_ratio": 0.5862068965517241,
+              "n_pred_segments": 17,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "013415",
+          "is_index": false,
+          "windows": 3,
+          "n_gold_boundaries": 58,
+          "n_gold_segments": 61,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 58,
+              "median_direction_rate": 0.3655913978494624,
+              "median_count_ratio": 0.05,
+              "n_pred_segments": 3,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.32941176470588235,
+              "tp": 14,
+              "fp": 13,
+              "fn": 44,
+              "median_direction_rate": 0.53515625,
+              "median_count_ratio": 0.5,
+              "n_pred_segments": 30,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.40816326530612246,
+              "tp": 20,
+              "fp": 20,
+              "fn": 38,
+              "median_direction_rate": 0.65625,
+              "median_count_ratio": 0.65,
+              "n_pred_segments": 43,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "014127",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 12,
+          "n_gold_segments": 13,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 12,
+              "median_direction_rate": 0.22488038277511962,
+              "median_count_ratio": 0.07692307692307693,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.4444444444444444,
+              "tp": 6,
+              "fp": 9,
+              "fn": 6,
+              "median_direction_rate": 0.5311004784688995,
+              "median_count_ratio": 1.2307692307692308,
+              "n_pred_segments": 16,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.2222222222222222,
+              "tp": 4,
+              "fp": 20,
+              "fn": 8,
+              "median_direction_rate": 0.6810207336523126,
+              "median_count_ratio": 1.9230769230769231,
+              "n_pred_segments": 25,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "016500",
+          "is_index": false,
+          "windows": 2,
+          "n_gold_boundaries": 44,
+          "n_gold_segments": 46,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 42,
+              "median_direction_rate": 0.34295098291147375,
+              "median_count_ratio": 0.045454545454545456,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.5074626865671642,
+              "tp": 17,
+              "fp": 8,
+              "fn": 25,
+              "median_direction_rate": 0.6263330335346268,
+              "median_count_ratio": 0.6136363636363635,
+              "n_pred_segments": 27,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.32,
+              "tp": 12,
+              "fp": 21,
+              "fn": 30,
+              "median_direction_rate": 0.6389807914685854,
+              "median_count_ratio": 0.7954545454545454,
+              "n_pred_segments": 35,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "018147",
+          "is_index": false,
+          "windows": 2,
+          "n_gold_boundaries": 19,
+          "n_gold_segments": 21,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 15,
+              "median_direction_rate": 0.5734093770831791,
+              "median_count_ratio": 0.16346153846153846,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.3125,
+              "tp": 5,
+              "fp": 12,
+              "fn": 10,
+              "median_direction_rate": 0.7387823124213022,
+              "median_count_ratio": 0.9903846153846154,
+              "n_pred_segments": 19,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.19047619047619047,
+              "tp": 4,
+              "fp": 23,
+              "fn": 11,
+              "median_direction_rate": 0.6050811051033257,
+              "median_count_ratio": 1.7211538461538463,
+              "n_pred_segments": 29,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "023313",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 7,
+          "n_gold_segments": 8,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 7,
+              "median_direction_rate": 0.412,
+              "median_count_ratio": 0.125,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.5714285714285714,
+              "tp": 4,
+              "fp": 3,
+              "fn": 3,
+              "median_direction_rate": 0.876,
+              "median_count_ratio": 1.0,
+              "n_pred_segments": 8,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.21052631578947367,
+              "tp": 2,
+              "fp": 10,
+              "fn": 5,
+              "median_direction_rate": 0.632,
+              "median_count_ratio": 1.625,
+              "n_pred_segments": 13,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "050025",
+          "is_index": false,
+          "windows": 6,
+          "n_gold_boundaries": 163,
+          "n_gold_segments": 169,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 162,
+              "median_direction_rate": 0.40383228317524256,
+              "median_count_ratio": 0.03225806451612903,
+              "n_pred_segments": 6,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.1836734693877551,
+              "tp": 18,
+              "fp": 16,
+              "fn": 144,
+              "median_direction_rate": 0.5187262236508909,
+              "median_count_ratio": 0.20814132104454686,
+              "n_pred_segments": 40,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.29838709677419356,
+              "tp": 37,
+              "fp": 49,
+              "fn": 125,
+              "median_direction_rate": 0.541240477070279,
+              "median_count_ratio": 0.5725806451612903,
+              "n_pred_segments": 92,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "100038",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 25,
+          "n_gold_segments": 26,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 25,
+              "median_direction_rate": 0.27851458885941643,
+              "median_count_ratio": 0.038461538461538464,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.25,
+              "tp": 4,
+              "fp": 3,
+              "fn": 21,
+              "median_direction_rate": 0.5013262599469496,
+              "median_count_ratio": 0.3076923076923077,
+              "n_pred_segments": 8,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.45454545454545453,
+              "tp": 10,
+              "fp": 9,
+              "fn": 15,
+              "median_direction_rate": 0.5994694960212201,
+              "median_count_ratio": 0.7692307692307693,
+              "n_pred_segments": 20,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "160213",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 26,
+          "n_gold_segments": 27,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 26,
+              "median_direction_rate": 0.09090909090909091,
+              "median_count_ratio": 0.037037037037037035,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.35294117647058826,
+              "tp": 6,
+              "fp": 2,
+              "fn": 20,
+              "median_direction_rate": 0.7350649350649351,
+              "median_count_ratio": 0.3333333333333333,
+              "n_pred_segments": 9,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.42105263157894735,
+              "tp": 8,
+              "fp": 4,
+              "fn": 18,
+              "median_direction_rate": 0.8623376623376623,
+              "median_count_ratio": 0.48148148148148145,
+              "n_pred_segments": 13,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "161005",
+          "is_index": false,
+          "windows": 2,
+          "n_gold_boundaries": 48,
+          "n_gold_segments": 50,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 48,
+              "median_direction_rate": 0.3373318998849469,
+              "median_count_ratio": 0.041050903119868636,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.14814814814814814,
+              "tp": 4,
+              "fp": 2,
+              "fn": 44,
+              "median_direction_rate": 0.31447688564476883,
+              "median_count_ratio": 0.16420361247947454,
+              "n_pred_segments": 8,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.4090909090909091,
+              "tp": 18,
+              "fp": 22,
+              "fn": 30,
+              "median_direction_rate": 0.5848799486976366,
+              "median_count_ratio": 0.8423645320197044,
+              "n_pred_segments": 42,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "161017",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 26,
+          "n_gold_segments": 27,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 26,
+              "median_direction_rate": 0.307909604519774,
+              "median_count_ratio": 0.037037037037037035,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.25,
+              "tp": 4,
+              "fp": 2,
+              "fn": 22,
+              "median_direction_rate": 0.4943502824858757,
+              "median_count_ratio": 0.25925925925925924,
+              "n_pred_segments": 7,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.3,
+              "tp": 6,
+              "fp": 8,
+              "fn": 20,
+              "median_direction_rate": 0.6242937853107344,
+              "median_count_ratio": 0.5555555555555556,
+              "n_pred_segments": 15,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "161725",
+          "is_index": false,
+          "windows": 5,
+          "n_gold_boundaries": 118,
+          "n_gold_segments": 123,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 117,
+              "median_direction_rate": 0.20995670995670995,
+              "median_count_ratio": 0.037037037037037035,
+              "n_pred_segments": 5,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.3018867924528302,
+              "tp": 24,
+              "fp": 18,
+              "fn": 93,
+              "median_direction_rate": 0.45194805194805193,
+              "median_count_ratio": 0.4444444444444444,
+              "n_pred_segments": 47,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.33,
+              "tp": 33,
+              "fp": 50,
+              "fn": 84,
+              "median_direction_rate": 0.6382978723404256,
+              "median_count_ratio": 0.7916666666666666,
+              "n_pred_segments": 88,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "164205",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 20,
+          "n_gold_segments": 21,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 20,
+              "median_direction_rate": 0.05150214592274678,
+              "median_count_ratio": 0.047619047619047616,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.5294117647058824,
+              "tp": 9,
+              "fp": 5,
+              "fn": 11,
+              "median_direction_rate": 0.5708154506437768,
+              "median_count_ratio": 0.7142857142857143,
+              "n_pred_segments": 15,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.34285714285714286,
+              "tp": 6,
+              "fp": 9,
+              "fn": 14,
+              "median_direction_rate": 0.8841201716738197,
+              "median_count_ratio": 0.7619047619047619,
+              "n_pred_segments": 16,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "260112",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 20,
+          "n_gold_segments": 21,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 20,
+              "median_direction_rate": 0.10129310344827586,
+              "median_count_ratio": 0.047619047619047616,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.35294117647058826,
+              "tp": 6,
+              "fp": 8,
+              "fn": 14,
+              "median_direction_rate": 0.3642241379310345,
+              "median_count_ratio": 0.7142857142857143,
+              "n_pred_segments": 15,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.3333333333333333,
+              "tp": 7,
+              "fp": 15,
+              "fn": 13,
+              "median_direction_rate": 0.7456896551724138,
+              "median_count_ratio": 1.0952380952380953,
+              "n_pred_segments": 23,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "270042",
+          "is_index": false,
+          "windows": 7,
+          "n_gold_boundaries": 170,
+          "n_gold_segments": 177,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 168,
+              "median_direction_rate": 0.44390243902439025,
+              "median_count_ratio": 0.04,
+              "n_pred_segments": 7,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.24324324324324326,
+              "tp": 27,
+              "fp": 27,
+              "fn": 141,
+              "median_direction_rate": 0.5101449275362319,
+              "median_count_ratio": 0.36,
+              "n_pred_segments": 61,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.3125,
+              "tp": 45,
+              "fp": 75,
+              "fn": 123,
+              "median_direction_rate": 0.5314285714285715,
+              "median_count_ratio": 0.7307692307692307,
+              "n_pred_segments": 127,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "519066",
+          "is_index": false,
+          "windows": 2,
+          "n_gold_boundaries": 44,
+          "n_gold_segments": 46,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 44,
+              "median_direction_rate": 0.3654060090001171,
+              "median_count_ratio": 0.05637254901960784,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.28125,
+              "tp": 9,
+              "fp": 11,
+              "fn": 35,
+              "median_direction_rate": 0.5246562222928551,
+              "median_count_ratio": 0.6470588235294118,
+              "n_pred_segments": 22,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.3373493975903614,
+              "tp": 14,
+              "fp": 25,
+              "fn": 30,
+              "median_direction_rate": 0.5146419191327768,
+              "median_count_ratio": 1.0612745098039216,
+              "n_pred_segments": 41,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SH000001",
+          "is_index": true,
+          "windows": 9,
+          "n_gold_boundaries": 216,
+          "n_gold_segments": 225,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 215,
+              "median_direction_rate": 0.23208191126279865,
+              "median_count_ratio": 0.043478260869565216,
+              "n_pred_segments": 9,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.2647058823529412,
+              "tp": 36,
+              "fp": 21,
+              "fn": 179,
+              "median_direction_rate": 0.44368600682593856,
+              "median_count_ratio": 0.3181818181818182,
+              "n_pred_segments": 66,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.35195530726256985,
+              "tp": 63,
+              "fp": 80,
+              "fn": 152,
+              "median_direction_rate": 0.6430678466076696,
+              "median_count_ratio": 0.6333333333333333,
+              "n_pred_segments": 152,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SH000300",
+          "is_index": true,
+          "windows": 3,
+          "n_gold_boundaries": 55,
+          "n_gold_segments": 58,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 55,
+              "median_direction_rate": 0.3701657458563536,
+              "median_count_ratio": 0.05263157894736842,
+              "n_pred_segments": 3,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.3037974683544304,
+              "tp": 12,
+              "fp": 12,
+              "fn": 43,
+              "median_direction_rate": 0.6071428571428571,
+              "median_count_ratio": 0.35294117647058826,
+              "n_pred_segments": 27,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.2826086956521739,
+              "tp": 13,
+              "fp": 24,
+              "fn": 42,
+              "median_direction_rate": 0.6464088397790055,
+              "median_count_ratio": 0.7272727272727273,
+              "n_pred_segments": 40,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SH000905",
+          "is_index": true,
+          "windows": 3,
+          "n_gold_boundaries": 50,
+          "n_gold_segments": 53,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 50,
+              "median_direction_rate": 0.3381294964028777,
+              "median_count_ratio": 0.058823529411764705,
+              "n_pred_segments": 3,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.3076923076923077,
+              "tp": 12,
+              "fp": 16,
+              "fn": 38,
+              "median_direction_rate": 0.6834532374100719,
+              "median_count_ratio": 0.631578947368421,
+              "n_pred_segments": 31,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.24719101123595505,
+              "tp": 11,
+              "fp": 28,
+              "fn": 39,
+              "median_direction_rate": 0.5655737704918032,
+              "median_count_ratio": 0.7894736842105263,
+              "n_pred_segments": 42,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SH000922",
+          "is_index": true,
+          "windows": 2,
+          "n_gold_boundaries": 41,
+          "n_gold_segments": 43,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 41,
+              "median_direction_rate": 0.29605141269106067,
+              "median_count_ratio": 0.04673913043478261,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.2807017543859649,
+              "tp": 8,
+              "fp": 8,
+              "fn": 33,
+              "median_direction_rate": 0.6787633163501621,
+              "median_count_ratio": 0.41086956521739126,
+              "n_pred_segments": 18,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.27692307692307694,
+              "tp": 9,
+              "fp": 15,
+              "fn": 32,
+              "median_direction_rate": 0.7206461324687354,
+              "median_count_ratio": 0.5880434782608696,
+              "n_pred_segments": 26,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SH000928",
+          "is_index": true,
+          "windows": 2,
+          "n_gold_boundaries": 32,
+          "n_gold_segments": 34,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 32,
+              "median_direction_rate": 0.620952023988006,
+              "median_count_ratio": 0.059027777777777776,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.36363636363636365,
+              "tp": 8,
+              "fp": 4,
+              "fn": 24,
+              "median_direction_rate": 0.7070839580209896,
+              "median_count_ratio": 0.3958333333333333,
+              "n_pred_segments": 14,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.4166666666666667,
+              "tp": 10,
+              "fp": 6,
+              "fn": 22,
+              "median_direction_rate": 0.5678785607196402,
+              "median_count_ratio": 0.5243055555555556,
+              "n_pred_segments": 18,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SH000929",
+          "is_index": true,
+          "windows": 2,
+          "n_gold_boundaries": 42,
+          "n_gold_segments": 44,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 42,
+              "median_direction_rate": 0.35529908165797963,
+              "median_count_ratio": 0.04631578947368421,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.2692307692307692,
+              "tp": 7,
+              "fp": 3,
+              "fn": 35,
+              "median_direction_rate": 0.4946636882601142,
+              "median_count_ratio": 0.27157894736842103,
+              "n_pred_segments": 12,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.4,
+              "tp": 12,
+              "fp": 6,
+              "fn": 30,
+              "median_direction_rate": 0.46991454809772015,
+              "median_count_ratio": 0.4568421052631579,
+              "n_pred_segments": 20,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SH000930",
+          "is_index": true,
+          "windows": 2,
+          "n_gold_boundaries": 36,
+          "n_gold_segments": 38,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 35,
+              "median_direction_rate": 0.6794152046783626,
+              "median_count_ratio": 0.06166666666666666,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.2608695652173913,
+              "tp": 6,
+              "fp": 5,
+              "fn": 29,
+              "median_direction_rate": 0.4847953216374269,
+              "median_count_ratio": 0.3466666666666667,
+              "n_pred_segments": 13,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.2857142857142857,
+              "tp": 8,
+              "fp": 13,
+              "fn": 27,
+              "median_direction_rate": 0.42315789473684207,
+              "median_count_ratio": 0.6116666666666667,
+              "n_pred_segments": 23,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SH000931",
+          "is_index": true,
+          "windows": 2,
+          "n_gold_boundaries": 34,
+          "n_gold_segments": 36,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 33,
+              "median_direction_rate": 0.4527904527904528,
+              "median_count_ratio": 0.058333333333333334,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.3111111111111111,
+              "tp": 7,
+              "fp": 5,
+              "fn": 26,
+              "median_direction_rate": 0.7061249561249561,
+              "median_count_ratio": 0.375,
+              "n_pred_segments": 14,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.4528301886792453,
+              "tp": 12,
+              "fp": 8,
+              "fn": 21,
+              "median_direction_rate": 0.5136012636012636,
+              "median_count_ratio": 0.625,
+              "n_pred_segments": 22,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SH000932",
+          "is_index": true,
+          "windows": 2,
+          "n_gold_boundaries": 38,
+          "n_gold_segments": 40,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 38,
+              "median_direction_rate": 0.4325621502017441,
+              "median_count_ratio": 0.054945054945054944,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.15384615384615385,
+              "tp": 4,
+              "fp": 10,
+              "fn": 34,
+              "median_direction_rate": 0.550362814004946,
+              "median_count_ratio": 0.43956043956043955,
+              "n_pred_segments": 16,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.273972602739726,
+              "tp": 10,
+              "fp": 25,
+              "fn": 28,
+              "median_direction_rate": 0.5438712091630873,
+              "median_count_ratio": 0.9917582417582418,
+              "n_pred_segments": 37,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SH000935",
+          "is_index": true,
+          "windows": 2,
+          "n_gold_boundaries": 30,
+          "n_gold_segments": 32,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 30,
+              "median_direction_rate": 0.3203065134099617,
+              "median_count_ratio": 0.0625,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.5909090909090909,
+              "tp": 13,
+              "fp": 1,
+              "fn": 17,
+              "median_direction_rate": 0.7626915708812261,
+              "median_count_ratio": 0.5,
+              "n_pred_segments": 16,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.2978723404255319,
+              "tp": 7,
+              "fp": 10,
+              "fn": 23,
+              "median_direction_rate": 0.5982040229885057,
+              "median_count_ratio": 0.59375,
+              "n_pred_segments": 19,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SZ399005",
+          "is_index": true,
+          "windows": 3,
+          "n_gold_boundaries": 55,
+          "n_gold_segments": 58,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 55,
+              "median_direction_rate": 0.3757062146892655,
+              "median_count_ratio": 0.05,
+              "n_pred_segments": 3,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.42857142857142855,
+              "tp": 18,
+              "fp": 11,
+              "fn": 37,
+              "median_direction_rate": 0.6641221374045801,
+              "median_count_ratio": 0.65,
+              "n_pred_segments": 32,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.3595505617977528,
+              "tp": 16,
+              "fp": 18,
+              "fn": 39,
+              "median_direction_rate": 0.6440677966101694,
+              "median_count_ratio": 0.65,
+              "n_pred_segments": 37,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SZ399330",
+          "is_index": true,
+          "windows": 3,
+          "n_gold_boundaries": 50,
+          "n_gold_segments": 53,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 50,
+              "median_direction_rate": 0.30532212885154064,
+              "median_count_ratio": 0.058823529411764705,
+              "n_pred_segments": 3,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.46153846153846156,
+              "tp": 18,
+              "fp": 10,
+              "fn": 32,
+              "median_direction_rate": 0.6657681940700808,
+              "median_count_ratio": 0.5294117647058824,
+              "n_pred_segments": 31,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.30434782608695654,
+              "tp": 14,
+              "fp": 28,
+              "fn": 36,
+              "median_direction_rate": 0.5945945945945946,
+              "median_count_ratio": 0.9,
+              "n_pred_segments": 45,
+              "error": null
+            }
+          }
+        }
+      ]
+    },
+    "dev": {
+      "codes": [
+        "001410",
+        "162411",
+        "SH000933",
+        "SH000934"
+      ],
+      "summary": {
+        "windows": 11,
+        "n_gold_boundaries": 237,
+        "instruments": [
+          "001410",
+          "162411",
+          "SH000933",
+          "SH000934"
+        ],
+        "all_range": {
+          "windows": 11,
+          "windows_ok": 11,
+          "windows_error": 0,
+          "errors": [],
+          "micro": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 236,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "median_f1": 0.0,
+          "median_direction_rate": 0.33210332103321033,
+          "median_count_ratio": 0.047619047619047616
+        },
+        "hmm": {
+          "windows": 11,
+          "windows_ok": 11,
+          "windows_error": 0,
+          "errors": [],
+          "micro": {
+            "tp": 68,
+            "fp": 45,
+            "fn": 168,
+            "precision": 0.6017699115044248,
+            "recall": 0.288135593220339,
+            "f1": 0.38968481375358166
+          },
+          "median_f1": 0.4,
+          "median_direction_rate": 0.6289855072463768,
+          "median_count_ratio": 0.48
+        },
+        "rule_slope": {
+          "windows": 11,
+          "windows_ok": 11,
+          "windows_error": 0,
+          "errors": [],
+          "micro": {
+            "tp": 67,
+            "fp": 92,
+            "fn": 169,
+            "precision": 0.42138364779874216,
+            "recall": 0.2838983050847458,
+            "f1": 0.3392405063291139
+          },
+          "median_f1": 0.3448275862068966,
+          "median_direction_rate": 0.6600985221674877,
+          "median_count_ratio": 0.72
+        }
+      },
+      "by_instrument": [
+        {
+          "fund": "001410",
+          "is_index": false,
+          "windows": 2,
+          "n_gold_boundaries": 55,
+          "n_gold_segments": 57,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 55,
+              "median_direction_rate": 0.205648154396383,
+              "median_count_ratio": 0.03535980148883375,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.5,
+              "tp": 22,
+              "fp": 11,
+              "fn": 33,
+              "median_direction_rate": 0.6188451762377128,
+              "median_count_ratio": 0.6296526054590571,
+              "n_pred_segments": 35,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.37362637362637363,
+              "tp": 17,
+              "fp": 19,
+              "fn": 38,
+              "median_direction_rate": 0.6770812245540634,
+              "median_count_ratio": 0.6656327543424317,
+              "n_pred_segments": 38,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "162411",
+          "is_index": false,
+          "windows": 5,
+          "n_gold_boundaries": 117,
+          "n_gold_segments": 122,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 117,
+              "median_direction_rate": 0.35013262599469497,
+              "median_count_ratio": 0.043478260869565216,
+              "n_pred_segments": 5,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.40229885057471265,
+              "tp": 35,
+              "fp": 22,
+              "fn": 82,
+              "median_direction_rate": 0.6289855072463768,
+              "median_count_ratio": 0.48,
+              "n_pred_segments": 62,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.32160804020100503,
+              "tp": 32,
+              "fp": 50,
+              "fn": 85,
+              "median_direction_rate": 0.6330275229357798,
+              "median_count_ratio": 0.7391304347826086,
+              "n_pred_segments": 87,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SH000933",
+          "is_index": true,
+          "windows": 2,
+          "n_gold_boundaries": 38,
+          "n_gold_segments": 40,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 37,
+              "median_direction_rate": 0.35869674185463657,
+              "median_count_ratio": 0.05131578947368421,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.25,
+              "tp": 6,
+              "fp": 5,
+              "fn": 31,
+              "median_direction_rate": 0.5197243107769424,
+              "median_count_ratio": 0.3381578947368421,
+              "n_pred_segments": 13,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.36666666666666664,
+              "tp": 11,
+              "fp": 12,
+              "fn": 26,
+              "median_direction_rate": 0.5418546365914787,
+              "median_count_ratio": 0.6460526315789473,
+              "n_pred_segments": 25,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SH000934",
+          "is_index": true,
+          "windows": 2,
+          "n_gold_boundaries": 27,
+          "n_gold_segments": 29,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 27,
+              "median_direction_rate": 0.5255111199760646,
+              "median_count_ratio": 0.07631578947368421,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.2564102564102564,
+              "tp": 5,
+              "fp": 7,
+              "fn": 22,
+              "median_direction_rate": 0.7184900767926599,
+              "median_count_ratio": 0.4631578947368421,
+              "n_pred_segments": 14,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.3111111111111111,
+              "tp": 7,
+              "fp": 11,
+              "fn": 20,
+              "median_direction_rate": 0.7045576942255909,
+              "median_count_ratio": 0.7157894736842105,
+              "n_pred_segments": 20,
+              "error": null
+            }
+          }
+        }
+      ]
+    },
+    "test": {
+      "codes": [
+        "000057",
+        "000216",
+        "001092",
+        "004854",
+        "161125",
+        "SH000016",
+        "SZ399001",
+        "SZ399006"
+      ],
+      "summary": {
+        "windows": 22,
+        "n_gold_boundaries": 464,
+        "instruments": [
+          "000057",
+          "000216",
+          "001092",
+          "004854",
+          "161125",
+          "SH000016",
+          "SZ399001",
+          "SZ399006"
+        ],
+        "all_range": {
+          "windows": 22,
+          "windows_ok": 22,
+          "windows_error": 0,
+          "errors": [],
+          "micro": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 460,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "median_f1": 0.0,
+          "median_direction_rate": 0.36896001962227126,
+          "median_count_ratio": 0.045548654244306416
+        },
+        "hmm": {
+          "windows": 22,
+          "windows_ok": 22,
+          "windows_error": 0,
+          "errors": [],
+          "micro": {
+            "tp": 105,
+            "fp": 61,
+            "fn": 355,
+            "precision": 0.6325301204819277,
+            "recall": 0.22826086956521738,
+            "f1": 0.3354632587859425
+          },
+          "median_f1": 0.3333333333333333,
+          "median_direction_rate": 0.6083376986205693,
+          "median_count_ratio": 0.39230769230769236
+        },
+        "rule_slope": {
+          "windows": 22,
+          "windows_ok": 22,
+          "windows_error": 0,
+          "errors": [],
+          "micro": {
+            "tp": 109,
+            "fp": 194,
+            "fn": 351,
+            "precision": 0.35973597359735976,
+            "recall": 0.23695652173913043,
+            "f1": 0.2857142857142857
+          },
+          "median_f1": 0.2857142857142857,
+          "median_direction_rate": 0.6273584905660378,
+          "median_count_ratio": 0.7321428571428572
+        }
+      },
+      "by_instrument": [
+        {
+          "fund": "000057",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 27,
+          "n_gold_segments": 28,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 27,
+              "median_direction_rate": 0.35545023696682465,
+              "median_count_ratio": 0.03571428571428571,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.17142857142857143,
+              "tp": 3,
+              "fp": 5,
+              "fn": 24,
+              "median_direction_rate": 0.5308056872037915,
+              "median_count_ratio": 0.32142857142857145,
+              "n_pred_segments": 9,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.21739130434782608,
+              "tp": 5,
+              "fp": 14,
+              "fn": 22,
+              "median_direction_rate": 0.7156398104265402,
+              "median_count_ratio": 0.7142857142857143,
+              "n_pred_segments": 20,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "000216",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 20,
+          "n_gold_segments": 21,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 20,
+              "median_direction_rate": 0.45098039215686275,
+              "median_count_ratio": 0.047619047619047616,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.2962962962962963,
+              "tp": 4,
+              "fp": 3,
+              "fn": 16,
+              "median_direction_rate": 0.5955882352941176,
+              "median_count_ratio": 0.38095238095238093,
+              "n_pred_segments": 8,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.16666666666666666,
+              "tp": 3,
+              "fp": 13,
+              "fn": 17,
+              "median_direction_rate": 0.5735294117647058,
+              "median_count_ratio": 0.8095238095238095,
+              "n_pred_segments": 17,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "001092",
+          "is_index": false,
+          "windows": 4,
+          "n_gold_boundaries": 98,
+          "n_gold_segments": 102,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 97,
+              "median_direction_rate": 0.39596949891067534,
+              "median_count_ratio": 0.04,
+              "n_pred_segments": 4,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.3851851851851852,
+              "tp": 26,
+              "fp": 12,
+              "fn": 71,
+              "median_direction_rate": 0.594256241661902,
+              "median_count_ratio": 0.4691666666666666,
+              "n_pred_segments": 42,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.30857142857142855,
+              "tp": 27,
+              "fp": 51,
+              "fn": 70,
+              "median_direction_rate": 0.5905937846836848,
+              "median_count_ratio": 0.8055555555555556,
+              "n_pred_segments": 82,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "004854",
+          "is_index": false,
+          "windows": 1,
+          "n_gold_boundaries": 19,
+          "n_gold_segments": 20,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 19,
+              "median_direction_rate": 0.19402985074626866,
+              "median_count_ratio": 0.05,
+              "n_pred_segments": 1,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.20689655172413793,
+              "tp": 3,
+              "fp": 7,
+              "fn": 16,
+              "median_direction_rate": 0.7189054726368159,
+              "median_count_ratio": 0.55,
+              "n_pred_segments": 11,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.12121212121212122,
+              "tp": 2,
+              "fp": 12,
+              "fn": 17,
+              "median_direction_rate": 0.8059701492537313,
+              "median_count_ratio": 0.75,
+              "n_pred_segments": 15,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "161125",
+          "is_index": false,
+          "windows": 5,
+          "n_gold_boundaries": 113,
+          "n_gold_segments": 118,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 112,
+              "median_direction_rate": 0.41688654353562005,
+              "median_count_ratio": 0.041666666666666664,
+              "n_pred_segments": 5,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.2978723404255319,
+              "tp": 21,
+              "fp": 8,
+              "fn": 91,
+              "median_direction_rate": 0.6202898550724638,
+              "median_count_ratio": 0.29411764705882354,
+              "n_pred_segments": 34,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.3176470588235294,
+              "tp": 27,
+              "fp": 31,
+              "fn": 85,
+              "median_direction_rate": 0.5132450331125827,
+              "median_count_ratio": 0.5416666666666666,
+              "n_pred_segments": 63,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SH000016",
+          "is_index": true,
+          "windows": 2,
+          "n_gold_boundaries": 32,
+          "n_gold_segments": 34,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 31,
+              "median_direction_rate": 0.4758928571428571,
+              "median_count_ratio": 0.06346153846153846,
+              "n_pred_segments": 2,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.42857142857142855,
+              "tp": 9,
+              "fp": 2,
+              "fn": 22,
+              "median_direction_rate": 0.7246428571428571,
+              "median_count_ratio": 0.39230769230769236,
+              "n_pred_segments": 13,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.2962962962962963,
+              "tp": 8,
+              "fp": 15,
+              "fn": 23,
+              "median_direction_rate": 0.6040178571428572,
+              "median_count_ratio": 0.7192307692307692,
+              "n_pred_segments": 25,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SZ399001",
+          "is_index": true,
+          "windows": 4,
+          "n_gold_boundaries": 79,
+          "n_gold_segments": 83,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 79,
+              "median_direction_rate": 0.24661144578313254,
+              "median_count_ratio": 0.045548654244306416,
+              "n_pred_segments": 4,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.40707964601769914,
+              "tp": 23,
+              "fp": 11,
+              "fn": 56,
+              "median_direction_rate": 0.5753356282271944,
+              "median_count_ratio": 0.46739130434782605,
+              "n_pred_segments": 38,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.2992125984251969,
+              "tp": 19,
+              "fp": 29,
+              "fn": 60,
+              "median_direction_rate": 0.6521825396825397,
+              "median_count_ratio": 0.5757121439280359,
+              "n_pred_segments": 52,
+              "error": null
+            }
+          }
+        },
+        {
+          "fund": "SZ399006",
+          "is_index": true,
+          "windows": 4,
+          "n_gold_boundaries": 76,
+          "n_gold_segments": 80,
+          "baselines": {
+            "all_range": {
+              "f1": 0.0,
+              "tp": 0,
+              "fp": 0,
+              "fn": 75,
+              "median_direction_rate": 0.35347238967928624,
+              "median_count_ratio": 0.054093567251461985,
+              "n_pred_segments": 4,
+              "error": null
+            },
+            "hmm": {
+              "f1": 0.3076923076923077,
+              "tp": 16,
+              "fp": 13,
+              "fn": 59,
+              "median_direction_rate": 0.5835164835164836,
+              "median_count_ratio": 0.424812030075188,
+              "n_pred_segments": 33,
+              "error": null
+            },
+            "rule_slope": {
+              "f1": 0.29508196721311475,
+              "tp": 18,
+              "fp": 29,
+              "fn": 57,
+              "median_direction_rate": 0.6710100244583004,
+              "median_count_ratio": 0.6983082706766917,
+              "n_pred_segments": 51,
+              "error": null
+            }
+          }
+        }
+      ]
+    }
+  },
+  "config": {
+    "prelabel": {
+      "hmm_states": 3,
+      "hmm_iters": 200,
+      "pelt_penalty": 6.0,
+      "rule_windows": [
+        20,
+        60
+      ],
+      "rule_slope_t": 2.0,
+      "merge_gap_days": 5
+    },
+    "scale": {
+      "min_len": 10,
+      "warn_len": 20
+    },
+    "labeling": {
+      "range_tol_log": 0.05,
+      "boundary_tolerance_days": 5,
+      "ignore_band_days": 3,
+      "max_segments_per_year": 12
+    }
+  }
+}

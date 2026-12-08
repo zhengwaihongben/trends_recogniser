@@ -62,8 +62,15 @@ NAV_SUFFIX = "_daily_nav"
 # 驗證腳本（`retire_raw()` 的呼叫端用它跑 validate，見 post_label_retire 的說明）
 VALIDATE_SCRIPT = PROJECT_ROOT / "scripts" / "validate_labels.py"
 
-# 新命名：`<code>_<YYYYMMDD>_<YYYYMMDD>`（窗口）
-_WINDOW_STEM = re.compile(r"^(?P<fund>\d+)_(?P<start>\d{8})_(?P<end>\d{8})$")
+# 新命名：`<code>_<YYYYMMDD>_<YYYYMMDD>`（窗口）。
+# 代碼可以是純數字基金（`024973`）或「兩字母前綴 + 6 位數字」的指數
+# （`SH000001`、`SZ399006`）；解析時一律轉大寫，純數字的行為完全不變。
+_WINDOW_FUND = r"(?P<fund>(?:\d+|[A-Za-z]{2}\d{6}))"
+_WINDOW_STEM = re.compile(
+    rf"^{_WINDOW_FUND}_(?P<start>\d{{8}})_(?P<end>\d{{8}})$"
+)
+# 純前綴式代碼（沒有窗口的 `<code>.csv` / `<code>_daily_nav.csv` 也認）
+_PREFIX_FUND = re.compile(r"^[A-Za-z]{2}\d{6}$")
 # 歸檔撞名時的流水號後綴（`<code>_<s>_<e>_1.csv`）；只在解析不出窗口時才剝掉
 _RETIRED_SUFFIX = re.compile(r"_\d+$")
 
@@ -187,7 +194,7 @@ def window_from_stem(name) -> tuple[str, date, date] | None:
     if m is None:
         return None
     try:
-        return m.group("fund"), as_day(m.group("start")), as_day(m.group("end"))
+        return m.group("fund").upper(), as_day(m.group("start")), as_day(m.group("end"))
     except ValueError:
         return None
 
@@ -234,7 +241,7 @@ class RawEntry:
     Attributes
     ----------
     fund
-        基金代碼（純數字）。
+        基金代碼（純數字；指數為兩字母前綴，例如 `SH000001`）。
     path
         檔案路徑。
     start, end
@@ -802,9 +809,11 @@ def get_retired_dir(cfg: dict | None = None) -> Path:
 # 相容層：舊的單檔命名 API（呼叫端仍可用，新程式請用上面的窗口 API）
 # --------------------------------------------------------------------------- #
 def _fund_code_from_filename(name: str) -> str | None:
-    """從檔名抽出基金代碼；不是「純數字代碼」就回傳 None。
+    """從檔名抽出基金代碼；認不得就回傳 None。
 
     接受三種命名：`<code>_<s>_<e>.csv`、`<code>.csv`、`<code>_daily_nav.csv`。
+    代碼可以是純數字基金（`024973`）或兩字母前綴指數（`SH000001`、`sz399006`）；
+    前綴式一律轉**大寫**回傳，純數字代碼行為不變。
     """
     win = window_from_stem(name)
     if win is not None:
@@ -812,7 +821,11 @@ def _fund_code_from_filename(name: str) -> str | None:
     stem = Path(name).stem
     if stem.endswith(NAV_SUFFIX):
         stem = stem[: -len(NAV_SUFFIX)]
-    return stem if stem.isdigit() else None
+    if stem.isdigit():
+        return stem
+    if _PREFIX_FUND.match(stem):
+        return stem.upper()
+    return None
 
 
 def fund_code_from_name(name: str) -> str | None:
@@ -1098,6 +1111,66 @@ def load_nav(
             legacy=legacy,
         )
     )
+
+
+def _window_slice(df: pd.DataFrame, lo, hi) -> pd.DataFrame:
+    """把淨值序列裁到 `lo..hi`（兩端含）。"""
+    mask = (df.index >= pd.Timestamp(lo)) & (df.index <= pd.Timestamp(hi))
+    return df[mask]
+
+
+def load_window_nav(
+    fund: str,
+    start=None,
+    end=None,
+    cfg: dict | None = None,
+) -> pd.DataFrame:
+    """載入某檔「指定窗口」的淨值（訓練／評估用）。
+
+    與 `load_nav()` 的差別：這裡要的是**特定窗口**，不是「該檔最新的一份」。
+    來源順序＝ raw 精確窗口檔 → 歸檔精確窗口檔 → 全歷史快取（裁窗口）
+    → `load_nav()` 最後備援（裁窗口）。找不到、或裁完一天都沒有，一律丟
+    `FileNotFoundError`，讓呼叫端明確知道這個窗口缺資料（而不是拿到別段資料）。
+
+    Parameters
+    ----------
+    fund
+        基金代碼。
+    start, end
+        窗口起迄（`date` / `'YYYY-MM-DD'`）。兩者都必須給。
+    cfg
+        config dict（None＝現讀 config.toml）。
+
+    Returns
+    -------
+    pd.DataFrame
+        格式同 `load_nav()`：index=DatetimeIndex（交易日），
+        columns=`nav` / `ret` / `log_nav`，已裁到 `[start, end]`。
+    """
+    code = str(fund).strip()
+    if start is None or end is None:
+        raise ValueError("load_window_nav 需要明確的 start 與 end")
+    lo, hi = as_day(start), as_day(end)
+
+    exact = get_raw_dir(cfg) / raw_filename(code, lo, hi)
+    if exact.is_file():
+        return _read_nav_csv(exact)
+
+    archived = retired_path(code, lo, hi, cfg)
+    if archived.is_file():
+        return _read_nav_csv(archived)
+
+    cached = _cached_nav_csv(code)
+    if cached is not None:
+        return _window_slice(_read_nav_csv(cached), lo, hi)
+
+    try:
+        df = load_nav(code, cfg=cfg)
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(
+            f"找不到窗口 {raw_filename(code, lo, hi)} 的淨值：{exc}"
+        ) from exc
+    return _window_slice(df, lo, hi)
 
 
 def log_nav(df: pd.DataFrame) -> pd.Series:

@@ -1,4 +1,10 @@
 {
     "python-envs.defaultEnvManager": "ms-python.python:conda",
-    "python-envs.defaultPackageManager": "ms-python.python:conda"
+    "python-envs.defaultPackageManager": "ms-python.python:conda",
+    "python.defaultInterpreterPath": "C:\\Users\\user\\anaconda3\\envs\\machine_learning\\python.exe",
+    "python.terminal.activateEnvironment": true,
+    "terminal.integrated.env.windows": {
+        "PATH": "C:\\Users\\user\\anaconda3\\envs\\machine_learning\\Library\\bin;${env:PATH}"
+    },
+    "files.encoding": "utf8"
 }

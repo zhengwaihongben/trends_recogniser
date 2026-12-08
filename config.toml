@@ -31,5 +31,30 @@ rule_slope_t = 2.0          # 斜率 t 值門檻
 merge_gap_days = 5          # 相鄰候選切點合併距離
 
 [training]
-window = 250                # 訓練視窗（交易日）
+window = 200                # 訓練視窗（交易日）；200 讓「約 200–245 個交易日的 1 年期窗口」也能切出樣本
 stride = 20
+zscore_mode = "slice"       # 切片標準化模式："slice"（每片自身 mean/std，既有行為）/"causal"（逐列因果，僅看當日與之前）
+causal_lookback = 250       # 僅 zscore_mode="causal" 時生效：每列回看的交易日數（>= 訓練視窗即等同 expanding）
+
+# ---------------------------------------------------------------------------
+# 模型 / 訓練 / 解碼（第三階段：模型骨架）
+# 注意：目前只建立架構，尚未真的訓練；train.py 需要 TRENDSEG_ALLOW_TRAIN=1 才會跑。
+# ---------------------------------------------------------------------------
+[model]
+hidden = 48
+class_weight = [1.0, 1.0, 1.0]
+bnd_weight = 0.3
+dropout = 0.0                # 目前未實作（純 numpy 模型沒有 dropout）；保留為未來旋鈕
+
+[train]
+epochs = 40
+lr = 0.001
+batch_size = 16
+weight_decay = 0.0001
+patience = 8
+seed = 0
+
+[decode]
+switch_penalty = 0.0
+boundary_weight = 0.15       # 2026-12-08 重掃（新語料、test 8 檔 22 窗）：0.15 在 test/dev 同時最佳（test 0.647、dev 0.687、段數比 0.89）；run_stage2 的 w1/w05 仍固定 1.0/0.5 以維持歷史可比
+range_stay_bonus = 0.0       # range 每多待一天的加分；decode.py 已讀取，保留為未來旋鈕（預設 0.0 = 關閉）

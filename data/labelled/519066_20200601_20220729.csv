@@ -1,0 +1,13 @@
+﻿fund,start_date,end_date,label,scale,source,note
+519066,2020-06-01,2020-09-01,up,main,human_edited,
+519066,2020-09-02,2020-09-08,range,main,human_edited,
+519066,2020-09-09,2020-10-13,up,main,human_edited,
+519066,2020-10-14,2020-11-30,range,main,human_edited,
+519066,2020-12-01,2021-02-09,up,main,human_edited,
+519066,2021-02-10,2021-03-09,down,main,human_edited,
+519066,2021-03-10,2021-05-25,up,main,human_edited,
+519066,2021-05-26,2021-09-17,down,main,human_edited,
+519066,2021-09-22,2021-12-10,up,main,human_edited,
+519066,2021-12-13,2022-04-22,down,main,human_edited,
+519066,2022-04-25,2022-06-29,up,main,human_edited,
+519066,2022-06-30,2022-07-29,down,main,human_edited,

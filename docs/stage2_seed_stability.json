@@ -1,0 +1,192 @@
+{
+ "generated_at": "2026-12-08",
+ "corpus": {
+  "n_windows": 135,
+  "n_instruments": 58,
+  "n_segments": 3003,
+  "window": 200,
+  "stride": 20,
+  "test": {
+   "instruments": 8,
+   "windows": 22,
+   "boundaries": 464
+  },
+  "dev": {
+   "instruments": 4,
+   "windows": 11,
+   "boundaries": 237
+  },
+  "train": {
+   "instruments": 46,
+   "windows": 102,
+   "boundaries": 2134
+  }
+ },
+ "note": "新語料與擴大後的切分（test 8 檔）重跑設定 D（hidden 64 / 80 epochs），種子 0/1/2，decode 用 dir_boundary_w05。舊語料的 4-seed 表（0.634 ± 0.027）已由本表取代，舊數字只保留在 b 段歷史摘要與 README 的舊語料敘述。",
+ "decode": "dir_boundary_w05",
+ "runs": [
+  {
+   "key": "slice_seed0",
+   "seed": 0,
+   "mode": "slice",
+   "config": {
+    "hidden": 64,
+    "epochs": 80,
+    "window": 200,
+    "stride": 20
+   },
+   "elapsed_s": 409.7,
+   "n_train_samples": 1625,
+   "n_train_windows": 101,
+   "test": {
+    "windows": 22,
+    "micro_f1": 0.6230769230769231,
+    "precision": 0.759375,
+    "recall": 0.5282608695652173,
+    "macro": 0.6139099912318441,
+    "median_f1": 0.6234817813765182,
+    "direction_rate": 0.8077181734416229,
+    "count_ratio": 0.6854395604395604,
+    "windows_ge_06": 14
+   },
+   "dev": {
+    "windows": 11,
+    "micro_f1": 0.6419753086419753,
+    "precision": 0.7692307692307693,
+    "recall": 0.5508474576271186,
+    "macro": 0.6376913349882775,
+    "median_f1": 0.6285714285714286,
+    "direction_rate": 0.768966749293405,
+    "count_ratio": 0.7419354838709677,
+    "windows_ge_06": 7
+   },
+   "train": {
+    "windows": 102,
+    "micro_f1": 0.8089343379978472,
+    "precision": 0.9411396368190357,
+    "recall": 0.7092968381311939,
+    "macro": 0.805206424582691,
+    "median_f1": 0.8212067435669921,
+    "direction_rate": 0.9437960129325618,
+    "count_ratio": 0.7860411899313502,
+    "windows_ge_06": 96
+   }
+  },
+  {
+   "key": "slice_seed1",
+   "seed": 1,
+   "mode": "slice",
+   "config": {
+    "hidden": 64,
+    "epochs": 80,
+    "window": 200,
+    "stride": 20
+   },
+   "elapsed_s": 607.17,
+   "n_train_samples": 1625,
+   "n_train_windows": 101,
+   "test": {
+    "windows": 22,
+    "micro_f1": 0.6566037735849056,
+    "precision": 0.7791044776119403,
+    "recall": 0.5673913043478261,
+    "macro": 0.6512173008544099,
+    "median_f1": 0.6589147286821706,
+    "direction_rate": 0.810923765160032,
+    "count_ratio": 0.7430213464696223,
+    "windows_ge_06": 16
+   },
+   "dev": {
+    "windows": 11,
+    "micro_f1": 0.6666666666666666,
+    "precision": 0.7906976744186046,
+    "recall": 0.576271186440678,
+    "macro": 0.6558251676501062,
+    "median_f1": 0.6511627906976745,
+    "direction_rate": 0.7826044166386659,
+    "count_ratio": 0.7368421052631579,
+    "windows_ge_06": 9
+   },
+   "train": {
+    "windows": 102,
+    "micro_f1": 0.8257173219978746,
+    "precision": 0.9446808510638298,
+    "recall": 0.733364794714488,
+    "macro": 0.8243217013209754,
+    "median_f1": 0.8333333333333334,
+    "direction_rate": 0.9517474142851152,
+    "count_ratio": 0.8076923076923077,
+    "windows_ge_06": 100
+   }
+  },
+  {
+   "key": "slice_seed2",
+   "seed": 2,
+   "mode": "slice",
+   "config": {
+    "hidden": 64,
+    "epochs": 80,
+    "window": 200,
+    "stride": 20
+   },
+   "elapsed_s": 609.31,
+   "n_train_samples": 1625,
+   "n_train_windows": 101,
+   "test": {
+    "windows": 22,
+    "micro_f1": 0.6311881188118812,
+    "precision": 0.7327586206896551,
+    "recall": 0.5543478260869565,
+    "macro": 0.6305354497541383,
+    "median_f1": 0.6583333333333333,
+    "direction_rate": 0.7956110692673225,
+    "count_ratio": 0.75,
+    "windows_ge_06": 16
+   },
+   "dev": {
+    "windows": 11,
+    "micro_f1": 0.6650124069478908,
+    "precision": 0.8023952095808383,
+    "recall": 0.5677966101694916,
+    "macro": 0.6496307643067465,
+    "median_f1": 0.6666666666666666,
+    "direction_rate": 0.7769947926787896,
+    "count_ratio": 0.7,
+    "windows_ge_06": 8
+   },
+   "train": {
+    "windows": 102,
+    "micro_f1": 0.8023790213571236,
+    "precision": 0.9392405063291139,
+    "recall": 0.7003303445021236,
+    "macro": 0.8006673909023447,
+    "median_f1": 0.8155706727135299,
+    "direction_rate": 0.939788085864706,
+    "count_ratio": 0.7619047619047619,
+    "windows_ge_06": 97
+   }
+  }
+ ],
+ "summary": {
+  "test": {
+   "mean": 0.6369562718245699,
+   "std": 0.017491887208917603,
+   "min": 0.6230769230769231,
+   "max": 0.6566037735849056,
+   "n": 3
+  },
+  "dev": {
+   "mean": 0.6578847940855109,
+   "std": 0.01380282359203525,
+   "min": 0.6419753086419753,
+   "max": 0.6666666666666666,
+   "n": 3
+  },
+  "train": {
+   "mean": 0.8123435604509485,
+   "std": 0.012036867013495144,
+   "n": 3
+  }
+ },
+ "train_test_gap": 0.17538728862637853
+}

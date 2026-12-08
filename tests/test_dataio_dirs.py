@@ -19,6 +19,7 @@
 
 from __future__ import annotations
 
+import copy
 import sys
 import tempfile
 from datetime import date, timedelta
@@ -124,10 +125,22 @@ def main() -> int:
     # ---- 3. 真資料：清單可用 --------------------------------------------- #
     # 檔數不硬編：每個窗口「完成並關閉」都會 retire 掉一份 raw，硬編 10 檔
     # 會隨資料老化而紅（000369 就已經被 retire 掉了）。這裡只驗契約。
-    funds = dataio.list_raw_funds(cfg=cfg_real)
-    check(len(funds) >= 1, f"list_raw_funds 應至少回 1 檔，實際 {len(funds)}：{funds}")
+    # 使用者可能已經把所有窗口標完 → non_labelled 全空；那時把同一套公開 API
+    # 指到 retired_raw（歸檔檔格式一樣、只讀不寫），契約照樣驗得到。
+    cfg_raw = cfg_real
+    funds = dataio.list_raw_funds(cfg=cfg_raw)
+    used_fallback = False
+    if not funds:
+        cfg_raw = copy.deepcopy(cfg_real)
+        cfg_raw.setdefault("data", {})["raw_dir"] = str(dataio.get_retired_dir(cfg_real))
+        funds = dataio.list_raw_funds(cfg=cfg_raw)
+        used_fallback = True
+    check(
+        len(funds) >= 1,
+        f"list_raw_funds 應至少回 1 檔（non_labelled 或 retired_raw），實際 {len(funds)}：{funds}",
+    )
     check(funds == sorted(set(funds)), f"list_raw_funds 必須排序且去重：{funds}")
-    entries = dataio.list_raw_entries(cfg_real)
+    entries = dataio.list_raw_entries(cfg_raw)
     check(len(entries) >= len(funds), f"每檔至少一個窗口：{len(entries)} vs {len(funds)}")
     check(
         entries == sorted(entries, key=lambda x: (x.fund, x.start)),
@@ -136,10 +149,11 @@ def main() -> int:
     first = entries[0]
     check(first.days > 0, f"RawEntry.days 必須 > 0：{first}")
     check(first.start <= first.end, f"RawEntry 起訖日反了：{first}")
-    raw_df = dataio.load_raw(first.fund, cfg=cfg_real)
+    raw_df = dataio.load_raw(first.fund, cfg=cfg_raw)
     check(not raw_df.empty, "load_raw 讀出空表")
     check({"nav", "ret"} <= set(raw_df.columns), f"缺少 nav/ret 欄位：{list(raw_df.columns)}")
-    print(f"[3] real raw: {len(funds)} 檔 / {len(entries)} 窗口，首個={first.path.name}")
+    note = "（retired_raw 備援）" if used_fallback else ""
+    print(f"[3] real raw{note}: {len(funds)} 檔 / {len(entries)} 窗口，首個={first.path.name}")
 
     # ---- 4. list_raw_entries：新舊命名都解析 ----------------------------- #
     tmp = Path(tempfile.mkdtemp(prefix="dataio_win_"))
@@ -627,6 +641,82 @@ def main() -> int:
         f"命中別的窗口時的 blocker 不對：{blockers}",
     )
     print(f"[11] raw_data_span: {span} / blockers: {blockers}")
+
+    # ---- 12. 前綴式代碼（指數）：SH000001 等要能當一般代碼解析 ------------- #
+    # 資料層只認「檔名長相」，不該分基金或指數；改動只放寬代碼格式，
+    # 純數字基金的解析與排序必須完全不變。
+    tmp_idx = Path(tempfile.mkdtemp(prefix="dataio_index_"))
+    cfg_idx = make_cfg(tmp_idx)
+    idx_raw = Path(cfg_idx["data"]["raw_dir"])
+    idx_days = business_days(date(2010, 1, 4), 10)
+    write_nav(idx_raw / "SH000001_20100104_20111230.csv", idx_days)
+    write_nav(idx_raw / "399006_20100104_20111230.csv", idx_days)
+    idx_entries = dataio.list_raw_entries(cfg_idx)
+    idx_names = [e.path.name for e in idx_entries]
+    check(
+        "SH000001_20100104_20111230.csv" in idx_names,
+        f"前綴式代碼的窗口沒被列出：{idx_names}",
+    )
+    check(
+        dataio.list_raw_funds(cfg=cfg_idx) == ["399006", "SH000001"],
+        f"前綴式代碼應轉大寫且排序：{dataio.list_raw_funds(cfg=cfg_idx)}",
+    )
+    hit_idx = dataio.find_raw("SH000001", cfg=cfg_idx)
+    check(
+        hit_idx is not None and hit_idx.name == "SH000001_20100104_20111230.csv",
+        f"find_raw('SH000001') 沒命中：{hit_idx}",
+    )
+    check(
+        dataio.find_raw("SH000001", date(2010, 1, 4), date(2011, 12, 30), cfg_idx)
+        == hit_idx,
+        "find_raw 精確窗口應命中同一個檔",
+    )
+    check(
+        dataio.window_from_stem("sh000001_20100104_20111230")[0] == "SH000001",
+        "window_from_stem 應接受小寫並轉大寫",
+    )
+    check(
+        dataio.raw_filename("SH000001", date(2010, 1, 4), date(2011, 12, 30))
+        == "SH000001_20100104_20111230.csv",
+        f"raw_filename 對前綴代碼不對：{dataio.raw_filename('SH000001', date(2010, 1, 4), date(2011, 12, 30))}",
+    )
+    lp_idx = dataio.label_path_for(
+        "SH000001", date(2010, 1, 4), date(2011, 12, 30), cfg_idx
+    )
+    check(
+        lp_idx.name == "SH000001_20100104_20111230.csv",
+        f"label 檔名不對：{lp_idx.name}",
+    )
+    check(
+        lp_idx.parent == Path(cfg_idx["data"]["label_dir"]),
+        f"label 目錄不對：{lp_idx.parent}",
+    )
+    check(
+        dataio.candidate_filename("SZ399006", date(2010, 1, 4), date(2011, 12, 30))
+        == "SZ399006_20100104_20111230.csv",
+        "candidate_filename 對前綴代碼不對",
+    )
+    # 純數字代碼行為不變（同一個 cfg 的第 4 節已經驗過清單，這裡再驗解析）
+    check(
+        dataio.window_from_stem("024973_20250801_20250808")[0] == "024973",
+        "純數字代碼的 window_from_stem 被改壞",
+    )
+    check(
+        dataio.fund_code_from_name("024973_daily_nav.csv") == "024973",
+        "純數字舊命名的 fund_code_from_name 被改壞",
+    )
+    # 純數字窗口在「同一個目錄」裡跟前綴式代碼並存時仍正常（互不干擾）
+    write_nav(idx_raw / "024973_20100104_20111230.csv", idx_days)
+    check(
+        dataio.list_raw_funds(cfg=cfg_idx) == ["024973", "399006", "SH000001"],
+        f"純數字＋前綴式混排的排序不對：{dataio.list_raw_funds(cfg=cfg_idx)}",
+    )
+    check(
+        dataio.find_raw("024973", cfg=cfg_idx) is not None
+        and dataio.window_from_stem("024973_20100104_20111230")[0] == "024973",
+        "純數字代碼在混排目錄中被改壞",
+    )
+    print(f"[12] prefix codes: {idx_names}")
 
     print(f"PASS: {CHECKS} checks")
     return 0

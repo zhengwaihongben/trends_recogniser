@@ -46,6 +46,11 @@ scripts/
   fetch_nav.py            batch NAV fetching (--start/--end/--refresh/--full)
   fetch_windows.py        batch-fetch multiple windows from a list
   make_candidates.py      generate pre-label candidate files
+  run_baseline.py         Stage 0 baseline measurement (all-range / HMM / rule slope)
+  run_stage1.py           Stage 1 feature-model measurement (direction HGB + boundary HGB + DP)
+  predict_stage1.py       predict unlabeled windows with the trained Stage 1 model
+  run_stage2.py           Stage 2 network training/evaluation (pure numpy CNN + DP, multi-seed)
+  predict_stage2.py       predict unlabeled windows with the trained Stage 2 model
   validate_labels.py      validate label files (human-readable conclusions)
   migrate_filenames.py    old naming → new naming (one-off)
   trim_raw_window.py      crop an over-wide raw file to a given range (one-off)
@@ -58,7 +63,7 @@ data/
   .autosave/              labeling drafts (reloaded with Ctrl+D)
   .tmp/backup_raw/        backups taken before re-fetching overwrites a file
   .tmp/rename_backup/     backups taken before renaming
-tests/                    6 test files, each runnable independently
+tests/                    14 test files, each runnable independently
 docs/
   fund_analyzer_整合開發說明.md   integration spec for the fund_analyzer developer agent
 labeling_spec.md          labeling spec (scales, conventions, validation rules, pilot flow)
@@ -193,17 +198,34 @@ python -X utf8 scripts\make_candidates.py --fund 016452
 | Direction and length rules | ✅ | `min_len = 10` / `warn_len = 20` apply only to `up`/`down`; `label_endpoint` is now an error |
 | Pre-labeler | ✅ | HMM + binary segmentation + slope rules ensembled, with `confidence` |
 | Docs | ✅ | `labeling_spec.md`, `docs/fund_analyzer_整合開發說明.md`, this README in both languages |
-| Tests | ✅ | 6 suites green, 848 checks total: 42 / 136 / 166 / 105 / 327 / 72 |
+| Tests | ✅ | 15 suites green, 1,240 checks: 42 / 149 / 166 / 86 / 105 / 327 / 72 (existing) + 39 / 12 / 15 / 23 / 40 / 98 / 36 / 30 (`train_data` / `train_arch` / `decode` / `eval` / `baseline` / `stage1` / `stage2` / `stage2_predict`) |
 
 ### Partially done
 
 | Item | Current state | Gap |
 |---|---|---|
-| Label data | 29 windows, 508 segments, 15 funds | 16 segments still have `source=model` (`012553` all 12, `004877` 2, `023313` 2) and are unreviewed, so they are not gold |
-| Evaluator | `scripts/_gold_draft.py` once computed boundary F1 = 0.17 | That used a draft rebuilt from a verbal description as gold, not ground truth; there is no proper `trendseg/eval.py` |
+| Label data | **135 windows, 3,003 segments, 58 instruments (17 indices + 41 funds)**, **2,835 split boundary targets** | 35 `source=model` segments remain (candidate drafts not confirmed segment by segment), spread over the newly labeled windows |
+| Evaluator | `trendseg/eval.py` is built; Stage 0 measured the pre-labeler ensemble's boundary F1 at **0.312** (old corpus: 98 windows, ±5 days) and rule slope at 0.323 | No real model score yet (Stage 0 measurement is complete — see the ML section below) |
 | fund_analyzer integration | The other side already has an entry point (`fa/gui/trend_label.py` calls this project's labeler) | The data contract moved to multi-window filenames; the spec under `docs/` needs syncing |
 
-## 6. Data Inventory (2026-12-06)
+### ML training architecture (Stage 1 and Stage 2 are trained; weights and results produced)
+
+`trendseg/train_data.py`, `model.py`, `train.py`, `decode.py`, `eval.py`, `baseline.py` and `stage1.py` exist and pass their tests: labeled segments → per-day features / labels (200-day window, stride 20) → model output (per-day direction probability + boundary probability) → segment-level DP decoding back to legal segments → boundary P/R/F1 and direction agreement. Both Stage 1 (feature model) and Stage 2 (numpy CNN) have **actually been trained and saved weights exist** (`artifacts/stage1_model.pkl`, `artifacts/stage2_*_params.npz`); `python -m trendseg.train` (and `train.bat`) keep the `TRENDSEG_ALLOW_TRAIN=1` guard so training is never started by accident. The Stage 0 baselines, Stage 1 and Stage 2 have all been run and measured (below).
+
+- **Dataset**: `build_dataset()` currently yields **2,097 samples × 200 days × 8 features** (58 instruments, 134 windows; only `018147_20230317_20231205` is skipped for being shorter than 200 days; `[training].window` moved 250 → 200 so ~245-trading-day one-year windows also yield samples — usable windows 118 → 134), saved as `.npz` by `save_dataset()`.
+- **Split protocol**: splits are by **instrument**, not by sample — the same calendar day can appear in two sliding windows of the same instrument, so a per-sample split leaks. `test` is fixed at 8 instruments (3 indices + 5 funds — 22 windows / 464 boundary targets in the new corpus) and `dev` at 4 (2 indices + 2 funds — 11 windows / 237 boundaries); report the **median per-instrument F1** and the **worst 5 instruments**, not a pooled score (pooling is dominated by whichever instrument has the most segments/days).
+- **Three-stage route**: Stage 0 baselines (all-`range` / HMM pre-label / rule slope) fix the floor → Stage 1 the existing 8 features with an sklearn tree model (direction head + boundary head) plus the same DP decoding → Stage 2 the existing numpy CNN (hidden 32, weight decay, early stopping) as a comparison.
+- **Stage 0 results** (new corpus: 135 windows, 3,003 segments, ±5 trading-day tolerance): all-`range` **0.000** (predicts no boundaries at all; segment-count ratio 0.05); the HMM ensemble output micro **0.335** (P 0.633 / R 0.228), median 0.333, direction agreement 0.608; rule slope micro **0.286** (P 0.360 / R 0.237), median 0.286, direction agreement 0.627. On **test** (8 instruments, 464 boundaries) they score 0.000 / 0.335 / 0.286. → both real baselines have **recall below 0.30**, so **micro F1 0.32 remains the bar**; `dev` (4 instruments / 237 boundaries) is not for model selection either. Full numbers in `docs/baseline_stage0.json`; rerun with `python -X utf8 scripts\run_baseline.py`.
+- **Stage 1 results** (`trendseg/stage1.py`: direction HGB + boundary HGB, pure sklearn; `docs/stage1_results.json`): test (8 instruments / 22 windows / 464 boundaries) micro F1 **0.578** (P 0.530 / R 0.635; direction + boundary with `boundary_weight=1.0` is best), **+0.243 over the best Stage 0 score of 0.335** and **past the 0.32 bar**; median F1 0.571, direction agreement 0.694, segment-count ratio 1.16. The other two settings: direction only 0.546 (count ratio 1.55, over-segments); boundary weight 0.5 gives 0.565 (count ratio 1.25). `dev` 0.600, `train` 0.621 — test is close to train, so **no visible overfitting**. Rerun with `python -X utf8 scripts\run_stage1.py` (≈120 s). Inference appends one slice aligned to the window tail (fixing the old "last ≤19 days had no probability and were decoded as uniform" behaviour).
+- **Model persistence and inference**: `scripts/run_stage1.py` now writes the fitted model to `artifacts/stage1_model.pkl` by default (pickle, version 1, six meta keys `features/window/stride/trained_at/train_instruments/n_train_samples`, ≈1.74 MB; `--model-out PATH` overrides, `--no-save` skips), and `docs/stage1_results.json` records `model_file`. `scripts/predict_stage1.py` applies the model to **unlabeled** windows: `--window <code>_<start>_<end>` (repeatable) or `--fund/--start/--end`, printing each segment's `start/end/label/span_days`, the direction-argmax mix and the decode thresholds; `--out-json` saves the result. Inference shares the exact same slicing path as `run_stage1.py` (the window comes from `[training].window`, now 200/20) — nothing is reimplemented. `scripts/predict_stage2.py` is the Stage 2 counterpart: same CLI and output format, plus `--model` (default `artifacts/stage2_slice_seed0_params.npz`) and `--mode slice|causal`; both scripts share the single `window_probs()` and `decode_segments()` implementation.
+- **Stage 2 results** (`trendseg/model.py` + `train.py`: 3 dilated-conv residual net, Adam, weight decay 1e-4; `scripts/run_stage2.py`, `docs/stage2_results.json`, `artifacts/stage2_*_params.npz`): **old corpus** (91 windows; test 5 instruments = 13 windows / 259 boundaries; hidden 32 / 40 epochs) `dir_boundary_w05` slice mean **0.600**, causal 0.599. **New corpus with the widened test split (2026-12-08)**: 135 windows / 58 instruments, test **8 instruments = 22 windows / 464 boundaries**, dev 4 instruments = 11 windows / 237 boundaries, setting D (hidden 64 / 80 epochs), `window=200` → test `dir_boundary_w05` across three seeds **0.623 / 0.657 / 0.631 (mean 0.637 ± 0.017)** (P 0.733–0.779 / R 0.528–0.567, median 0.623–0.659, 14–16 of 22 windows ≥ 0.6, direction agreement 0.81, count ratio 0.69–0.75); dev 0.642 / 0.667 / 0.665 (mean 0.658), train (seed0, 102 windows / 2,134 boundaries) 0.809 → **train−test ≈ 0.19, still overfit**. One run takes 413–613 s; rerun with `python -X utf8 scripts\run_stage2.py --mode slice --seed 0 --hidden 64 --epochs 80`.
+- **Stage 2 hyperparameter sweep** (`docs/stage2_sweep.json` / `docs/stage2_sweep.md`, 12 runs = 6 settings × 2 seeds, `slice` mode): hidden 32→64 and epochs 40→80 each help, and together they are best — `dir_boundary_w05` micro F1 **0.600 → 0.626** (setting D: hidden 64 + 80 epochs, 2-seed mean 0.626, best 0.630), `w1` **0.503 → 0.576**; direction agreement 0.797–0.813 (slightly up), count ratio 0.55–0.71 (still conservative). Half the lr gives 0.5006 / 0.4853 (worse) and double lr 0.5415 beats the baseline but not B or D; **epochs 80 alone (C 0.526) is weaker than hidden 64 alone (B 0.557) → spend compute on hidden first**. One run takes 84–472 s (D runs ≈470 s each). → next, rerun the official results with setting D; further gains will mostly come from more labels.
+- **Stage 2 robustness & decode tuning**: **new corpus (3 seeds, setting D)** gives test **0.637 ± 0.017**, dev 0.658 ± 0.014, train 0.809 (seed0) → the train−test gap is a stable **≈0.19**, so the overfitting is not one unlucky seed. **Decode rescan** (`new_corpus` block in `docs/decode_tuning_results.json`; seed0 model, test 22 windows / dev 11 windows): lowering `boundary_weight` 0.5→0.15 raises test **0.623 → 0.647** and dev **0.642 → 0.682**, while the count ratio moves 0.69 / 0.74 → **0.89 / 0.87** (under-segmentation is still there and low weights fix it); test peaks at 0.15 and dev at 0.20, so the **config default is now 0.15** (`run_stage2.py` keeps its fixed w1 / w05 settings of 1.0 / 0.5 for historical comparability; the inference CLIs follow the config). The old-corpus 4-seed 0.634 ± 0.027 and the fund-disjoint 10-fold CV pooled 0.637 are historical only (`docs/stage2_seed_stability.json` and `docs/stage2_cv_results.json` carry a `corpus_note`).
+- **Causal normalization control** (new-corpus Stage 1; `[training].zscore_mode` = `slice` (default) / `causal`, `causal_lookback=250`): replacing "each slice uses its own mean/std" with "day t only uses the mean/std of `[max(0,t-L+1), t]`" gives — test w05 **0.565 → 0.538** (−0.027, −4.8% relative), dir_only 0.546 → 0.518, dev 0.570 → **0.553** (−0.017), train 0.614 → **0.666** (+0.052). → the slice-level look-ahead was worth only about **0.03 absolute**; with causal scaling train goes up while dev drops, which suggests the "statistics see the later part of the slice" effect acts more like implicit regularization that aligns the three splits than pure score inflation. Full numbers in `docs/stage1_results_causal.json`; rerun with `--zscore-mode causal`.
+
+Interface, every `config.toml` key, and the per-day label / dataset contracts are in [`docs/ml_training_architecture.md`](docs/ml_training_architecture.md).
+
+## 6. Data Inventory (2026-12-08)
 
 Actual counts (rerun anytime):
 
@@ -212,70 +234,57 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 -c "import glob
 ```
 
 ```
-data/non_labelled 11
-data/labelled 29
-data/candidates 9
+data/non_labelled 0
+data/labelled 135
+data/candidates 46
 data/in_progress 0
-data/retired_raw 19
+data/retired_raw 137
 ```
 
-- Labeled windows: **29**
-- Total segments: **508** (`human` 21, `human_edited` 471, `model` 16)
-- Funds covered: **15**
-- Awaiting labeling: **11** funds in `non_labelled`
-- Pre-label candidates: **9** funds in `candidates` (excluding `000369`, which has labels only)
-- Archived raw NAV: **19** files in `retired_raw` (2 are `_1` duplicates from name clashes)
+- Labeled windows: **135** (windows of the same instrument never overlap; most instruments have 2–6 windows)
+- Instruments covered: **58** (17 SH/SZ indices + 41 funds)
+- Total segments: **3,003** (`human_edited` 2,891, `human` 77, `model` 35)
+- Split boundary targets: **2,835** (train 2,134 / dev 237 / test 464; test = 3 indices + 5 funds, dev = 2 indices + 2 funds)
+- Window length: 164–733 trading days (median **527** ≈ 2.1 years); 5–38 segments per window
+- Awaiting labeling: **0** in `non_labelled` (all 39 windows labeled and archived on 2026-12-08)
+- Pre-label candidates: **46** files in `candidates` (including stale drafts of already-labeled windows, kept for reference; no longer extended)
+- Archived raw NAV: **137** files in `retired_raw`
+- Historic decision (2026-12-06): the 9 segments of `012553_20210721_20261204` beyond its NAV were handled as "not used for training/eval, file kept". That file has since been moved out of `labelled` entirely (now under `data/.tmp/removed_labelled/`, with a `candidates` copy), so the current corpus does not include it.
+- Data decision (2026-12-08): **indices and funds are mixed in one model**; at split time indices are just instruments like funds, grouped by the `fund` column.
 
-Labeled volume per fund (windows / segments, with `human` + `human_edited` in parentheses):
+**Sampling result** (`build_dataset()`, `window=200`): **2,097 samples, 58 instruments, 134 windows**, `truncated` 0. Only `018147_20230317_20231205` (164 trading days) is skipped for being shorter than one window.
 
-| Fund | Windows | Segments | Confirmed segments |
-|---|---|---|---|
-| 000083 | 1 | 21 | 21 |
-| 000216 | 1 | 21 | 21 |
-| 000834 | 1 | 23 | 23 |
-| 002910 | 4 | 50 | 50 |
-| 004320 | 4 | 51 | 51 |
-| 004877 | 1 | 13 | 11 |
-| 012553 | 1 | 12 | 0 |
-| 013415 | 3 | 61 | 61 |
-| 014127 | 1 | 14 | 14 |
-| 016452 | 1 | 11 | 11 |
-| 016500 | 2 | 49 | 49 |
-| 018147 | 2 | 23 | 23 |
-| 023313 | 1 | 8 | 6 |
-| 110020 | 1 | 28 | 28 |
-| 161725 | 5 | 123 | 123 |
+The most segment-heavy instrument is `SH000001` (226 segments, about 7.5%), then `161725` (5 windows, 123 segments, about 4.1%). They got many segments because they move a lot and cut finely, which does not make them more important — neither the split nor the scores should let them dominate.
 
-**Known data-quality problem**: the `labelled` files for `012553` and `023313` still contain `source=model` segments — pre-label seeds that landed directly in the formal directory without human review; `004877` has 2 more `model` segments. Before treating them as ground truth, sweep them in the GUI and press `p` on each segment.
+**Known data-quality problem**: the corpus holds **35 `source=model` segments** (candidate drafts carried over without segment-by-segment review), spread over the newly labeled windows; sweep them in the GUI and press `p` on each before treating them as ground truth.
 
-## 7. Not Started and Next Steps
+## 7. Next Steps (in order)
 
-Not started (the actual ML work):
-
-- `trendseg/eval.py`: boundary F1 (±5 trading days), direction agreement rate, segment-count ratio
-- Synthetic data generator (regime-switching, parameters calibrated to real statistics)
-- Baselines: formal scores for the 3-state HMM and the multi-scale rules
-- Training-window slicing (`training.window = 250`, `stride = 20`)
-- Per-day 3-class model (1D U-Net + Viterbi/dynamic-programming decoding) — `torch` is not installed
-- Multi-scale (`main` + `sub`), online (causal) mode, the `shock` second layer
-
-Recommended order:
-
-1. **Complete the labels (human)**: first review the `model` segments in `012553`, `023313` and `004877`, then label the 11 windows in `non_labelled`.
-2. **Evaluator (no human effort)**: `trendseg/eval.py` — precision / recall / F1 for boundary detection under a ±5 trading-day tolerance; sample the predicted label at each gold segment midpoint for the direction agreement rate; segment-count ratio and mean segment length difference. Use it first to measure "pre-labeler vs ground truth" and decide whether silver labels can serve as training data.
-3. **Synthetic data + baselines**: calibrate the generator parameters from real statistics; HMM/rule baselines establish a lower-bound score.
-4. **Model**: 1D U-Net with per-day 3 classes plus a boundary head plus dynamic-programming decoding. Leave-one-fund-out testing.
+1. **Stage 0 baseline is done**: all-`range` / 3-state HMM (pre-labeler ensemble) / rule slope, scored on the fixed split (md5 ordering, 3 indices + 5 funds as `test`) with boundary F1, direction agreement and segment-count ratio → all-`range` 0.000, HMM **0.312**, rule slope **0.323**; results in `docs/baseline_stage0.json`.
+2. **Labeling is complete (2026-12-08)**: all **39 windows** in `non_labelled` are labeled and archived (`non_labelled` is now empty), growing the corpus from 98 windows / 54 instruments to **135 windows / 58 instruments / 3,003 segments**; the four newly covered indices (`SH000016` / `SH000928` / `SH000930` / `SH000935`) had no labels at all before. The priority docs [`docs/label_priority.md`](docs/label_priority.md) and [`docs/label_queue_suggested.md`](docs/label_queue_suggested.md) remain as historical records.
+3. **Stage 1 feature model is done**: the 8 features with HGB (direction head + boundary head) plus the same `decode.py` DP decoding → test micro F1 **0.578** (P 0.530 / R 0.635, median 0.571, direction agreement 0.694, segment-count ratio 1.16), **+0.243 over the best Stage 0 score of 0.335** and past the 0.32 bar; results in `docs/stage1_results.json`, rerun with `python -X utf8 scripts\run_stage1.py`. The model is saved to `artifacts/stage1_model.pkl`; score unlabeled windows with `scripts/predict_stage1.py`. What remains first is **more labels** (more instruments, especially 2010–2014 indices).
+4. **Stage 2 network is done and was rerun after the label expansion**: setting D (hidden 64 / 80 epochs) on the **new corpus** (135 windows / 58 instruments, test 8 instruments = 22 windows / 464 boundaries, `window=200`) scores test `dir_boundary_w05` **0.637 ± 0.017** (three seeds 0.623 / 0.657 / 0.631; P 0.733–0.779 / R 0.528–0.567, median 0.623–0.659, 14–16 of 22 windows ≥ 0.6, direction 0.81, count ratio 0.69–0.75); dev 0.658, train 0.809 → still overfit (train−test ≈ 0.19). **Old best 0.609 → 0.637** (+0.028, with test widened from 5 to 8 instruments). Results in `docs/stage2_results.json`; inference via `scripts/predict_stage2.py`.
+5. Later: synthetic data (regime-switching, calibrated to real statistics), multi-scale (`main` + `sub`), online (causal) mode, the `shock` second layer.
 
 ### Acceptance criteria (provisional)
 
-- Boundary F1 (±5 trading days) ≥ 0.6 to count as "usable"
+- Boundary F1 (±5 trading days) ≥ 0.6 to count as "usable" — but **the real bar is beating the best Stage 0 baseline** (the all-`range` floor is easy to mistake for a working model)
 - Direction agreement rate ≥ 0.8
 - Segment count within 30% of gold
-- Must not only look good on one fund: at least 4 funds spanning different volatility profiles
+- Must not only look good on one instrument: list all 8 `test` instruments and make sure the worst one does not collapse
 
 ## 8. Environment and Tests
 
-Always use the Python 3.12 executable from the conda env `machine_learning`, and put that env's `Library\bin` at the front of `PATH`:
+**The project environment is the conda env `machine_learning`** (Python 3.12). The `python` on `PATH` is a different 3.10 install and is never switched automatically, so always go through one of these entry points:
+
+| Entry point | Purpose |
+|---|---|
+| `.vscode/settings.json` | VS Code/Cursor default interpreter and terminal `PATH`; applies as soon as the folder opens |
+| `run_tests.bat` | Runs every `tests\test_*.py` (custom check collector, not pytest) |
+| `train.bat` | Training entry point with the correct python pinned; refuses to run without `TRENDSEG_ALLOW_TRAIN=1` |
+| `annotate_gui.bat` | Labeling GUI |
+
+To run things by hand, still use that env's Python 3.12 executable and put its `Library\bin` at the front of `PATH`:
 
 ```bat
 :: the python on PATH is 3.10 and lacks tomllib, so it cannot be used
@@ -294,20 +303,39 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 | Test file | Checks | Result |
 |---|---|---|
 | `tests/test_core.py` | 42 | PASS |
-| `tests/test_dataio_dirs.py` | 136 | PASS |
+| `tests/test_dataio_dirs.py` | 149 | PASS |
 | `tests/test_fetch.py` | 166 | ALL PASS (network endpoint tests SKIP by default) |
+| `tests/test_fetch_index.py` | 86 | ALL PASS |
 | `tests/test_annotate.py` | 105 | ALL PASS |
 | `tests/test_annotate_gui.py` | 327 | PASS |
 | `tests/test_labeler.py` | 72 | ALL PASS |
+| `tests/test_train_data.py` | 39 | ALL PASS |
+| `tests/test_train_arch.py` | 12 | ALL PASS |
+| `tests/test_decode.py` | 15 | ALL PASS |
+| `tests/test_eval.py` | 23 | ALL PASS |
+| `tests/test_baseline.py` | 40 | ALL PASS |
+| `tests/test_stage1.py` | 98 | ALL PASS |
+| `tests/test_stage2.py` | 36 | ALL PASS |
+| `tests/test_stage2_predict.py` | 30 | ALL PASS |
 
-Installed in `machine_learning`: numpy 2.5.4, pandas 3.0.6, scipy 1.18.1, matplotlib 3.11.1, scikit-learn 1.9.1, akshare 1.20.74, tkinter 8.6.
-Not installed: `torch` (only needed for the model stage).
+(One-shot run: `run_tests.bat`; 15 suites, 1,240 checks total.)
+
+Installed in `machine_learning`: numpy 2.5.4, pandas 3.0.6, scipy 1.18.1, matplotlib 3.11.1, scikit-learn 1.9.1, akshare 1.20.74, tkinter 8.6, torch 2.15.0+cpu, tensorflow 2.21.0.
+
+`trendseg/model.py` and `trendseg/train.py` deliberately depend on numpy only (hand-written forward/backward and Adam), so they do not import torch; torch is installed anyway, so switching the implementation to torch later needs no install step.
 
 ## 9. Known Issues and TODO
 
-- [ ] The `source=model` segments in `012553`, `023313` and `004877` need per-segment human confirmation before they count as ground truth
-- [ ] `trendseg/eval.py` does not exist yet
+- [ ] **35 `source=model` segments** (candidate drafts) still need per-segment human confirmation before they count as ground truth
+- [x] `trendseg/eval.py` exists (boundary P/R/F1, direction agreement, segment-count ratio; see `docs/ml_training_architecture.md`)
+- [x] Stage 0 baselines (all-`range` / HMM / rule slope) measured and written to `docs/baseline_stage0.json` (new-corpus test micro F1 0.000 / 0.335 / 0.286)
+- [x] Stage 1 feature model (direction HGB + boundary HGB + DP decoding) measured and written to `docs/stage1_results.json` (test micro F1 **0.578**, +0.243 vs Stage 0); model persistence and the `scripts/predict_stage1.py` inference CLI are usable
+- [x] Stage 2 network training and rerun after the label expansion (setting D = hidden 64 / 80 epochs, `window=200`; new-corpus test w05 **0.637 ± 0.017** (three seeds), dev 0.658, train 0.809, `docs/stage2_results.json`)
+- [x] Strictly causal normalization control (`zscore_mode=causal`, rolling 250 days) is done: test w05 **0.548** (−0.020), dev 0.539, train 0.673, written to `docs/stage1_results_causal.json`
+- [x] Stage 2 hyperparameter sweep (6 settings × 2 seeds, fixed `slice`) is done: best is hidden 64 + 80 epochs (D), test w05 **0.626**, w1 **0.576**, `docs/stage2_sweep.json` / `docs/stage2_sweep.md`; the official `slice_seed0` was rerun with D (old corpus: w05 **0.609**, w1 **0.574**) and the default model `artifacts/stage2_slice_seed0_params.npz` was updated; new corpus with the widened split: three seeds 0.623–0.657
+- [x] Labeling completed (2026-12-08): all 39 `non_labelled` windows labeled; corpus 98 → **135 windows**, 54 → **58 instruments**, 2,151 → **3,003 segments**, boundary targets 2,032 → **2,835**; `[training].window` 250 → **200** (usable windows 118 → 134)
+- [x] Tail blind spot fixed: inference appends a slice aligned to the window tail, so the last ≤19 days are no longer decoded as uniform (test score moved from 0.566 to 0.568)
 - [ ] `docs/fund_analyzer_整合開發說明.md` needs syncing with the new multi-window filename contract
 - [ ] `data/.autosave/` still holds drafts with the pre-rename filenames (such as `000369.csv`), so Ctrl+D does not match the new windows
 - [ ] `annotate.py` (CLI) and `annotate_gui.py` duplicate some logic and could be consolidated later
-- [ ] The project has no git repo; at minimum `git init` for protection (an entire directory was once deleted unrecoverably)
+- [x] The git repo exists (first commit `3067c93 首次入庫：趨勢標注工具鏈與已標注資料`); there are still uncommitted changes (settings, config, deleted old CSVs, baseline files) — tidy them into a commit and consider adding a remote

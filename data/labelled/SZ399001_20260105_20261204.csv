@@ -1,0 +1,11 @@
+﻿fund,start_date,end_date,label,scale,source,note
+SZ399001,2026-01-05,2026-03-09,range,main,human_edited,
+SZ399001,2026-03-10,2026-04-03,down,main,human_edited,
+SZ399001,2026-04-07,2026-05-13,up,main,human_edited,
+SZ399001,2026-05-14,2026-06-05,range,main,human_edited,
+SZ399001,2026-06-08,2026-06-22,up,main,human_edited,
+SZ399001,2026-06-23,2026-07-20,down,main,human_edited,
+SZ399001,2026-07-21,2026-07-29,range,main,human_edited,
+SZ399001,2026-07-30,2026-08-17,up,main,human_edited,
+SZ399001,2026-08-18,2026-11-25,down,main,human_edited,
+SZ399001,2026-11-26,2026-12-04,range,main,human,
