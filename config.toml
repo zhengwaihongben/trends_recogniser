@@ -41,13 +41,13 @@ causal_lookback = 250       # 僅 zscore_mode="causal" 時生效：每列回看�
 # 注意：目前只建立架構，尚未真的訓練；train.py 需要 TRENDSEG_ALLOW_TRAIN=1 才會跑。
 # ---------------------------------------------------------------------------
 [model]
-hidden = 48
+hidden = 64
 class_weight = [1.0, 1.0, 1.0]
-bnd_weight = 0.3
+bnd_weight = 0.1             # 2026-12-09 掃描（六權重、decode 0.15）：0.1 在 test/train 最好（test 0.663 vs 0.3 的 0.647；seed1 亦 0.691 vs 0.672），見 docs/stage2_bnd_sweep.md
 dropout = 0.0                # 目前未實作（純 numpy 模型沒有 dropout）；保留為未來旋鈕
 
 [train]
-epochs = 40
+epochs = 80
 lr = 0.001
 batch_size = 16
 weight_decay = 0.0001

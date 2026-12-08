@@ -41,6 +41,7 @@ from trendseg.train import (  # noqa: E402
     TrainConfig,
     batches,
     main,
+    run_cv,
     train_loop,
 )
 
@@ -384,6 +385,113 @@ def check_softmax_batches():
     assert sum(len(b) for b in idx) == 10
     assert sorted(np.concatenate(idx).tolist()) == list(range(10))
     assert [len(b) for b in idx] == [4, 4, 2], [len(b) for b in idx]
+
+
+# --------------------------------------------------------------------------- #
+# 13. cfg 串接：train_loop 把 cfg 傳進 batch_loss
+# --------------------------------------------------------------------------- #
+def _quiet(*_args, **_kwargs) -> None:
+    """no-op log，避免訓練訊息洗版。"""
+
+
+def _cfg_train_cfg() -> TrainConfig:
+    """cfg 串接檢查用的固定超參數（N=6、batch_size=3 → 每個 epoch 剛好 2 步）。"""
+    return TrainConfig(
+        epochs=1,
+        lr=0.01,
+        batch_size=3,
+        weight_decay=0.0,
+        patience=8,
+        seed=5,
+        hidden=8,
+    )
+
+
+@check("cfg 串接：train_loop 的 bnd_weight 0.0 vs 1.0 會改變 epoch loss")
+def check_cfg_bnd_weight_reaches_loss():
+    ds = _make_ds(n=6, t=20, f=8, seed=21)
+    tcfg = _cfg_train_cfg()
+
+    losses = {}
+    for bnd_weight in (0.0, 1.0):
+        result = train_loop(
+            ds,
+            tcfg,
+            allow_training=True,
+            log=_quiet,
+            max_steps=2,
+            cfg={"model": {"bnd_weight": bnd_weight}},
+        )
+        assert result["n_steps"] == 2, f"bnd_weight={bnd_weight}：n_steps={result['n_steps']}"
+        assert len(result["history"]) == 1, f"bnd_weight={bnd_weight}：{result['history']}"
+        loss = float(result["history"][0]["loss"])
+        assert np.isfinite(loss), f"bnd_weight={bnd_weight}：loss 非有限 {loss!r}"
+        assert np.isfinite(result["best_loss"]), result["best_loss"]
+        assert set(result["params"]) == set(PARAM_KEYS)
+        for key, arr in result["params"].items():
+            assert np.all(np.isfinite(arr)), f"bnd_weight={bnd_weight}：{key} 出現 NaN/Inf"
+        losses[bnd_weight] = loss
+
+    l0, l1 = losses[0.0], losses[1.0]
+    rel = abs(l1 - l0) / max(1e-12, abs(l0))
+    assert rel > 1e-3, f"bnd_weight 沒傳進 loss（0.0 → {l0!r}，1.0 → {l1!r}，相對差 {rel:.3e}）"
+    print(f"      epoch loss：bnd_weight=0.0 → {l0:.6f}，1.0 → {l1:.6f}（相對差 {rel:.3e}）")
+
+
+@check("cfg 串接：cfg=None 與 bnd_weight=0.3（模型預設值）loss 相同")
+def check_cfg_default_bnd_weight():
+    ds = _make_ds(n=6, t=20, f=8, seed=23)
+    tcfg = _cfg_train_cfg()
+
+    res_none = train_loop(ds, tcfg, allow_training=True, log=_quiet, max_steps=2)
+    res_cfg = train_loop(
+        ds,
+        tcfg,
+        allow_training=True,
+        log=_quiet,
+        max_steps=2,
+        cfg={"model": {"bnd_weight": 0.3}},
+    )
+    assert res_none["n_steps"] == 2 and res_cfg["n_steps"] == 2
+    l_none = float(res_none["history"][0]["loss"])
+    l_cfg = float(res_cfg["history"][0]["loss"])
+    assert np.isfinite(l_none) and np.isfinite(l_cfg), (l_none, l_cfg)
+    assert abs(l_none - l_cfg) < 1e-9, (
+        f"cfg=None 與 bnd_weight=0.3 應走同一條預設路徑：{l_none!r} vs {l_cfg!r}"
+    )
+    print(f"      預設路徑 loss：cfg=None → {l_none:.6f}，0.3 → {l_cfg:.6f}")
+
+
+@check("cfg 串接：run_cv(k=2) 下傳 cfg，每折 best_loss 有限、params key 齊全")
+def check_cfg_run_cv():
+    ds = _make_ds(n=6, t=20, f=8, seed=29)  # 6 檔基金各 1 個樣本
+    tcfg = _cfg_train_cfg()
+
+    result = run_cv(
+        ds,
+        tcfg,
+        k=2,
+        allow_training=True,
+        log=_quiet,
+        cfg={"model": {"bnd_weight": 0.0}},
+    )
+    assert result["k"] == 2, result["k"]
+    folds = result["folds"]
+    assert len(folds) == 2, f"應回 2 折，實際 {len(folds)}"
+    for pos, fold in enumerate(folds):
+        assert np.isfinite(fold["best_loss"]), f"fold {pos}：best_loss={fold['best_loss']!r}"
+        assert set(fold["params"]) == set(PARAM_KEYS), (
+            f"fold {pos}：params key 不符 {sorted(set(fold['params']) ^ set(PARAM_KEYS))}"
+        )
+        for key, arr in fold["params"].items():
+            assert np.all(np.isfinite(arr)), f"fold {pos}：{key} 出現 NaN/Inf"
+        assert fold["n_train"] == 5 and fold["n_val"] == 1, (
+            f"fold {pos}：n_train={fold['n_train']} n_val={fold['n_val']}"
+        )
+    print(
+        f"      各折 best_loss：{[round(float(f['best_loss']), 6) for f in folds]}；"
+        f"params keys={len(folds[0]['params'])}"
+    )
 
 
 # --------------------------------------------------------------------------- #

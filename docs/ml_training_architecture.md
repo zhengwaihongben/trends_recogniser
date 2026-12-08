@@ -171,16 +171,16 @@ data/labelled/<fund>_<start>_<end>.csv   ← 人工標注（段：start, end, la
 
 | 鍵 | 預設 | 意義 |
 |---|---|---|
-| `hidden` | `48` | 三層卷積的隱藏寬度 `H`（同時決定 `bnd_w` 的輸入寬 `2H`）。 |
+| `hidden` | `64` | 三層卷積的隱藏寬度 `H`（同時決定 `bnd_w` 的輸入寬 `2H`）。2026-12-09 起預設改為與設定 D 一致。 |
 | `class_weight` | `[1.0, 1.0, 1.0]` | `up`/`down`/`range` 的交叉熵倍率（純倍率，不是類別頻率重加權）；除數仍是未加權有效日數。 |
-| `bnd_weight` | `0.3` | 邊界 BCE 相對方向 CE 的權重。 |
+| `bnd_weight` | `0.1` | 邊界 BCE 相對方向 CE 的權重。2026-12-09 掃描 0.0–0.8 後由 0.3 改為 0.1（`docs/stage2_bnd_sweep.md`）。 |
 | `dropout` | `0.0` | **目前讀入但未實作**（純 numpy 模型沒有 dropout）；**已決議保留為未來旋鈕**，不要刪。 |
 
 ### `[train]`
 
 | 鍵 | 預設 | 意義 |
 |---|---|---|
-| `epochs` | `40` | 最大 epoch 數。 |
+| `epochs` | `80` | 最大 epoch 數（2026-12-09 起預設改為與設定 D 一致）。 |
 | `lr` | `0.001` | Adam 學習率。 |
 | `batch_size` | `16` | 每批樣本數。 |
 | `weight_decay` | `0.0001` | 直接加在梯度上的 L2 係數。 |
@@ -192,7 +192,7 @@ data/labelled/<fund>_<start>_<end>.csv   ← 人工標注（段：start, end, la
 | 鍵 | 預設 | 意義 |
 |---|---|---|
 | `switch_penalty` | `0.0` | 每個額外段落的懲罰，越大越傾向少段。 |
-| `boundary_weight` | `1.0` | 邊界機率項在 DP 目標裡的權重（只有傳入 `boundary_probs` 時才有效果）。 |
+| `boundary_weight` | `0.15` | 邊界機率項在 DP 目標裡的權重（只有傳入 `boundary_probs` 時才有效果）。2026-12-08 重掃後預設由 1.0 改為 0.15。 |
 
 > 補充：`decode.py` 另外會讀 `[decode].range_stay_bonus`（`range` 每多待一天的加分）。**已決議保留為未來旋鈕**（2026-12-06）：`config.toml` 現在有這個鍵，預設 `0.0`＝關閉；要調這個行為只改設定，程式不用動。
 
@@ -264,7 +264,7 @@ python -X utf8 tests/test_eval.py
 `min_len` 是解碼 DP 的**轉移限制**：不可能產生 3 天的 `up` 段，也不需要事後把短段併掉。後處理合併會出現「合併後又違反其他規則」的連鎖問題（合併兩段可能讓新段跨越 `range` 或讓相鄰段變同標籤），而 DP 在一次求解內就保證輸出合法：相鄰標籤不同、`up`/`down` 夠長、鋪滿整個窗口。`range` 不設下限是因為盤整本來就可能很短，硬拉長會扭曲金標。
 
 **(c) 模型用純 numpy 手寫前後向，因為環境沒有 torch，且本階段只要架構。**
-`machine_learning` 環境只有 numpy／pandas／scipy／matplotlib／scikit-learn／akshare，沒有 `torch`。與其為此引入新依賴或半殘的 autograd，不如把 forward／backward 寫成可被數值梯度檢查驗證的顯式實作（最大相對誤差 6.4e-09），換來：零外部依賴、可完整單元測試、可精確控制 loss 語意（mask、class_weight、bnd_weight）。代價是沒有 GPU、沒有 dropout／optimizer 生態，模型規模必須維持很小——這在 425 個樣本的階段不是瓶頸。
+`machine_learning` 環境只有 numpy／pandas／scipy／matplotlib／scikit-learn／akshare，沒有 `torch`。與其為此引入新依賴或半殘的 autograd，不如把 forward／backward 寫成可被數值梯度檢查驗證的顯式實作（最大相對誤差 6.4e-09），換來：零外部依賴、可完整單元測試、可精確控制 loss 語意（mask、class_weight、bnd_weight）。代價是沒有 GPU、沒有 dropout／optimizer 生態，模型規模必須維持很小——這在目前 2,097 個樣本的階段不是瓶頸。
 
 ---
 

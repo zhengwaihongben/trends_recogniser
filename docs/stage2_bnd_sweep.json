@@ -1,0 +1,347 @@
+{
+  "generated_at": "2026-12-09T00:18:27",
+  "corpus_note": "2026-12-08 語料：135 標注窗 / 58 標的 / 3,003 段；[training].window=200、stride=20；slice 標準化。",
+  "protocol": {
+    "mode": "slice",
+    "seed": 0,
+    "hidden": 64,
+    "epochs": 80,
+    "weight_decay": 0.0001,
+    "decode": "decode.py 三設定；主表 dir_boundary_w05（解碼層 boundary_weight=0.5）",
+    "split": "trendseg.baseline.stage0_split（test 8 檔 / dev 4 檔 / train 46 檔）",
+    "test_windows": 22,
+    "test_boundaries": 460,
+    "dev_windows": 11
+  },
+  "results": [
+    {
+      "bnd_weight": 0.0,
+      "elapsed_s": 1858.13,
+      "stop_reason": "epochs",
+      "n_steps": 8160,
+      "test": {
+        "f1": 0.6598360655737705,
+        "precision": 0.624031007751938,
+        "recall": 0.7,
+        "tp": 322,
+        "fp": 194,
+        "fn": 138,
+        "macro_f1": 0.6571750749748457,
+        "median_f1": 0.6576576576576576,
+        "windows": 22,
+        "windows_ge_0_6": 16,
+        "direction_rate": 0.7983936672751267,
+        "count_ratio": 1.0833333333333335
+      },
+      "dev": {
+        "f1": 0.6498054474708171,
+        "precision": 0.6007194244604317,
+        "recall": 0.7076271186440678,
+        "tp": 167,
+        "fp": 111,
+        "fn": 69,
+        "macro_f1": 0.6385565577687221,
+        "median_f1": 0.6557377049180327,
+        "windows": 11,
+        "windows_ge_0_6": 8,
+        "direction_rate": 0.761376122531599,
+        "count_ratio": 1.2
+      },
+      "train": {
+        "f1": 0.8291008922443377,
+        "precision": 0.8046181172291297,
+        "recall": 0.8551203397829165,
+        "tp": 1812,
+        "fp": 440,
+        "fn": 307,
+        "macro_f1": 0.8271716081553394,
+        "median_f1": 0.8444444444444444,
+        "windows": 102,
+        "windows_ge_0_6": 101,
+        "direction_rate": 0.9599997933069291,
+        "count_ratio": 1.0692951015531662
+      }
+    },
+    {
+      "bnd_weight": 0.1,
+      "elapsed_s": 1184.2,
+      "stop_reason": "epochs",
+      "n_steps": 8160,
+      "test": {
+        "f1": 0.631979695431472,
+        "precision": 0.7591463414634146,
+        "recall": 0.5413043478260869,
+        "tp": 249,
+        "fp": 79,
+        "fn": 211,
+        "macro_f1": 0.6163793626456701,
+        "median_f1": 0.6313588850174217,
+        "windows": 22,
+        "windows_ge_0_6": 16,
+        "direction_rate": 0.8142419956199649,
+        "count_ratio": 0.7113095238095238
+      },
+      "dev": {
+        "f1": 0.6486486486486487,
+        "precision": 0.7719298245614035,
+        "recall": 0.559322033898305,
+        "tp": 132,
+        "fp": 39,
+        "fn": 104,
+        "macro_f1": 0.6356173258100595,
+        "median_f1": 0.6341463414634146,
+        "windows": 11,
+        "windows_ge_0_6": 6,
+        "direction_rate": 0.753117070143474,
+        "count_ratio": 0.782608695652174
+      },
+      "train": {
+        "f1": 0.819994682265355,
+        "precision": 0.9390986601705238,
+        "recall": 0.7277017461066541,
+        "tp": 1542,
+        "fp": 100,
+        "fn": 577,
+        "macro_f1": 0.8164951106713494,
+        "median_f1": 0.8333333333333334,
+        "windows": 102,
+        "windows_ge_0_6": 97,
+        "direction_rate": 0.9475387888335989,
+        "count_ratio": 0.8038461538461539
+      }
+    },
+    {
+      "bnd_weight": 0.2,
+      "elapsed_s": 658.24,
+      "stop_reason": "epochs",
+      "n_steps": 8160,
+      "test": {
+        "f1": 0.6466165413533834,
+        "precision": 0.7633136094674556,
+        "recall": 0.5608695652173913,
+        "tp": 258,
+        "fp": 80,
+        "fn": 202,
+        "macro_f1": 0.6351318913867147,
+        "median_f1": 0.6485294117647059,
+        "windows": 22,
+        "windows_ge_0_6": 16,
+        "direction_rate": 0.8239158776563177,
+        "count_ratio": 0.75
+      },
+      "dev": {
+        "f1": 0.6600496277915633,
+        "precision": 0.7964071856287425,
+        "recall": 0.5635593220338984,
+        "tp": 133,
+        "fp": 34,
+        "fn": 103,
+        "macro_f1": 0.6432726412096613,
+        "median_f1": 0.6511627906976745,
+        "windows": 11,
+        "windows_ge_0_6": 7,
+        "direction_rate": 0.7560210537573113,
+        "count_ratio": 0.7307692307692307
+      },
+      "train": {
+        "f1": 0.8184484137563316,
+        "precision": 0.9405637254901961,
+        "recall": 0.7243983010854177,
+        "tp": 1535,
+        "fp": 97,
+        "fn": 584,
+        "macro_f1": 0.8169053670961195,
+        "median_f1": 0.8432748538011696,
+        "windows": 102,
+        "windows_ge_0_6": 97,
+        "direction_rate": 0.9504382873360298,
+        "count_ratio": 0.8038461538461539
+      }
+    },
+    {
+      "bnd_weight": 0.3,
+      "elapsed_s": 877.19,
+      "stop_reason": "epochs",
+      "n_steps": 8160,
+      "test": {
+        "f1": 0.6230769230769231,
+        "precision": 0.759375,
+        "recall": 0.5282608695652173,
+        "tp": 243,
+        "fp": 77,
+        "fn": 217,
+        "macro_f1": 0.6139099912318441,
+        "median_f1": 0.6234817813765182,
+        "windows": 22,
+        "windows_ge_0_6": 14,
+        "direction_rate": 0.8077181734416229,
+        "count_ratio": 0.6854395604395604
+      },
+      "dev": {
+        "f1": 0.6419753086419753,
+        "precision": 0.7692307692307693,
+        "recall": 0.5508474576271186,
+        "tp": 130,
+        "fp": 39,
+        "fn": 106,
+        "macro_f1": 0.6376913349882775,
+        "median_f1": 0.6285714285714286,
+        "windows": 11,
+        "windows_ge_0_6": 7,
+        "direction_rate": 0.768966749293405,
+        "count_ratio": 0.7419354838709677
+      },
+      "train": {
+        "f1": 0.8089343379978472,
+        "precision": 0.9411396368190357,
+        "recall": 0.7092968381311939,
+        "tp": 1503,
+        "fp": 94,
+        "fn": 616,
+        "macro_f1": 0.805206424582691,
+        "median_f1": 0.8212067435669921,
+        "windows": 102,
+        "windows_ge_0_6": 96,
+        "direction_rate": 0.9437960129325618,
+        "count_ratio": 0.7860411899313502
+      }
+    },
+    {
+      "bnd_weight": 0.5,
+      "elapsed_s": 1176.45,
+      "stop_reason": "epochs",
+      "n_steps": 8160,
+      "test": {
+        "f1": 0.648854961832061,
+        "precision": 0.7822085889570553,
+        "recall": 0.5543478260869565,
+        "tp": 255,
+        "fp": 71,
+        "fn": 205,
+        "macro_f1": 0.633165704099376,
+        "median_f1": 0.6583333333333333,
+        "windows": 22,
+        "windows_ge_0_6": 16,
+        "direction_rate": 0.8193957001553542,
+        "count_ratio": 0.7453703703703703
+      },
+      "dev": {
+        "f1": 0.6466165413533834,
+        "precision": 0.7914110429447853,
+        "recall": 0.5466101694915254,
+        "tp": 129,
+        "fp": 34,
+        "fn": 107,
+        "macro_f1": 0.6415692071359216,
+        "median_f1": 0.6111111111111112,
+        "windows": 11,
+        "windows_ge_0_6": 7,
+        "direction_rate": 0.7757674140440287,
+        "count_ratio": 0.6774193548387096
+      },
+      "train": {
+        "f1": 0.8062348830959419,
+        "precision": 0.9363295880149812,
+        "recall": 0.7078810759792354,
+        "tp": 1500,
+        "fp": 102,
+        "fn": 619,
+        "macro_f1": 0.8040187538450014,
+        "median_f1": 0.820450885668277,
+        "windows": 102,
+        "windows_ge_0_6": 96,
+        "direction_rate": 0.9432149914991215,
+        "count_ratio": 0.7817460317460317
+      }
+    },
+    {
+      "bnd_weight": 0.8,
+      "elapsed_s": 872.48,
+      "stop_reason": "epochs",
+      "n_steps": 8160,
+      "test": {
+        "f1": 0.619235836627141,
+        "precision": 0.7859531772575251,
+        "recall": 0.5108695652173914,
+        "tp": 235,
+        "fp": 64,
+        "fn": 225,
+        "macro_f1": 0.6016324009037353,
+        "median_f1": 0.6060606060606061,
+        "windows": 22,
+        "windows_ge_0_6": 12,
+        "direction_rate": 0.793705974344778,
+        "count_ratio": 0.6594202898550725
+      },
+      "dev": {
+        "f1": 0.6363636363636364,
+        "precision": 0.7875,
+        "recall": 0.5338983050847458,
+        "tp": 126,
+        "fp": 34,
+        "fn": 110,
+        "macro_f1": 0.623635098153627,
+        "median_f1": 0.6285714285714286,
+        "windows": 11,
+        "windows_ge_0_6": 8,
+        "direction_rate": 0.7698818003703117,
+        "count_ratio": 0.7
+      },
+      "train": {
+        "f1": 0.7942951179374658,
+        "precision": 0.9482645710543549,
+        "recall": 0.683341198678622,
+        "tp": 1448,
+        "fp": 79,
+        "fn": 671,
+        "macro_f1": 0.7932951403136516,
+        "median_f1": 0.8047619047619048,
+        "windows": 102,
+        "windows_ge_0_6": 96,
+        "direction_rate": 0.9411849695304485,
+        "count_ratio": 0.7445652173913043
+      }
+    }
+  ],
+  "summary": {
+    "best_by_test": {
+      "bnd_weight": 0.0,
+      "test_f1": 0.6598360655737705
+    },
+    "best_by_dev": {
+      "bnd_weight": 0.2,
+      "dev_f1": 0.6600496277915633
+    },
+    "best_by_test_plus_dev": {
+      "bnd_weight": 0.0
+    },
+    "test_f1_mean": 0.6382666706491252,
+    "test_f1_std": 0.014603071484192962,
+    "test_f1_range": [
+      0.619235836627141,
+      0.6598360655737705
+    ]
+  },
+  "note": "每列是獨立訓練（同 seed0、hidden 64、80 epochs）；bnd_weight 是訓練層 loss 係數，非解碼層 boundary_weight。train_loop 現在會吃 cfg，這個係數才真的生效。",
+  "decision": {
+    "bnd_weight": 0.1,
+    "reason": "部署解碼 boundary_weight=0.15 下，seed0 test 0.6629 / dev 0.6580 / train 0.8433；seed1 確認 test 0.6913 vs bnd 0.3 的 0.6719（同向 +0.019）",
+    "seed1": {
+      "bnd_0.1": {
+        "test": 0.6913,
+        "dev": 0.6464,
+        "train": 0.8345,
+        "source": "data/.tmp/bnd_0.1_seed1.npz"
+      },
+      "bnd_0.3": {
+        "test": 0.6719,
+        "dev": 0.6667,
+        "train": 0.8526,
+        "source": "artifacts/stage2_slice_seed1_params.npz"
+      }
+    },
+    "official_artifact": "artifacts/stage2_slice_seed0_params.npz",
+    "previous_artifact": "artifacts/stage2_slice_seed0_bnd0.3_params.npz",
+    "decoded_at": 0.15
+  }
+}

@@ -187,7 +187,9 @@ def batch_loss(params, ds, idx, cfg=None) -> tuple[float, dict]:
 # --------------------------------------------------------------------------- #
 # 訓練迴圈
 # --------------------------------------------------------------------------- #
-def train_loop(ds, tcfg, *, allow_training=False, log=print, max_steps=None) -> dict:
+def train_loop(
+    ds, tcfg, *, allow_training=False, log=print, max_steps=None, cfg=None
+) -> dict:
     """跑訓練（或拒絕跑）。
 
     Args:
@@ -196,6 +198,8 @@ def train_loop(ds, tcfg, *, allow_training=False, log=print, max_steps=None) -> 
         allow_training: 必須明確給 True 才會訓練；否則 raise，這是第二道守門。
         log: 記錄函式（預設 print；測試傳 no-op）。
         max_steps: 最多幾個 optimizer step（None=不做限制）。
+        cfg: 設定 dict；往下傳給 loss，讓 ``[model].bnd_weight``／
+            ``[model].class_weight`` 真的生效（``None`` → 用模型內建預設）。
 
     Returns:
         ``{"history": [{"epoch","loss","steps"}, ...], "params": dict,
@@ -231,7 +235,7 @@ def train_loop(ds, tcfg, *, allow_training=False, log=print, max_steps=None) -> 
         total = 0.0
         n_batches = 0
         for idx in batches(n, tcfg.batch_size, rng):
-            loss, grads = batch_loss(params, ds, idx)
+            loss, grads = batch_loss(params, ds, idx, cfg=cfg)
             if not np.isfinite(loss):
                 raise RuntimeError(f"損失非有限值（epoch {epoch}，loss={loss}）")
             optimizer.step(params, grads)
@@ -269,7 +273,7 @@ def train_loop(ds, tcfg, *, allow_training=False, log=print, max_steps=None) -> 
     }
 
 
-def run_cv(ds, tcfg, k=None, *, allow_training=True, log=print) -> dict:
+def run_cv(ds, tcfg, k=None, *, allow_training=True, log=print, cfg=None) -> dict:
     """留一基金交叉驗證（LOFO）。
 
     只回報每折的訓練 loss（**不**宣稱任何評估指標）：指標由 eval lane 的
@@ -281,6 +285,7 @@ def run_cv(ds, tcfg, k=None, *, allow_training=True, log=print) -> dict:
         k: 幾折；``None`` 表示每個基金各留一折（交給 ``lofo_folds``）。
         allow_training: 往下傳給 :func:`train_loop`；``main()`` 才是真正的入口守門。
         log: 記錄函式。
+        cfg: 設定 dict；往下傳給 :func:`train_loop`，讓損失係數生效。
 
     Returns:
         ``{"k": k, "folds": [{"fold","val_fund","best_loss","history","params",
@@ -300,6 +305,7 @@ def run_cv(ds, tcfg, k=None, *, allow_training=True, log=print) -> dict:
             tcfg,
             allow_training=allow_training,
             log=fold_log,
+            cfg=cfg,
         )
         results.append(
             {

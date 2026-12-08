@@ -1,0 +1,104 @@
+{
+  "generated_at": "2026-12-09T00:40:26",
+  "note": "seed1、window 200、decode boundary_weight=0.15；bnd0.1=新訓模型，bnd0.3=既有 stage2_slice_seed1_params.npz",
+  "models": {
+    "bnd0.1": "data\\.tmp\\bnd_0.1_seed1.npz",
+    "bnd0.3": "artifacts\\stage2_slice_seed1_params.npz"
+  },
+  "results": {
+    "bnd0.1": {
+      "test": {
+        "micro": {
+          "tp": 309,
+          "fp": 125,
+          "fn": 151,
+          "precision": 0.7119815668202765,
+          "recall": 0.6717391304347826,
+          "f1": 0.6912751677852349
+        },
+        "median_f1": 0.7017783857729138,
+        "count_ratio": 0.9210526315789473,
+        "direction_rate": 0.8100511843419447,
+        "windows_ge_0_6": 19,
+        "windows": 22
+      },
+      "dev": {
+        "micro": {
+          "tp": 149,
+          "fp": 76,
+          "fn": 87,
+          "precision": 0.6622222222222223,
+          "recall": 0.6313559322033898,
+          "f1": 0.6464208242950108
+        },
+        "median_f1": 0.6666666666666666,
+        "count_ratio": 1.0,
+        "direction_rate": 0.7699093947648258,
+        "windows_ge_0_6": 8,
+        "windows": 11
+      },
+      "train": {
+        "micro": {
+          "tp": 1712,
+          "fp": 272,
+          "fn": 407,
+          "precision": 0.8629032258064516,
+          "recall": 0.8079282680509674,
+          "f1": 0.8345113331708506
+        },
+        "median_f1": 0.8421052631578947,
+        "count_ratio": 0.9583333333333334,
+        "direction_rate": 0.9596204772913055,
+        "windows_ge_0_6": 101,
+        "windows": 102
+      }
+    },
+    "bnd0.3": {
+      "test": {
+        "micro": {
+          "tp": 300,
+          "fp": 133,
+          "fn": 160,
+          "precision": 0.6928406466512702,
+          "recall": 0.6521739130434783,
+          "f1": 0.671892497200448
+        },
+        "median_f1": 0.6496163682864451,
+        "count_ratio": 0.9215384615384616,
+        "direction_rate": 0.8069247390750689,
+        "windows_ge_0_6": 19,
+        "windows": 22
+      },
+      "dev": {
+        "micro": {
+          "tp": 152,
+          "fp": 68,
+          "fn": 84,
+          "precision": 0.6909090909090909,
+          "recall": 0.6440677966101694,
+          "f1": 0.6666666666666666
+        },
+        "median_f1": 0.6666666666666666,
+        "count_ratio": 1.0,
+        "direction_rate": 0.7768379064974975,
+        "windows_ge_0_6": 9,
+        "windows": 11
+      },
+      "train": {
+        "micro": {
+          "tp": 1747,
+          "fp": 232,
+          "fn": 372,
+          "precision": 0.8827690752905508,
+          "recall": 0.8244454931571495,
+          "f1": 0.8526110297706199
+        },
+        "median_f1": 0.8657657657657658,
+        "count_ratio": 0.9534632034632035,
+        "direction_rate": 0.9630537392883386,
+        "windows_ge_0_6": 101,
+        "windows": 102
+      }
+    }
+  }
+}

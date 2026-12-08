@@ -13,6 +13,8 @@
     --epochs 40           # 訓練 epoch 數（預設照 config.toml [train].epochs）
     --hidden 32           # 隱藏維度（預設 32，覆寫 [model].hidden）
     --lr 0.001            # 學習率（預設照 config.toml [train].lr）
+    --bnd-weight 0.3      # 邊界損失係數（預設照 config.toml [model].bnd_weight）
+    --weight-decay 0.0001 # weight decay（預設照 config.toml [train].weight_decay）
     --out docs/stage2_results.json
     --model-out artifacts/stage2_<mode>_seed<n>_params.npz
     --skip-train-eval     # 不對 train 切分解碼（省時間）
@@ -22,8 +24,8 @@
 
 1. ``build_dataset(cfg)`` 一次拿到全部窗口樣本；依 ``stage0_split`` 的
    train 基金代碼篩樣本（切分與 Stage 0/1 相同，test 固定 5 檔）。
-2. ``train_loop(train_ds, tcfg, allow_training=True)`` 真的訓練（含 weight decay、
-   早停）。
+2. ``train_loop(train_ds, tcfg, allow_training=True, cfg=cfg)`` 真的訓練（含 weight decay、
+   早停；``cfg`` 往下傳，讓 ``[model].bnd_weight`` 生效）。
 3. 對 test / dev / train 的每個窗口，用與 Stage 1 相同的重疊切片（窗長由 config 決定，現 200/20）、
    每片自身 mean/std（或 causal）標準化、尾端補一片貼齊尾端、重疊日平均，
    得到逐日 dir/bnd 機率。
@@ -473,6 +475,18 @@ def main(argv=None) -> int:
     parser.add_argument("--epochs", type=int, default=None, help="預設照 [train].epochs")
     parser.add_argument("--hidden", type=int, default=32, help="隱藏維度（預設 32）")
     parser.add_argument("--lr", type=float, default=None, help="預設照 [train].lr")
+    parser.add_argument(
+        "--bnd-weight",
+        type=float,
+        default=None,
+        help="邊界損失係數；預設照 [model].bnd_weight",
+    )
+    parser.add_argument(
+        "--weight-decay",
+        type=float,
+        default=None,
+        help="weight decay；預設照 [train].weight_decay",
+    )
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--model-out", default=None)
     parser.add_argument(
@@ -484,6 +498,10 @@ def main(argv=None) -> int:
     started = time.perf_counter()
     cfg = load_config()
     cfg.setdefault("training", {})["zscore_mode"] = args.mode
+    if args.bnd_weight is not None:
+        cfg.setdefault("model", {})["bnd_weight"] = float(args.bnd_weight)
+    if args.weight_decay is not None:
+        cfg.setdefault("train", {})["weight_decay"] = float(args.weight_decay)
     mode, causal_lookback = zscore_settings(cfg)
 
     tcfg = TrainConfig.from_cfg(cfg)
@@ -491,14 +509,18 @@ def main(argv=None) -> int:
         tcfg.epochs = int(args.epochs)
     if args.lr is not None:
         tcfg.lr = float(args.lr)
+    if args.weight_decay is not None:
+        tcfg.weight_decay = float(args.weight_decay)
     tcfg.hidden = int(args.hidden)
     tcfg.seed = int(args.seed)
     hidden = int(tcfg.hidden)
+    bnd_weight = float(cfg_get(cfg, "model", "bnd_weight", default=0.3))
 
     print(
         f"stage2 mode={mode} seed={tcfg.seed} epochs={tcfg.epochs} hidden={hidden} "
         f"lr={tcfg.lr} batch={tcfg.batch_size} wd={tcfg.weight_decay} "
-        f"patience={tcfg.patience} causal_lookback={causal_lookback}",
+        f"bnd_weight={bnd_weight} patience={tcfg.patience} "
+        f"causal_lookback={causal_lookback}",
         flush=True,
     )
 
@@ -541,7 +563,7 @@ def main(argv=None) -> int:
         flush=True,
     )
     t_train = time.perf_counter()
-    result = train_loop(train_ds, tcfg, allow_training=True)
+    result = train_loop(train_ds, tcfg, allow_training=True, cfg=cfg)
     train_elapsed = time.perf_counter() - t_train
     print(
         f"  trained {result['n_steps']} steps in {train_elapsed:.1f}s  "
