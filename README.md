@@ -37,11 +37,14 @@ tools/
   labeler.py              標注 GUI（tkinter + matplotlib），含 --list/--next/--source/--selftest
   labeler_logic.py        純函式層：切分/合併/移動/驗證、顏色與說明文字，可單元測試
   tooltip.py              工具列提示文字
+  predict_logic.py        推論 GUI 的純邏輯：CSV 解析、模型推論、摘要（可單元測試）
+  predict_gui.py          推論 GUI（tkinter + matplotlib），含 --selftest
 annotate_gui.py           圖形啟動窗：抓取、抓取並標注、清單、刪除此窗口
 annotate_gui_logic.py     啟動窗的純邏輯（清單聯集、狀態、刪除搬移）
 annotate.py               舊的命令列問答流程（CLI）
 annotate.bat              雙擊入口（= annotate_gui.py）；annotate_gui.bat 同內容
 annotate_cli.bat          舊 CLI 入口（= annotate.py）
+predict_gui.bat           推論 GUI 雙擊入口（= tools/predict_gui.py）
 scripts/
   fetch_nav.py            批次抓取淨值（--start/--end/--refresh/--full）
   fetch_windows.py        依清單批次抓多個窗口
@@ -63,7 +66,7 @@ data/
   .autosave/              標注草稿（Ctrl+D 載回）
   .tmp/backup_raw/        抓取覆寫前的備份
   .tmp/rename_backup/     改名前的備份
-tests/                    14 個測試檔，全部可獨立執行
+tests/                    17 個測試檔，全部可獨立執行
 docs/
   fund_analyzer_整合開發說明.md   給 fund_analyzer 開發 agent 的整合規格
 labeling_spec.md          標注規格（尺度、慣例、驗證規則、pilot 流程）
@@ -198,7 +201,7 @@ python -X utf8 scripts\make_candidates.py --fund 016452
 | 方向與長度規則 | ✅ | `min_len = 10`／`warn_len = 20` 只套 `up`/`down`；`label_endpoint` 已升為 error |
 | 預標器 | ✅ | HMM＋二元分割＋斜率規則三路集成，輸出 `confidence` |
 | 文件 | ✅ | `labeling_spec.md`、`docs/fund_analyzer_整合開發說明.md`、本 README 中英雙版 |
-| 測試 | ✅ | 15 套全綠，共 1,240 checks：42 / 149 / 166 / 86 / 105 / 327 / 72（既有）＋ 39 / 12 / 15 / 23 / 40 / 98 / 36 / 30（`train_data` / `train_arch` / `decode` / `eval` / `baseline` / `stage1` / `stage2` / `stage2_predict`） |
+| 測試 | ✅ | **16 套全綠，共 1,280 checks**：42 / 149 / 166 / 86 / 105 / 327 / 72（既有）＋ 39 / 12 / 15 / 23 / 40 / 98 / 36 / 30 / 40（`train_data` / `train_arch` / `decode` / `eval` / `baseline` / `stage1` / `stage2` / `stage2_predict` / `predict_logic`） |
 
 ### 部分完成
 
@@ -218,6 +221,7 @@ python -X utf8 scripts\make_candidates.py --fund 016452
 - **Stage 0 結果**（新語料 135 窗、3,003 段；±5 交易日容差）：全 `range` **0.000**（不預測任何邊界，段數比 0.05）；HMM 整合輸出 micro **0.335**（P 0.633／R 0.228）、median 0.333、方向一致率 0.608；規則斜率 micro **0.286**（P 0.360／R 0.237）、median 0.286、方向一致率 0.627。在 **test**（8 檔、464 邊界）分別是 0.000／0.335／0.286。→ 兩個真 baseline 的召回率都 **<0.30**，所以 **micro F1 0.32 仍是門檻線**；dev（4 檔／237 邊界）也不要做模型選擇。完整數字在 `docs/baseline_stage0.json`，可重跑 `python -X utf8 scripts\run_baseline.py`。
 - **Stage 1 結果**（`trendseg/stage1.py`：方向 HGB＋邊界 HGB，純 sklearn；`docs/stage1_results.json`）：test（8 檔 / 22 窗 / 464 邊界）micro F1 **0.578**（P 0.530／R 0.635；方向＋邊界、`boundary_weight=1.0` 最好），比 Stage 0 最好的 0.335 高 **+0.243**、**已過 0.32 門檻線**；median F1 0.571、方向一致率 0.694、段數比 1.16。另外兩個設定：只方向 0.546（段數比 1.55，過度切段）、權重 0.5 是 0.565（段數比 1.25）。dev 0.600、train 0.621——test 與 train 差距小、**沒有明顯過擬合**。重跑 `python -X utf8 scripts\run_stage1.py`（約 120 秒）。推論端會補一片貼齊窗口尾端的切片（修掉舊版「最後 ≤19 天沒有機率、被 DP 當均勻分布」的問題）。
 - **模型存檔與推論**：`scripts/run_stage1.py` 預設把訓練好的模型寫成 `artifacts/stage1_model.pkl`（pickle、version 1、含 `features/window/stride/trained_at/train_instruments/n_train_samples` 六項 meta，約 1.74 MB；`--model-out PATH` 可改路徑、`--no-save` 跳過），`docs/stage1_results.json` 也記 `model_file`。`scripts/predict_stage1.py` 把模型套到**未標注**窗口：`--window <代碼>_<起>_<迄>`（可重複）或 `--fund/--start/--end`，印每段 `start/end/label/span_days` 與方向輸出比例、解碼門檻，`--out-json` 可另存；推論與 `run_stage1.py` 共用同一條 200/20 切片路徑（窗長由 `[training].window` 決定），不另寫一套。`scripts/predict_stage2.py` 是 Stage 2 的對應工具：參數、輸出格式都與 `predict_stage1.py` 一致，另加 `--model`（預設 `artifacts/stage2_slice_seed0_params.npz`）與 `--mode slice|causal`（切片標準化方式必須與模型一致），兩支推論腳本共用同一支 `window_probs()` 與 `decode_segments()`。
+- **互動式推論 GUI**（`tools/predict_gui.py`＋`tools/predict_logic.py`，雙擊入口 `predict_gui.bat`）：資料來源二選一＝基金代碼＋起迄日，或載入任意淨值 CSV；模型可切 Stage 2 神經網路／Stage 1 特徵模型；邊界權重預設跟 `config.toml` 的 0.15，可即時調整，也可按「重新解碼」只重跑 DP、不重載模型；右側顯示段數／上漲／下跌／盤整／交易日與方向一致率，log(NAV) 走勢圖用底色標出預測段，下方分段明細可捲動（5 列）；`Ctrl+Enter` 直接開始推論。最小版面 1000×700，15 吋 125% 縮放下仍完整可見；`--selftest` 會實際跑一次推論，並用螢幕座標檢查「開始推論」按鈕與分段表沒有被父容器裁掉。
 - **Stage 2 結果**（`trendseg/model.py`＋`train.py`：3 層膨脹卷積 residual 網路、Adam、weight decay 1e-4；`scripts/run_stage2.py`、`docs/stage2_results.json`、`artifacts/stage2_*_params.npz`）：**舊語料**（91 窗、test 5 檔 = 13 窗 / 259 邊界、hidden 32／40 epochs）`dir_boundary_w05` micro F1 slice 均值 **0.600**、causal 0.599。**新語料＋擴大 test（2026-12-08）**：135 窗／58 檔、test **8 檔 = 22 窗 / 464 邊界**、dev 4 檔 = 11 窗 / 237 邊界、設定 D（hidden 64／80 epochs）、`window=200` → test `dir_boundary_w05` 三 seeds **0.623／0.657／0.631（均值 0.637 ± 0.017）**（P 0.733–0.779／R 0.528–0.567、median 0.623–0.659、14–16/22 窗 ≥0.6、方向一致率 0.81、段數比 0.69–0.75）；dev 0.642／0.667／0.665（均值 0.658）、train（seed0，102 窗／2,134 邊界）0.809 → **train−test 約 0.19，仍偏過擬合**。單 run 413–613 秒；重跑 `python -X utf8 scripts\run_stage2.py --mode slice --seed 0 --hidden 64 --epochs 80`。
 - **Stage 2 超參數掃描**（`docs/stage2_sweep.json`／`docs/stage2_sweep.md`，12 run＝6 設定×2 seed，固定 `slice`）：hidden 32→64 與 epochs 40→80 各自都有效、合併最好——`dir_boundary_w05` micro F1 **0.600 → 0.626**（設定 D：hidden 64＋80 epochs，兩 seed 平均 0.626、最佳 0.630），`w1` **0.503 → 0.576**；方向一致率 0.797–0.813（略升）、段數比 0.55–0.71（仍偏保守）。`lr` 減半 0.5006／0.4853（變差）、加倍 0.5415 優於基準但不如 B、D；**epochs 80 單獨（C 0.526）比 hidden 64 單獨（B 0.557）弱 → 算力優先給 hidden**。單 run 84–472 秒（D 兩 run 各約 470 秒）。→ 下一步以設定 D 重跑正式結果，再往上主要靠補標注。
 - **Stage 2 穩健性與解碼調參**：**新語料（3 seeds，設定 D）** test **0.637 ± 0.017**、dev 0.658 ± 0.014、train 0.809（seed0）→ train−test 差距穩定在 **≈0.19**，過擬合不是某個 seed 的意外。**解碼重掃**（`docs/decode_tuning_results.json` 的 `new_corpus` 段；seed0 模型、test 22 窗／dev 11 窗）：`boundary_weight` 0.5→0.15 讓 test **0.623→0.647**、dev **0.642→0.682**，段數比 0.69／0.74 → **0.89／0.87**（under-segmentation 仍在、低權重可修）；test 最佳 0.15、dev 最佳 0.20，故 **config 預設改為 0.15**（`run_stage2.py` 的 w1／w05 仍固定 1.0／0.5 以維持歷史可比，推論端預設跟 config 走）。舊語料的 4-seed 0.634 ± 0.027 與 fund-disjoint 10 折 CV pooled 0.637 僅供歷史參考（`docs/stage2_seed_stability.json`、`docs/stage2_cv_results.json` 已標 `corpus_note`）。
@@ -286,6 +290,7 @@ data/retired_raw 137
 | `run_tests.bat` | 跑 `tests\test_*.py` 全部測試（自製 check 收集器，非 pytest） |
 | `train.bat` | 訓練入口，已固定正確的 python；未設 `TRENDSEG_ALLOW_TRAIN=1` 會直接拒絕 |
 | `annotate_gui.bat` | 標注 GUI |
+| `predict_gui.bat` | 推論 GUI（雙擊） |
 
 要手動執行時，仍須用該 env 的 Python 3.12 執行檔，並把該 env 的 `Library\bin` 插到 `PATH` 最前：
 
@@ -320,8 +325,9 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 | `tests/test_stage1.py` | 98 | ALL PASS |
 | `tests/test_stage2.py` | 36 | ALL PASS |
 | `tests/test_stage2_predict.py` | 30 | ALL PASS |
+| `tests/test_predict_logic.py` | 40 | ALL PASS |
 
-（一鍵全跑：`run_tests.bat`；共 15 套 1,240 checks。）
+（一鍵全跑：`run_tests.bat`；共 16 套 1,280 checks。工作區若另有未提交的 `tests/test_fetch_stock.py`（37 checks，抓股票功能開發中），`run_tests.bat` 會一併跑，但不列入本表。）
 
 已安裝（`machine_learning`）：numpy 2.5.4、pandas 3.0.6、scipy 1.18.1、matplotlib 3.11.1、scikit-learn 1.9.1、akshare 1.20.74、tkinter 8.6、torch 2.15.0+cpu、tensorflow 2.21.0。
 
@@ -335,6 +341,7 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 - [x] 嚴格因果標準化對照（`zscore_mode=causal`，rolling 250 日）已完成：test w05 **0.548**（−0.020）、dev 0.539、train 0.673，`docs/stage1_results_causal.json`
 - [x] Stage 2 超參數掃描（6 設定 × 2 seed、固定 slice）已完成：最佳 hidden 64＋epochs 80（D），test w05 **0.626**、w1 **0.576**，`docs/stage2_sweep.json`／`docs/stage2_sweep.md`；官方 `slice_seed0` 已用 D 重跑（舊語料 w05 **0.609**、w1 **0.574**）並更新預設模型 `artifacts/stage2_slice_seed0_params.npz`；新語料＋新切分三 seeds 0.623–0.657
 - [x] `[model].bnd_weight` 掃描（六權重、部署解碼 0.15 重評、seed1 確認）與 `train_loop` cfg 串接修正已完成：0.1 在 test/train 最好（test 0.663 vs 0.3 的 0.647），預設由 0.3 改為 0.1、預設權重換成 bnd 0.1 版，`docs/stage2_bnd_sweep.md`
+- [x] 互動式推論 GUI（`tools/predict_gui.py`／`tools/predict_logic.py`／`predict_gui.bat`）：代碼或 CSV、Stage 1/2 切換、邊界權重即時調整與重新解碼、走勢圖＋分段表；`Ctrl+Enter` 推論，`--selftest` 座標級驗證（test_predict_logic 40 checks）
 - [x] 標注補齊（2026-12-08）：`non_labelled` 39 窗全部標完，語料 98→**135 窗**、54→**58 檔**、2,151→**3,003 段**、邊界目標 2,032→**2,835**；`[training].window` 250→**200**（可用窗 118→134）
 - [x] 尾端盲區修正：推論補一片貼齊窗口尾端的切片，最後 ≤19 天不再被當成均勻分布（test 分數由 0.566 微升到 0.568）
 - [ ] `source=model` 共 **35 段**（候選草稿）尚未逐段人工確認，才能當真值
