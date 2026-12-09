@@ -98,6 +98,28 @@ def _csv_header(path) -> str:
         return handle.readline().strip()
 
 
+def _fetch_status_note(info: dict | None) -> str:
+    """把抓取結果縮成狀態列尾端的一小段字；沒有抓取就回空字串。
+
+    `info` 是 `predict_logic.load_window_with_fetch()` 回的第二個值。
+
+    meta 列只放資料／模型／解碼資訊（1100×760 就已經放不下更多字），
+    抓取結果一律走底部狀態列的尾端：成功只寫來源與快取／新抓，
+    失敗只留一句短話（≤18 字），完整原因留在 `self._last_fetch_info`。
+    """
+    if not info:
+        return ""
+    if info.get("fetched"):
+        source = str(info.get("source_used") or "").strip()
+        source_text = L.FETCH_SOURCE_TEXT.get(source, source or "未知")
+        cache_text = "快取 " if info.get("from_cache") else ""
+        return f" · 已即時抓取（{cache_text}{source_text}）"
+    warning = " ".join(str(info.get("warning") or "").split())
+    if not warning:
+        return ""
+    return " · 抓取失敗，已用本機資料"
+
+
 class ExportDialog:
     """「匯出辨識結果」對話框：勾格式、挑資料夾、背景寫檔。
 
@@ -666,6 +688,7 @@ class PredictApp:
         self.cfg = cfg
         self._busy = False
         self._current_result: dict | None = None
+        self._last_fetch_info: dict | None = None
         self._run_entry_calls = 0
         self._csv_df: pd.DataFrame | None = None
         self._csv_path: Path | None = None
@@ -770,6 +793,23 @@ class PredictApp:
             background=[("active", PANEL)],
             foreground=[("selected", INK), ("active", INK)],
         )
+        # 即時抓取勾選項：跟上方兩個 radio 同一組語氣，字級縮一級才放得進側欄。
+        style.configure(
+            "Source.TCheckbutton",
+            background=PANEL,
+            foreground=MUTED,
+            font=(self.ui_font, 8),
+            padding=(0, 2),
+        )
+        style.map(
+            "Source.TCheckbutton",
+            background=[("active", PANEL)],
+            foreground=[("selected", INK), ("active", INK), ("disabled", "#B9B2A7")],
+            indicatorbackground=[("selected", MUTED), ("!selected", PANEL_SOFT)],
+            indicatorforeground=[("selected", "#FFFFFF"), ("!selected", PANEL_SOFT)],
+            upperbordercolor=[("selected", MUTED)],
+            lowerbordercolor=[("selected", MUTED)],
+        )
         style.configure(
             "TSpinbox",
             fieldbackground=PANEL_SOFT,
@@ -865,6 +905,7 @@ class PredictApp:
 
     def _make_variables(self) -> None:
         self.source_var = tk.StringVar(value=SOURCE_FUND)
+        self.fetch_var = tk.BooleanVar(value=True)
         self.fund_var = tk.StringVar(value="001092")
         self.start_var = tk.StringVar(value="2019-12-01")
         self.end_var = tk.StringVar(value="2022-03-31")
@@ -1009,7 +1050,7 @@ class PredictApp:
         self, parent, number: str, title: str, hint: str | None = None
     ) -> tk.Frame:
         head = tk.Frame(parent, bg=PANEL)
-        head.pack(fill="x", pady=(0, 3))
+        head.pack(fill="x", pady=(0, 0))
         tk.Label(
             head,
             text=number,
@@ -1142,7 +1183,7 @@ class PredictApp:
         self.export_button.configure(state="disabled", cursor="arrow")
 
         scroll_host = tk.Frame(sidebar, bg=PANEL)
-        scroll_host.grid(row=0, column=0, sticky="nsew", padx=(20, 8), pady=(8, 0))
+        scroll_host.grid(row=0, column=0, sticky="nsew", padx=(20, 8), pady=(5, 0))
         scroll_host.grid_rowconfigure(0, weight=1)
         scroll_host.grid_columnconfigure(0, weight=1)
         self.sidebar_canvas = tk.Canvas(
@@ -1185,8 +1226,18 @@ class PredictApp:
             command=self._on_source_change,
         ).pack(side="left", padx=(14, 0))
 
+        # 本機資料不夠才上網；CSV 模式由 `_sync_fetch_check()` 停用。
+        self.fetch_check = ttk.Checkbutton(
+            content,
+            text="本機沒有時即時抓取淨值（需網路）",
+            variable=self.fetch_var,
+            style="Source.TCheckbutton",
+        )
+        self.fetch_check.pack(fill="x", pady=(3, 0))
+        self._sync_fetch_check()
+
         self.source_holder = tk.Frame(content, bg=PANEL)
-        self.source_holder.pack(fill="x", pady=(7, 0))
+        self.source_holder.pack(fill="x", pady=(5, 0))
         self.source_holder.grid_columnconfigure(0, weight=1)
 
         self.fund_frame = tk.Frame(self.source_holder, bg=PANEL)
@@ -1195,16 +1246,16 @@ class PredictApp:
         self.fund_frame.grid_columnconfigure(1, weight=1)
 
         self._field_label(self.fund_frame, "基金代碼").grid(
-            row=0, column=0, columnspan=2, sticky="w", pady=(0, 4)
+            row=0, column=0, columnspan=2, sticky="w", pady=(0, 2)
         )
         self.fund_entry = self._entry(self.fund_frame, self.fund_var, width=14)
         self.fund_entry.grid(row=1, column=0, columnspan=2, sticky="ew", ipady=5)
 
         self._field_label(self.fund_frame, "起日").grid(
-            row=2, column=0, sticky="w", pady=(7, 3), padx=(0, 4)
+            row=2, column=0, sticky="w", pady=(5, 3), padx=(0, 4)
         )
         self._field_label(self.fund_frame, "迄日").grid(
-            row=2, column=1, sticky="w", pady=(7, 3), padx=(4, 0)
+            row=2, column=1, sticky="w", pady=(5, 3), padx=(4, 0)
         )
         self._entry(self.fund_frame, self.start_var, width=11).grid(
             row=3, column=0, sticky="ew", padx=(0, 4), ipady=5
@@ -1249,7 +1300,7 @@ class PredictApp:
         ).pack(fill="x", pady=(3, 0))
 
         # ---- 02 模型 ---------------------------------------------------- #
-        tk.Frame(content, bg=LINE, height=1).pack(fill="x", pady=(7, 6))
+        tk.Frame(content, bg=LINE, height=1).pack(fill="x", pady=(4, 4))
         self._section_heading(content, "02", "推論模型")
         self.engine_combo = ttk.Combobox(
             content,
@@ -1269,7 +1320,7 @@ class PredictApp:
             fg=MUTED,
             font=(self.ui_font, 8),
             anchor="w",
-        ).pack(fill="x", pady=(7, 3))
+        ).pack(fill="x", pady=(5, 2))
         path_row = tk.Frame(content, bg=PANEL)
         path_row.pack(fill="x")
         path_row.grid_columnconfigure(0, weight=1)
@@ -1295,7 +1346,7 @@ class PredictApp:
         self.browse_button.grid(row=0, column=1, padx=(6, 0))
 
         # ---- 03 解碼 ---------------------------------------------------- #
-        tk.Frame(content, bg=LINE, height=1).pack(fill="x", pady=(7, 6))
+        tk.Frame(content, bg=LINE, height=1).pack(fill="x", pady=(4, 4))
         self._section_heading(content, "03", "解碼")
         weight_row = tk.Frame(content, bg=PANEL)
         weight_row.pack(fill="x")
@@ -1321,7 +1372,7 @@ class PredictApp:
         self.redecode_button = self._small_button(
             content, "重新解碼（不重跑模型）", self._redecode
         )
-        self.redecode_button.pack(fill="x", pady=(6, 0), ipady=1)
+        self.redecode_button.pack(fill="x", pady=(3, 0), ipady=1)
         self._bind_sidebar_wheel(content)
 
     # ---- 側欄捲動 ------------------------------------------------------ #
@@ -1586,14 +1637,15 @@ class PredictApp:
             font=(self.ui_font, 7),
         )
         self.status_dot.grid(row=0, column=0, padx=(20, 5))
-        tk.Label(
+        self.status_label = tk.Label(
             bar,
             textvariable=self.status_var,
             bg="#E8E3D8",
             fg="#4E4A43",
             font=(self.ui_font, 8),
             anchor="w",
-        ).grid(row=0, column=1, sticky="w")
+        )
+        self.status_label.grid(row=0, column=1, sticky="w")
         self.status_hint = tk.Label(
             bar,
             text="Ctrl+Enter 開始推論 · Ctrl+E 匯出",
@@ -1742,6 +1794,18 @@ class PredictApp:
             self.csv_frame.grid_remove()
             self.fund_frame.grid()
             self._set_status("就緒", "ready")
+        self._sync_fetch_check()
+
+    def _sync_fetch_check(self) -> None:
+        """即時抓取只屬於基金模式；CSV 模式與推論中都停用。"""
+        widget = getattr(self, "fetch_check", None)
+        if widget is None:
+            return
+        usable = not self._busy and self.source_var.get() == SOURCE_FUND
+        try:
+            widget.configure(state="normal" if usable else "disabled")
+        except tk.TclError:
+            pass
 
     def _choose_csv(self) -> None:
         path = filedialog.askopenfilename(
@@ -1831,6 +1895,7 @@ class PredictApp:
                 "engine": engine,
                 "model_path": model_path,
                 "boundary_weight": weight,
+                "allow_fetch": bool(self.fetch_var.get()),
             }
 
         if self._csv_df is None:
@@ -1842,6 +1907,7 @@ class PredictApp:
             "engine": engine,
             "model_path": model_path,
             "boundary_weight": weight,
+            "allow_fetch": bool(self.fetch_var.get()),
         }
 
     def _on_run(self) -> None:
@@ -1867,10 +1933,19 @@ class PredictApp:
         self.root.after(80, self._poll_worker)
 
     def _run_worker(self, request: dict) -> None:
+        fetch_info = None
         try:
             if request["source"] == SOURCE_FUND:
-                nav_df = L.load_window(
-                    request["fund"], request["start"], request["end"], self.cfg
+                nav_df, fetch_info = L.load_window_with_fetch(
+                    request["fund"],
+                    request["start"],
+                    request["end"],
+                    self.cfg,
+                    allow_fetch=bool(request.get("allow_fetch", True)),
+                    timeout=15.0,
+                    on_fetch=lambda: self._worker_queue.put(
+                        ("progress", "正在抓取淨值…（首次可能要幾秒）")
+                    ),
                 )
                 gold_df, gold_note = L.load_gold_for_window(
                     request["fund"], request["start"], request["end"], self.cfg
@@ -1888,6 +1963,7 @@ class PredictApp:
                 gold_df=gold_df,
                 gold_note=gold_note,
             )
+            result["fetch_info"] = fetch_info
             self._worker_queue.put(("ok", result))
         except Exception as exc:  # noqa: BLE001 - 背景執行緒不能把例外丟給 Tk
             self._worker_queue.put(("error", exc))
@@ -1900,14 +1976,23 @@ class PredictApp:
                 self.root.after(80, self._poll_worker)
             return
 
+        # 抓取進度只換一句話，busy 不能解掉——推論還沒開始。
+        if kind == "progress":
+            self.meta_var.set(str(payload))
+            if self._busy:
+                self.root.after(80, self._poll_worker)
+            return
+
         self._set_busy(False)
         if kind == "ok":
+            self._last_fetch_info = payload.get("fetch_info")
             self._current_result = payload
             self._absorb_result(payload)
             self._apply_result(payload)
             summary = payload["summary"]
             self._set_status(
-                f"推論完成 · {summary['n_segments']} 段 · {summary['n_days']} 交易日",
+                f"推論完成 · {summary['n_segments']} 段 · {summary['n_days']} 交易日"
+                f"{_fetch_status_note(payload.get('fetch_info'))}",
                 "done",
             )
         else:
@@ -1931,11 +2016,14 @@ class PredictApp:
             messagebox.showerror("重新解碼失敗", str(exc), parent=self.root)
             return
         self._current_result = result
+        # redecode 會產生新 dict，抓取註記從上次結果帶回來，重新解碼後不會消失。
+        result["fetch_info"] = self._last_fetch_info
         self._absorb_result(result)
         self._apply_result(result)
         self._set_status(
             f"已重新解碼 · boundary_weight={weight:.2f} · "
-            f"{result['summary']['n_segments']} 段",
+            f"{result['summary']['n_segments']} 段"
+            f"{_fetch_status_note(result.get('fetch_info'))}",
             "done",
         )
 
@@ -2022,6 +2110,18 @@ class PredictApp:
         }
         self.status_dot.configure(fg=colors.get(tone, MUTED))
 
+    def _status_widths(self, text: str) -> tuple[int, int]:
+        """狀態列文字的實際寬度，與扣掉圓點／快捷鍵提示後的可用寬度（px）。"""
+        font = tkfont.Font(font=self.status_label.cget("font"))
+        bar = self.status_label.master
+        avail = (
+            int(bar.winfo_width())
+            - int(self.status_label.winfo_x())
+            - int(self.status_hint.winfo_reqwidth())
+            - 40  # 提示標籤左右各 20px 的 padx
+        )
+        return int(font.measure(text)), max(0, avail)
+
     def _set_busy(self, busy: bool) -> None:
         self._busy = bool(busy)
         state = "disabled" if busy else "normal"
@@ -2030,6 +2130,7 @@ class PredictApp:
         self.browse_button.configure(state=state)
         self.csv_pick_button.configure(state=state)
         self.engine_combo.configure(state="disabled" if busy else "readonly")
+        self._sync_fetch_check()
         self._refresh_export_state()
 
     # ------------------------------------------------------------------ #
@@ -2329,6 +2430,33 @@ class PredictApp:
             self.engine_var.set(L.ENGINE_LABELS[L.ENGINE_STAGE2])
             self._on_engine_change()
 
+            # ---- 即時抓取 checkbox ------------------------------------ #
+            check(hasattr(self, "fetch_check"), "即時抓取 checkbox 存在")
+            check(bool(self.fetch_var.get()), "即時抓取預設勾選")
+            fetch_request = self._request()
+            check(
+                isinstance(fetch_request, dict) and "allow_fetch" in fetch_request,
+                "_request() 含 allow_fetch",
+            )
+            check(
+                fetch_request.get("allow_fetch") is True,
+                "allow_fetch 反映勾選狀態",
+            )
+            self.source_var.set(SOURCE_CSV)
+            self._on_source_change()
+            settle()
+            check(
+                str(self.fetch_check.cget("state")) == "disabled",
+                "CSV 模式即時抓取 checkbox disabled",
+            )
+            self.source_var.set(SOURCE_FUND)
+            self._on_source_change()
+            settle()
+            check(
+                str(self.fetch_check.cget("state")) == "normal",
+                "基金模式即時抓取 checkbox 可用",
+            )
+
             weight = L.default_boundary_weight(self.cfg)
             self.boundary_var.set(f"{weight:.2f}")
             gold_df, gold_note = L.load_gold_for_window(fund, start, end, self.cfg)
@@ -2344,6 +2472,43 @@ class PredictApp:
             self._current_result = result
             self._absorb_result(result)
             self._apply_result(result)
+            # ---- 抓取註記只走狀態列，meta 列留給資料／模型／解碼 ---------- #
+            fetch_note = _fetch_status_note(
+                {"fetched": True, "source_used": "eastmoney", "from_cache": False}
+            )
+            fetch_cache_note = _fetch_status_note(
+                {"fetched": True, "source_used": "akshare", "from_cache": True}
+            )
+            fetch_warn_note = _fetch_status_note(
+                {"fetched": False, "warning": "eastmoney 連線逾時；akshare 也失敗"}
+            )
+            # 最寬的實際字串：段數／交易日取 3–4 位數，尾端用「快取」那一版。
+            worst_status = (
+                "推論完成 · 999 段 · 9999 交易日" + fetch_cache_note
+            )
+            self.root.geometry("1000x700")
+            self.status_var.set(worst_status)
+            settle()
+            text_px, avail_px = self._status_widths(worst_status)
+            bar = self.status_label.master
+            hint_inside = (
+                self.status_hint.winfo_rootx() + self.status_hint.winfo_width()
+                <= bar.winfo_rootx() + bar.winfo_width()
+            )
+            check(
+                fetch_note == " · 已即時抓取（js）"
+                and fetch_cache_note == " · 已即時抓取（快取 ak）"
+                and fetch_warn_note == " · 抓取失敗，已用本機資料"
+                and len(fetch_warn_note.strip(" ·")) <= 18
+                and _fetch_status_note(None) == ""
+                and "抓取" not in self.meta_var.get()
+                and text_px <= avail_px
+                and hint_inside,
+                "抓取註記走狀態列尾端、meta 列不含（新抓／快取／回退／無；"
+                f"1000×700 {text_px}/{avail_px}px）",
+            )
+            self.root.geometry("1100x760")
+            settle()
             self._set_status(
                 f"SELFTEST · {result['summary']['n_segments']} 段 · "
                 f"{result['summary']['n_days']} 交易日",

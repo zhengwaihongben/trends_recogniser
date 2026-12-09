@@ -38,6 +38,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 from run_stage1 import window_probs as _stage1_window_probs  # noqa: E402
 from run_stage2 import window_probs as _stage2_window_probs  # noqa: E402
 from trendseg import dataio  # noqa: E402
+from trendseg import fetch as trend_fetch  # noqa: E402
 from trendseg import model as trend_model  # noqa: E402
 from trendseg import stage1 as trend_stage1  # noqa: E402
 from trendseg.decode import decode_segments  # noqa: E402
@@ -61,6 +62,12 @@ __all__ = [
     "normalize_nav_dataframe",
     "read_nav_csv",
     "load_window",
+    "FETCH_SOURCE_DEFAULT",
+    "FETCH_SOURCE_TEXT",
+    "WINDOW_EDGE_TOLERANCE_DAYS",
+    "local_window_gap",
+    "fetch_window",
+    "load_window_with_fetch",
     "load_engine",
     "window_probs",
     "predict_with_model",
@@ -96,6 +103,13 @@ LABEL_COLORS = {"up": "#b53d4c", "down": "#257445", "range": "#7f8c8d"}
 
 MIN_WARN_DAYS = 20
 FULL_FEATURE_DAYS = 60
+
+#: `fetch_window()` / `load_window_with_fetch()` 的預設來源；語意同 `trendseg.fetch`。
+FETCH_SOURCE_DEFAULT = "auto"
+#: 抓取來源 → 畫面上顯示的短名（`eastmoney` 就是東財 js 端點、`akshare` 是備援）。
+FETCH_SOURCE_TEXT = {"eastmoney": "js", "akshare": "ak"}
+#: 請求端點落在週末／連假時不該被當成「缺資料」，所以兩端各留 7 天容差。
+WINDOW_EDGE_TOLERANCE_DAYS = 7
 
 _DATE_ALIASES = ("date", "日期", "trade_date", "datetime")
 _NAV_ALIASES = ("nav", "淨值", "value", "close", "unit_nav", "cumulative_nav")
@@ -297,6 +311,278 @@ def load_window(fund: str, start, end, cfg: dict | None = None) -> pd.DataFrame:
         return normalize_nav_dataframe(raw)
     except ValueError as exc:
         raise ValueError(f"基金 {code} 的淨值格式無法使用：{exc}") from exc
+
+
+# --------------------------------------------------------------------------- #
+# 即時抓取（本機資料不足時才上網）
+# --------------------------------------------------------------------------- #
+def _iso_day(value) -> str | None:
+    return None if value is None else f"{pd.Timestamp(value):%Y-%m-%d}"
+
+
+def _iso_window(pair) -> tuple[str | None, str | None] | None:
+    """`(date, date)` → `("YYYY-MM-DD", "YYYY-MM-DD")`；空值回 None。"""
+    if not pair:
+        return None
+    try:
+        first, last = pair
+    except (TypeError, ValueError):
+        return None
+    return (_iso_day(first), _iso_day(last))
+
+
+def _format_window(pair) -> str:
+    """給錯誤訊息用的人類可讀區間；一端是 None 就寫「不限」。"""
+    if not pair:
+        return "未知"
+    first, last = pair
+    return f"{_iso_day(first) or '不限'}–{_iso_day(last) or '不限'}"
+
+
+def _short_message(exc, limit: int = 80) -> str:
+    """例外 → 一行短原因（GUI 塞進 meta 列，所以去換行、截長度）。"""
+    text = " ".join(str(exc).split())
+    if len(text) > limit:
+        text = text[: limit - 1] + "…"
+    return f"{type(exc).__name__}: {text}" if text else type(exc).__name__
+
+
+def _announce(callback) -> None:
+    """呼叫進度回呼；回呼壞掉不能讓抓取失敗（GUI 只是拿它更新一行字）。"""
+    if callable(callback):
+        try:
+            callback()
+        except Exception:  # noqa: BLE001 - 進度回報是附加資訊
+            pass
+
+
+def local_window_gap(nav_df, start, end) -> tuple[bool, bool]:
+    """本機窗口是否缺頭／缺尾，回 `(need_earlier, need_later)`。
+
+    比對的是**實際交易日 index** 與請求區間，兩端各留
+    `WINDOW_EDGE_TOLERANCE_DAYS` 天容差：請求起日落在週末或連假時，本機資料
+    第一個交易日自然晚幾天，那不算缺資料（否則每次推論都會多做一次抓取）。
+    空表視為兩端都缺，呼叫端才知道要上網補。
+    """
+    lo = pd.Timestamp(start).normalize()
+    hi = pd.Timestamp(end).normalize()
+    if not isinstance(nav_df, pd.DataFrame) or len(nav_df) == 0:
+        return True, True
+    index = pd.DatetimeIndex(nav_df.index)
+    first = pd.Timestamp(index[0]).normalize()
+    last = pd.Timestamp(index[-1]).normalize()
+    tolerance = pd.Timedelta(days=WINDOW_EDGE_TOLERANCE_DAYS)
+    return (first - lo) > tolerance, (hi - last) > tolerance
+
+
+def fetch_window(
+    fund: str,
+    start,
+    end,
+    cfg: dict | None = None,
+    *,
+    source: str = FETCH_SOURCE_DEFAULT,
+    timeout: float = 20.0,
+    refresh: bool = False,
+    fetch_range_fn=None,
+) -> tuple[pd.DataFrame, dict]:
+    """抓請求區間的累計淨值，寫進 `data/.cache` 後重讀成正規化契約。
+
+    `trendseg.fetch.fetch_range()` 會把**全歷史**寫進
+    `data/.cache/<code>_cumulative.csv`（不碰 `data/non_labelled`，標注佇列不會被
+    污染），所以抓完再用 `dataio.load_window_nav()` 讀一次，拿到的一定是專案
+    契約（DatetimeIndex + `nav` / `ret` / `log_nav`）。`fetch_range_fn` 供測試注入，
+    signature 同 `fetch_range()`。
+
+    Returns
+    -------
+    (pd.DataFrame, dict)
+        `info` 至少含 `fetched` / `source_used` / `from_cache` /
+        `requested_window` / `available_window` / `fund_name` / `refresh` /
+        `cache_path`；`available_window` 是該檔**全歷史**的頭尾（不是請求區間）。
+
+    Raises
+    ------
+    FileNotFoundError
+        抓回的表是空的（區間與該檔歷史沒有交集）；訊息含請求區間與
+        `available_window`，使用者可以直接改日期。
+    ValueError
+        代碼空白、日期格式錯，或抓回的欄位無法正規化。
+    """
+    code = str(fund or "").strip()
+    if not code:
+        raise ValueError("請輸入基金代碼（例如 000369）")
+    lo, hi = parse_date_range(start, end)
+    fetcher = fetch_range_fn or trend_fetch.fetch_range
+    raw = fetcher(
+        code,
+        lo,
+        hi,
+        source=str(source or FETCH_SOURCE_DEFAULT),
+        timeout=float(timeout),
+        refresh=bool(refresh),
+    )
+
+    attrs = dict(getattr(raw, "attrs", {}) or {})
+    source_used = attrs.get(trend_fetch.SOURCE_USED_KEY)
+    from_cache = attrs.get(trend_fetch.ATTR_FROM_CACHE)
+    info = {
+        "fetched": True,
+        "source_used": str(source_used) if source_used else None,
+        "from_cache": None if from_cache is None else bool(from_cache),
+        "requested_window": _iso_window(attrs.get(trend_fetch.ATTR_REQUESTED))
+        or (f"{lo:%Y-%m-%d}", f"{hi:%Y-%m-%d}"),
+        "available_window": _iso_window(attrs.get(trend_fetch.ATTR_AVAILABLE)),
+        "fund_name": attrs.get("fund_name"),
+        "refresh": bool(refresh),
+        "cache_path": None,
+        "warning": None,
+        "local_window": None,
+        "need_earlier": False,
+        "need_later": False,
+    }
+
+    if raw is None or len(raw) == 0:
+        raise FileNotFoundError(
+            f"基金 {code} 在 {lo:%Y-%m-%d}–{hi:%Y-%m-%d} 抓不到淨值資料。\n\n"
+            f"該基金目前的歷史區間：{_format_window(info['available_window'])}。\n"
+            "請確認基金代碼是否正確，或把日期改到上面的區間內再試一次。"
+        )
+
+    try:
+        nav_df = normalize_nav_dataframe(raw)
+    except ValueError as exc:
+        raise ValueError(f"基金 {code} 抓回的淨值格式無法使用：{exc}") from exc
+
+    # 抓取已把全歷史寫進快取；重讀一次，順便讓後續呼叫端看到同一份檔案。
+    try:
+        reread = dataio.load_window_nav(code, lo, hi, cfg=cfg)
+    except FileNotFoundError:
+        reread = None
+    if reread is not None and len(reread) > 0:
+        try:
+            normalized = normalize_nav_dataframe(reread)
+        except ValueError:
+            normalized = None
+        # 快取寫入失敗（權限／磁碟滿）時上面這行會拿到舊資料，只有不短於
+        # 這次抓到的表才採用；否則用抓回來的表，免得把新資料蓋掉。
+        if normalized is not None and len(normalized) >= len(nav_df):
+            nav_df = normalized
+
+    cache_path = dataio.cached_nav_path(code)
+    info["cache_path"] = str(cache_path) if cache_path is not None else None
+    info["local_window"] = _iso_window((nav_df.index[0], nav_df.index[-1]))
+    return nav_df, info
+
+
+def load_window_with_fetch(
+    fund: str,
+    start,
+    end,
+    cfg: dict | None = None,
+    *,
+    allow_fetch: bool = True,
+    source: str = FETCH_SOURCE_DEFAULT,
+    timeout: float = 20.0,
+    refresh: bool = False,
+    fetch_range_fn=None,
+    on_fetch=None,
+) -> tuple[pd.DataFrame, dict]:
+    """先讀本機窗口；缺資料且 `allow_fetch=True` 時才上網抓，抓好直接用。
+
+    * 本機有資料且完整 → 不連網（`info["fetched"] is False`）。
+    * 本機有資料但缺頭／缺尾 → 以 `refresh=True` 重抓一次再重讀（避免快取仍缺）；
+      重抓失敗就**回退本機資料**，`info["warning"]` 記一行原因，推論照跑。
+    * 本機完全沒有 → `fetch_window()`；`allow_fetch=False` 或抓取失敗則丟
+      `FileNotFoundError`，訊息含使用者下一步（檢查代碼／網路，或關閉即時抓取）。
+    * `on_fetch` 只在**真的要發網路請求前**呼叫一次（GUI 用它更新「正在抓取…」）。
+
+    `fetch_range_fn` 供測試注入；`refresh` 只作用在「本機完全沒有」那條路徑，
+    缺頭／缺尾一律強制重抓。
+    """
+    code = str(fund or "").strip()
+    if not code:
+        raise ValueError("請輸入基金代碼（例如 000369）")
+    lo, hi = parse_date_range(start, end)
+    info = {
+        "fetched": False,
+        "source_used": None,
+        "from_cache": None,
+        "requested_window": (f"{lo:%Y-%m-%d}", f"{hi:%Y-%m-%d}"),
+        "available_window": None,
+        "fund_name": None,
+        "refresh": False,
+        "cache_path": None,
+        "warning": None,
+        "local_window": None,
+        "need_earlier": False,
+        "need_later": False,
+    }
+
+    try:
+        nav_df = load_window(code, lo, hi, cfg)
+    except FileNotFoundError as exc:
+        if not allow_fetch:
+            raise FileNotFoundError(
+                f"找不到基金 {code} 在 {lo:%Y-%m-%d}–{hi:%Y-%m-%d} 的淨值資料，"
+                "而且已關閉即時抓取。\n\n"
+                "請確認基金代碼是否正確、data/ 內是否已有這個窗口，"
+                "或勾選「本機沒有時即時抓取淨值」再試一次。\n\n"
+                f"詳細：{exc}"
+            ) from exc
+        _announce(on_fetch)
+        try:
+            return fetch_window(
+                code,
+                lo,
+                hi,
+                cfg,
+                source=source,
+                timeout=timeout,
+                refresh=refresh,
+                fetch_range_fn=fetch_range_fn,
+            )
+        except FileNotFoundError:
+            raise
+        except (trend_fetch.FetchError, OSError) as fetch_exc:
+            raise FileNotFoundError(
+                f"找不到基金 {code} 在 {lo:%Y-%m-%d}–{hi:%Y-%m-%d} 的本機淨值，"
+                "即時抓取也失敗。\n\n"
+                "請檢查基金代碼與網路連線；若暫時不想上網，"
+                "可以取消勾選「本機沒有時即時抓取淨值」，或改用「載入 CSV」。\n\n"
+                f"詳細：{type(fetch_exc).__name__}: {fetch_exc}"
+            ) from fetch_exc
+
+    info["local_window"] = _iso_window((nav_df.index[0], nav_df.index[-1]))
+    need_earlier, need_later = local_window_gap(nav_df, lo, hi)
+    info["need_earlier"], info["need_later"] = need_earlier, need_later
+    if not allow_fetch or not (need_earlier or need_later):
+        return nav_df, info
+
+    _announce(on_fetch)
+    try:
+        fetched, fetch_info = fetch_window(
+            code,
+            lo,
+            hi,
+            cfg,
+            source=source,
+            timeout=timeout,
+            refresh=True,
+            fetch_range_fn=fetch_range_fn,
+        )
+    except FileNotFoundError as fetch_exc:
+        info["warning"] = f"本機資料不足，即時抓取失敗：{_short_message(fetch_exc)}"
+        return nav_df, info
+    except (trend_fetch.FetchError, OSError) as fetch_exc:
+        info["warning"] = f"本機資料不足，即時抓取失敗：{_short_message(fetch_exc)}"
+        return nav_df, info
+
+    if len(fetched) < len(nav_df):
+        info["warning"] = "本機資料不足，即時抓取後仍沒有更完整的資料"
+        return nav_df, info
+    fetch_info["need_earlier"], fetch_info["need_later"] = need_earlier, need_later
+    return fetched, fetch_info
 
 
 def load_gold_for_window(

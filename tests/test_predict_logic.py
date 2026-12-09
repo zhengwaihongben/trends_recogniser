@@ -4,7 +4,8 @@
     & "C:\\Users\\user\\anaconda3\\envs\\machine_learning\\python.exe" -X utf8 tests\\test_predict_logic.py
 
 涵蓋日期解析、CSV 欄名寬鬆度、DataFrame 契約、假 Stage 2 模型的推論／解碼、
-boundary_weight 覆寫、模型檔錯誤訊息與表格列。最後印 `ALL PASS: n checks`
+boundary_weight 覆寫、模型檔錯誤訊息與表格列，以及「本機不足時即時抓取」
+（全部注入假的 fetch／本機窗口，不連網）。最後印 `ALL PASS: n checks`
 或 `FAILED` 並以 exit code 表示成敗。
 """
 
@@ -14,6 +15,8 @@ import copy
 import sys
 import tempfile
 import traceback
+from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +27,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from tools import predict_logic as L
+from trendseg import fetch as trend_fetch
 from trendseg import model as trend_model
 from trendseg.dataio import load_config
 
@@ -499,6 +503,258 @@ def _():
         ),
         "沒有可用",
     )
+
+
+# --------------------------------------------------------------------------- #
+# 即時抓取（全部注入，不連網、不碰 data/）
+# --------------------------------------------------------------------------- #
+FETCH_FUND = "T0001"  # 不存在的假代碼：就算真的讀檔也找不到
+
+
+class FakeLocalWindow:
+    """假的 `dataio.load_window_nav`：模擬本機窗口（`frame=None` 代表完全沒有）。"""
+
+    def __init__(self, frame=None):
+        self.frame = frame
+        self.calls = 0
+
+    def __call__(self, fund, start=None, end=None, cfg=None):
+        self.calls += 1
+        if self.frame is None:
+            raise FileNotFoundError(f"找不到 {fund} 的本機窗口（測試假檔）")
+        lo, hi = pd.Timestamp(start), pd.Timestamp(end)
+        window = self.frame[(self.frame.index >= lo) & (self.frame.index <= hi)]
+        if len(window) == 0:
+            raise FileNotFoundError(f"找不到 {fund} 的本機窗口（測試假檔）")
+        return window.copy()
+
+
+class FakeFetch:
+    """假的 `trendseg.fetch.fetch_range`：記錄呼叫參數，回固定表或丟指定例外。"""
+
+    def __init__(self, frame=None, exc=None):
+        self.frame = frame
+        self.exc = exc
+        self.calls: list[dict] = []
+
+    def __call__(self, fund, start, end, **kwargs):
+        self.calls.append(
+            {
+                "fund": fund,
+                "start": pd.Timestamp(start),
+                "end": pd.Timestamp(end),
+                **kwargs,
+            }
+        )
+        if self.exc is not None:
+            raise self.exc
+        return self.frame
+
+
+@contextmanager
+def patched_local_window(store):
+    """暫時換掉 `dataio.load_window_nav`；離開後一定還原。"""
+    original = L.dataio.load_window_nav
+    L.dataio.load_window_nav = store
+    try:
+        yield store
+    finally:
+        L.dataio.load_window_nav = original
+
+
+def fetch_frame(start, end, *, source="eastmoney", from_cache=False, available=None):
+    """`fetch_range()` 的假回傳：3 欄契約 + attrs（跟真的一樣）。"""
+    index = pd.bdate_range(start, end)
+    nav = 100.0 + np.arange(len(index), dtype=float) * 0.1
+    diffs = np.diff(nav) / nav[:-1] * 100.0
+    frame = pd.DataFrame(
+        {
+            "Date": [f"{day:%Y-%m-%d}" for day in index],
+            "NAV": np.round(nav, 4),
+            "DailyReturn": [""] + [round(v, 4) for v in diffs],
+        }
+    )
+    frame.attrs["source_used"] = source
+    frame.attrs["requested_window"] = (
+        pd.Timestamp(start).date(),
+        pd.Timestamp(end).date(),
+    )
+    frame.attrs["available_window"] = available
+    frame.attrs["from_cache"] = from_cache
+    frame.attrs["fund_name"] = "測試基金"
+    return frame
+
+
+@check("即時抓取：本機資料完整就不連網")
+def _():
+    local_df = make_df(n=120)
+    store = FakeLocalWindow(local_df)
+    fake = FakeFetch(exc=AssertionError("本機有資料時不該呼叫 fetch"))
+    start = f"{local_df.index[0]:%Y-%m-%d}"
+    end = f"{local_df.index[-1]:%Y-%m-%d}"
+    with patched_local_window(store):
+        nav_df, info = L.load_window_with_fetch(
+            FETCH_FUND,
+            start,
+            end,
+            make_cfg(),
+            allow_fetch=True,
+            timeout=5.0,
+            fetch_range_fn=fake,
+        )
+    assert len(nav_df) == len(local_df)
+    assert fake.calls == [], f"不該發網路請求，卻呼叫了 {len(fake.calls)} 次"
+    assert info["fetched"] is False
+    assert info["source_used"] is None
+    assert info["from_cache"] is None
+    assert info["warning"] is None
+    assert info["cache_path"] is None
+    assert store.calls == 1
+
+
+@check("即時抓取：本機沒有 + allow_fetch=True 就抓一次並正規化")
+def _():
+    frame = fetch_frame("2020-01-02", "2020-06-30")
+    store = FakeLocalWindow(None)
+    fake = FakeFetch(frame)
+    with patched_local_window(store):
+        nav_df, info = L.load_window_with_fetch(
+            FETCH_FUND,
+            "2020-01-02",
+            "2020-06-30",
+            make_cfg(),
+            allow_fetch=True,
+            timeout=15.0,
+            fetch_range_fn=fake,
+        )
+    assert len(fake.calls) == 1, f"預期呼叫一次，實際 {len(fake.calls)} 次"
+    call = fake.calls[0]
+    assert call["fund"] == FETCH_FUND
+    assert call["source"] == "auto"
+    assert call["timeout"] == 15.0
+    assert call["refresh"] is False
+    assert len(nav_df) == len(frame)
+    assert {"nav", "ret", "log_nav"} <= set(nav_df.columns)
+    assert info["fetched"] is True
+    assert info["source_used"] == "eastmoney"
+    assert info["from_cache"] is False
+    assert info["fund_name"] == "測試基金"
+    assert info["requested_window"] == ("2020-01-02", "2020-06-30")
+
+
+@check("即時抓取：本機沒有 + allow_fetch=False 丟 FileNotFoundError")
+def _():
+    fake = FakeFetch(exc=AssertionError("關閉即時抓取時不該呼叫 fetch"))
+    with patched_local_window(FakeLocalWindow(None)):
+        exc = raises(
+            FileNotFoundError,
+            lambda: L.load_window_with_fetch(
+                FETCH_FUND,
+                "2020-01-02",
+                "2020-06-30",
+                make_cfg(),
+                allow_fetch=False,
+                fetch_range_fn=fake,
+            ),
+            "即時抓取",
+        )
+    text = str(exc)
+    assert "基金代碼" in text and "勾選" in text
+    assert fake.calls == []
+
+
+@check("即時抓取：本機缺尾 → refresh=True 重抓，回較長資料")
+def _():
+    local_df = make_df(n=60)
+    start = f"{local_df.index[0]:%Y-%m-%d}"
+    fetched = fetch_frame(start, "2020-12-31")
+    store = FakeLocalWindow(local_df)
+    fake = FakeFetch(fetched)
+    with patched_local_window(store):
+        nav_df, info = L.load_window_with_fetch(
+            FETCH_FUND,
+            start,
+            "2020-12-31",
+            make_cfg(),
+            allow_fetch=True,
+            timeout=5.0,
+            fetch_range_fn=fake,
+        )
+    assert len(fake.calls) == 1
+    assert fake.calls[0]["refresh"] is True, "缺尾時必須 refresh=True（避免快取仍缺）"
+    assert len(nav_df) > len(local_df)
+    assert len(nav_df) == len(fetched)
+    assert info["fetched"] is True
+    assert info["refresh"] is True
+
+
+@check("即時抓取：抓取失敗回退本機並記 warning")
+def _():
+    local_df = make_df(n=60)
+    start = f"{local_df.index[0]:%Y-%m-%d}"
+    store = FakeLocalWindow(local_df)
+    fake = FakeFetch(exc=trend_fetch.FetchError("網路逾時：eastmoney 無回應"))
+    with patched_local_window(store):
+        nav_df, info = L.load_window_with_fetch(
+            FETCH_FUND,
+            start,
+            "2020-12-31",
+            make_cfg(),
+            allow_fetch=True,
+            timeout=5.0,
+            fetch_range_fn=fake,
+        )
+    assert len(nav_df) == len(local_df)
+    assert info["fetched"] is False
+    assert info["warning"], "回退本機時必須留下原因"
+    assert "即時抓取失敗" in info["warning"]
+    assert "網路逾時" in info["warning"]
+
+
+@check("即時抓取：抓回空表 → 訊息含該檔可用區間")
+def _():
+    empty = pd.DataFrame({"Date": [], "NAV": [], "DailyReturn": []})
+    empty.attrs["available_window"] = (date(2019, 1, 2), date(2025, 8, 8))
+    empty.attrs["source_used"] = "eastmoney"
+    empty.attrs["from_cache"] = False
+    fake = FakeFetch(empty)
+    with patched_local_window(FakeLocalWindow(None)):
+        exc = raises(
+            FileNotFoundError,
+            lambda: L.load_window_with_fetch(
+                FETCH_FUND,
+                "2010-01-01",
+                "2010-12-31",
+                make_cfg(),
+                allow_fetch=True,
+                timeout=5.0,
+                fetch_range_fn=fake,
+            ),
+            "2019",
+        )
+    text = str(exc)
+    assert "2025" in text and "2010-01-01" in text and "2010-12-31" in text
+
+
+@check("local_window_gap：區間完全相同回 (False, False)")
+def _():
+    frame = make_df(n=40)
+    start, end = frame.index[0], frame.index[-1]
+    assert L.local_window_gap(frame, start, end) == (False, False)
+    assert L.local_window_gap(frame, f"{start:%Y%m%d}", f"{end:%Y%m%d}") == (
+        False,
+        False,
+    )
+
+
+@check("local_window_gap：請求更早／更晚各回 True")
+def _():
+    frame = make_df(n=40)
+    earlier = frame.index[0] - pd.Timedelta(days=30)
+    later = frame.index[-1] + pd.Timedelta(days=30)
+    assert L.local_window_gap(frame, earlier, frame.index[-1]) == (True, False)
+    assert L.local_window_gap(frame, frame.index[0], later) == (False, True)
+    assert L.local_window_gap(frame, earlier, later) == (True, True)
 
 
 if FAILED:
