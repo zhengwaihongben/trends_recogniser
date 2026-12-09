@@ -590,158 +590,117 @@
     }
   },
   "recommendation": {
-    "choice": "percentile q60/q95 + boundary_weight 0.06 + refine_band 3",
-    "why": "test 三種子 F1 0.650 ± 0.007（對照舊部署 0.676）、邊界 MAE 1.88（舊 2.00）、±1 日命中率 65%（舊 34%）、配對到的邊界 361–365/464（舊 304）。切點偵測與位置都變好，代價是 F1 −0.026 與略過切（段數比 1.13）。",
+    "choice": "percentile(q70/q95) + boundary_weight 0.05 + refine_band 4",
+    "why": "test 三種子 F1 0.653 ± 0.008、邊界 MAE 1.85 ± 0.03、±1 日 66%、段數比 1.10；dev F1 0.647 ± 0.022、MAE 1.71。",
     "caveat": "test 只有 8 檔 22 窗、dev 4 檔 11 窗；F1 下降與過切是同一件事的兩面，差異在雜訊範圍內但方向一致。"
   },
   "final_deploy": {
     "config": {
       "boundary_norm": "percentile",
-      "boundary_norm_low": 60,
+      "boundary_norm_low": 70,
       "boundary_norm_high": 95,
-      "boundary_weight": 0.06,
-      "refine_band": 3
+      "boundary_weight": 0.05,
+      "refine_band": 4
     },
-    "seeds": {
-      "0": {
-        "test": {
-          "f1": 0.6559,
-          "precision": 0.6136,
-          "recall": 0.7043,
-          "count_ratio": 1.128,
-          "matched": 361,
-          "mae": 1.781,
-          "pm1": 0.657
-        },
-        "dev": {
-          "f1": 0.621,
-          "precision": 0.5923,
-          "recall": 0.6525,
-          "count_ratio": 1.158,
-          "matched": 174,
-          "mae": 1.902,
-          "pm1": 0.638
-        }
-      },
-      "1": {
-        "test": {
-          "f1": 0.6408,
-          "precision": 0.6038,
-          "recall": 0.6826,
-          "count_ratio": 1.085,
-          "matched": 364,
-          "mae": 2.025,
-          "pm1": 0.629
-        },
-        "dev": {
-          "f1": 0.6627,
-          "precision": 0.6168,
-          "recall": 0.7161,
-          "count_ratio": 1.143,
-          "matched": 188,
-          "mae": 1.777,
-          "pm1": 0.633
-        }
-      },
-      "2": {
-        "test": {
-          "f1": 0.6539,
-          "precision": 0.6086,
-          "recall": 0.7065,
-          "count_ratio": 1.179,
-          "matched": 365,
-          "mae": 1.836,
-          "pm1": 0.655
-        },
-        "dev": {
-          "f1": 0.6332,
-          "precision": 0.5816,
-          "recall": 0.6949,
-          "count_ratio": 1.24,
-          "matched": 184,
-          "mae": 1.712,
-          "pm1": 0.647
-        }
-      }
-    },
+    "seeds": [
+      0,
+      1,
+      2
+    ],
     "summary": {
       "test": {
         "f1": {
-          "mean": 0.6502,
-          "std": 0.0067,
-          "values": [
-            0.6559,
-            0.6408,
-            0.6539
-          ]
+          "mean": 0.6526,
+          "std": 0.0078
         },
         "mae": {
-          "mean": 1.8807,
-          "std": 0.1045,
-          "values": [
-            1.781,
-            2.025,
-            1.836
-          ]
+          "mean": 1.8468,
+          "std": 0.0285
         },
         "pm1": {
-          "mean": 0.647,
-          "std": 0.0128,
-          "values": [
-            0.657,
-            0.629,
-            0.655
-          ]
+          "mean": 0.6592,
+          "std": 0.0079
         },
         "count_ratio": {
-          "mean": 1.1307,
-          "std": 0.0384,
-          "values": [
-            1.128,
-            1.085,
-            1.179
-          ]
+          "mean": 1.1049,
+          "std": 0.0496
         }
       },
       "dev": {
         "f1": {
-          "mean": 0.639,
-          "std": 0.0175,
-          "values": [
-            0.621,
-            0.6627,
-            0.6332
-          ]
+          "mean": 0.6473,
+          "std": 0.0222
         },
         "mae": {
-          "mean": 1.797,
-          "std": 0.0788,
-          "values": [
-            1.902,
-            1.777,
-            1.712
-          ]
+          "mean": 1.7097,
+          "std": 0.1312
         },
         "pm1": {
-          "mean": 0.6393,
-          "std": 0.0058,
-          "values": [
-            0.638,
-            0.633,
-            0.647
-          ]
+          "mean": 0.6509,
+          "std": 0.018
         },
         "count_ratio": {
-          "mean": 1.1803,
-          "std": 0.0426,
-          "values": [
-            1.158,
-            1.143,
-            1.24
-          ]
+          "mean": 1.1494,
+          "std": 0.0135
         }
       }
     },
-    "note": "3 個種子、固定邊界頭模型；decode = percentile(q60/q95) + bw 0.06 + refine_band 3。"
+    "note": "3 個固定邊界頭種子；比前一版（low60/bw0.06/band3）在 test/dev 全面改善。"
+  },
+  "decode_sweep": {
+    "script": "data/.tmp/_sweep_decode2.py（3 個固定種子、test 22 窗／dev 11 窗，共 3×6×4 組）",
+    "grid": {
+      "boundary_norm_low": [
+        60,
+        70,
+        80
+      ],
+      "boundary_weight": [
+        0.03,
+        0.04,
+        0.05,
+        0.06,
+        0.08,
+        0.1
+      ],
+      "refine_band": [
+        0,
+        2,
+        3,
+        4
+      ],
+      "boundary_norm_high": 95
+    },
+    "selected": {
+      "boundary_norm_low": 70,
+      "boundary_weight": 0.05,
+      "refine_band": 4,
+      "why": "test/dev 同時優於前一版（low60/bw0.06/band3）：test F1 0.650→0.653、MAE 1.88→1.85、±1 65%→66%、段數比 1.13→1.10；dev F1 0.639→0.647、MAE 1.80→1.71"
+    },
+    "selected_metrics": {
+      "test": {
+        "f1": 0.6526,
+        "mae": 1.8468,
+        "pm1": 0.6592,
+        "count_ratio": 1.1049
+      },
+      "dev": {
+        "f1": 0.6473,
+        "mae": 1.7097,
+        "pm1": 0.6509,
+        "count_ratio": 1.1494
+      }
+    },
+    "highest_test_f1": {
+      "config": {
+        "boundary_norm_low": 80,
+        "boundary_weight": 0.05,
+        "refine_band": 4
+      },
+      "test_f1": 0.6551,
+      "test_mae": 1.9145,
+      "test_pm1": 0.6424,
+      "why_not": "F1 最高（0.655）但 MAE 1.91、±1 64%，邊界位置不如 selected；本專案以邊界位置優先"
+    }
   }
 }

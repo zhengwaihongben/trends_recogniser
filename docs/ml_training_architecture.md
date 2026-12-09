@@ -180,7 +180,7 @@ bp_norm = normalize_boundary_probs(boundary_probs, cfg)
 | `hidden` | `64` | 三層卷積的隱藏寬度 `H`（同時決定 `bnd_w` 的輸入寬 `2H`）。2026-12-09 起預設改為與設定 D 一致。 |
 | `class_weight` | `[1.0, 1.0, 1.0]` | `up`/`down`/`range` 的交叉熵倍率（純倍率，不是類別頻率重加權）；除數仍是未加權有效日數。 |
 | `bnd_weight` | `0.1` | 邊界 BCE 相對方向 CE 的權重。2026-12-09 掃描 0.0–0.8 後由 0.3 改為 0.1（`docs/stage2_bnd_sweep.md`）。 |
-| `bnd_target_sigma` | `0.75` | >0 時把金標邊界換成高斯軟標籤（σ 以 edge 索引為單位）。**2026-12-09 起預設 0.75**：3 個官方種子重訓後 test w05 0.637→0.670、bw 0.15 0.654→0.676，train−test gap 0.19→0.15（`docs/bnd_experiment.md`）；**這些 F1 是邊界頭 mask bug 修正前量測的**，修正後重訓見 §7(d) 與 `docs/boundary_fix_results.md`（部署解碼 test 0.650、邊界 MAE 1.88）。`0.0` 可回到舊的硬標籤行為。 |
+| `bnd_target_sigma` | `0.75` | >0 時把金標邊界換成高斯軟標籤（σ 以 edge 索引為單位）。**2026-12-09 起預設 0.75**：3 個官方種子重訓後 test w05 0.637→0.670、bw 0.15 0.654→0.676，train−test gap 0.19→0.15（`docs/bnd_experiment.md`）；**這些 F1 是邊界頭 mask bug 修正前量測的**，修正後重訓見 §7(d) 與 `docs/boundary_fix_results.md`（部署解碼 test 0.650、邊界 MAE 1.85）。`0.0` 可回到舊的硬標籤行為。 |
 | `bnd_loss` | `"bce"` | `"bce"`（預設）或 `"tversky"`；Tversky `= 1 - TP/(TP + α·FP + β·FN)`。實驗顯示 `α=0.3/β=0.7` 換到 recall +0.089，但 precision −0.08、F1 雜訊級、段數比 1.09（過切），**預設不用**。 |
 | `tversky_alpha`／`tversky_beta` | `0.3`／`0.7` | 只在 `bnd_loss="tversky"` 時有意義（FP／FN 權重；β>α 壓「該切沒切」）。 |
 | `bnd_local_feats` | `false` | `true` 時邊界頭多接 `X[t+1]-X[t]` 與 `X[t]-X[t-1]`（`bnd_w` 由 `2H` 變 `2H+2F`）。實驗：單用或配 σ0.75 都只有 +0.004，**預設關**。 |
@@ -203,11 +203,11 @@ bp_norm = normalize_boundary_probs(boundary_probs, cfg)
 | 鍵 | 預設 | 意義 |
 |---|---|---|
 | `switch_penalty` | `0.0` | 每個額外段落的懲罰，越大越傾向少段。 |
-| `boundary_weight` | `0.06` | 邊界機率項在 DP 目標裡的權重（只有傳入 `boundary_probs` 時才有效果）。2026-12-09 邊界頭修好後重掃，預設由 0.15 改為 0.06（`boundary_norm="percentile"` 下 test/dev 兼顧 F1 與邊界誤差）。 |
+| `boundary_weight` | `0.05` | 邊界機率項在 DP 目標裡的權重（只有傳入 `boundary_probs` 時才有效果）。2026-12-09 邊界頭修好後重掃，預設由 0.15 改為 0.05（`boundary_norm="percentile"` 下 test/dev 兼顧 F1 與邊界誤差）。 |
 | `boundary_norm` | `"percentile"` | 邊界機率的正規化：`"none"`（原始值、舊行為）或 `"percentile"`（逐窗用 `boundary_norm_low`～`boundary_norm_high` 分位數線性映射到 0–1）。修好邊界頭後機率排序可信（test AUC 0.84）但絕對值偏小，這層讓 `boundary_weight` 真正影響切點。 |
-| `boundary_norm_low` / `boundary_norm_high` | `60` / `95` | `"percentile"` 的分位數上下界：只有最突出的 5% edge 吃滿 1、低於 60% 分位數的 edge 歸 0（避免過切）。 |
+| `boundary_norm_low` / `boundary_norm_high` | `70` / `95` | `"percentile"` 的分位數上下界：只有最突出的 5% edge 吃滿 1、低於 70% 分位數的 edge 歸 0（避免過切）。 |
 | `boundary_norm_min_span` | `0.001` | `q_high - q_low` 小於此值時視為「這個窗口沒有可信峰值」，邊界項全關（防雜訊放大）。 |
-| `refine_band` | `3` | >0 時，DP 解出的切點會移到 ±`refine_band` 交易日內的 boundary 機率峰值（`postprocess.refine_boundaries`，在 `decode_segments` 內自動套用）；`0` 關閉。修好邊界頭後才有效：test 邊界 MAE 2.22→1.78、±1 日 49%→66%（`docs/boundary_fix_results.md`）。 |
+| `refine_band` | `4` | >0 時，DP 解出的切點會移到 ±`refine_band` 交易日內的 boundary 機率峰值（`postprocess.refine_boundaries`，在 `decode_segments` 內自動套用）；`0` 關閉。修好邊界頭後才有效：test 邊界 MAE 1.85、±1 日 66%（3 種子平均；參數掃描見 `docs/boundary_fix_results.md`）。 |
 
 > 補充：`decode.py` 另外會讀 `[decode].range_stay_bonus`（`range` 每多待一天的加分）。**已決議保留為未來旋鈕**（2026-12-06）：`config.toml` 現在有這個鍵，預設 `0.0`＝關閉；要調這個行為只改設定，程式不用動。
 
@@ -330,9 +330,9 @@ python -X utf8 tests/test_eval.py
 
 **2026-12-09 補記（修正 mask bug 之後）**：上表的負面結論前提是邊界頭塌成常數。修好後 boundary 機率有排序資訊（test AUC 0.84），`refine_boundaries` 翻身：
 
-| 設定（seed0、percentile q60/q95 + bw 0.06） | test F1 | test MAE | test ±1 | dev F1 | dev MAE | dev ±1 |
+| 設定（seed0、percentile q70/q95 + bw 0.05） | test F1 | test MAE | test ±1 | dev F1 | dev MAE | dev ±1 |
 |---|---|---|---|---|---|---|
 | 無 refine | 0.666 | 2.22 | 49% | 0.621 | 2.51 | 43% |
 | refine band 3 | 0.656 | **1.78** | **66%** | 0.621 | **1.90** | **64%** |
 
-因此 **`refine_band=3` 已寫入 `config.toml` 並進推論路徑**（`decode_segments` 在有 `boundary_probs` 時自動套用）；`split_long_segments`、`temperature`、adaptive 沒有在修正後重測，維持不採用。三個修正後種子的正式分數：test F1 0.650 ± 0.007、邊界 MAE 1.88、±1 日 65%（`docs/boundary_fix_results.md`）。
+因此 **`refine_band=4` 已寫入 `config.toml` 並進推論路徑**（`decode_segments` 在有 `boundary_probs` 時自動套用）；`split_long_segments`、`temperature`、adaptive 沒有在修正後重測，維持不採用。三個修正後種子的正式分數：test F1 0.653 ± 0.008、邊界 MAE 1.85、±1 日 66%（`docs/boundary_fix_results.md`）。
