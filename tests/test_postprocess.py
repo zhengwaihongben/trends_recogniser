@@ -37,6 +37,7 @@ from trendseg.postprocess import (  # noqa: E402
     boundary_error_stats,
     calibrate_boundary_probs,
     decode_with_postprocess,
+    merge_short_segments,
     refine_boundaries,
     segment_iou,
     split_long_segments,
@@ -66,6 +67,20 @@ def check(name: str):
         return fn
 
     return deco
+
+
+@check("merge_short_segments：短段夾在兩個同標籤鄰段之間，最後合成一條（不留相鄰同標籤）")
+def _():
+    idx = pd.bdate_range("2021-01-04", periods=30, name="date")
+    segs = [
+        (idx[0], idx[9], "up"),  # 10 日
+        (idx[10], idx[12], "range"),  # 3 日 → 短段
+        (idx[13], idx[29], "up"),  # 17 日
+    ]
+    out = merge_short_segments(segs, idx, min_span=5)
+    assert [s[2] for s in out] == ["up"], out
+    assert out[0][0] == idx[0] and out[0][1] == idx[-1]
+    assert all(a[2] != b[2] for a, b in zip(out, out[1:]))
 
 
 # --------------------------------------------------------------------------- #
@@ -133,10 +148,10 @@ def _() -> None:
 @check("refine: 移動不得讓 up/down 段短於 min_len")
 def _() -> None:
     idx = make_index(40)
-    segs = segs_of([0] * 10 + [1] * 30, idx)  # up 剛好 10 天（cfg 預設 min_len=10）
+    segs = segs_of([0] * 10 + [1] * 30, idx)  # up 10 天（cfg 預設 min_len=5，仍合法）
     bp = np.full(39, 0.05)
     bp[0] = 0.99  # 切點想搬到位置 1 → up 只剩 1 天
-    out = refine_boundaries(segs, idx, bp)  # cfg=None → min_len=10
+    out = refine_boundaries(segs, idx, bp)  # cfg=None → 讀 config 的 min_len
     assert out[1][0] == idx[10], f"應維持 10，實際 {out[1][0]}"
     assert_valid(out, idx, min_len=10)
 

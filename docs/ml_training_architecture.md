@@ -137,7 +137,7 @@ bp_norm = normalize_boundary_probs(boundary_probs, cfg)
         # [decode].boundary_norm="none"：原值；"percentile"：逐窗 q_low~q_high 映射到 0~1
 ```
 
-轉移限制：相鄰段標籤必須不同；`up`/`down` 段長 ≥ `min_len`（預設 10）；`range` 無下限。
+轉移限制：相鄰段標籤必須不同；`up`/`down` 段長 ≥ `min_len`（預設 5，2026-12-09 由 10 下修）；`range` 無下限。
 
 ### 2.5 `trendseg.eval`（只比對，不產生預測）
 
@@ -168,7 +168,7 @@ bp_norm = normalize_boundary_probs(boundary_probs, cfg)
 |---|---|---|
 | `window` | `200` | 滑窗長度（交易日）。1 年期窗口約 245 日，250 切不出樣本，故 2026-12-08 由 250 改為 200。 |
 | `stride` | `20` | 滑窗步幅（交易日）。 |
-| `[scale.main].min_len` | `10` | `up`/`down` 最短交易日數；同時是 `direction_mask` 與 `decode` 的硬約束來源。 |
+| `[scale.main].min_len` | `5` | `up`/`down` 最短交易日數；同時是 `direction_mask`、手動標注驗證與 `decode` 的硬約束來源。2026-12-09 由 10 下修到 5（既有語料沒有 5–9 日段，效果見 README「最短段放寬到 5 日」）。 |
 | `[scale.main].warn_len` | `20` | 只影響標注工具的警告，不影響訓練。 |
 | `[labeling].ignore_band_days` | `3` | 方向 loss 遮罩與方向一致率共同使用的邊界忽略帶（交易日）。 |
 | `[labeling].boundary_tolerance_days` | `5` | 邊界配對容差（交易日），`boundary_prf1` 預設值來源。 |

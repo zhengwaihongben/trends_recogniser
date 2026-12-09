@@ -349,5 +349,6 @@
    "mean_matched_per_seed": 175.33333333333334,
    "n_gold_per_seed": 241.0
   }
- }
+ },
+ "postfix_note_20261209": "2026-12-09 修正 merge_short_segments 的相鄰同標籤漏洞：短 range 夾在兩個同標籤鄰段之間時，舊版只併掉一邊、留下兩個相鄰同標籤的段（min_len 由 10 下修到 5 後才頻繁觸發）。修好後同三個 σ 種子在 min_len=10 解碼下 test F1 0.6862（不變）、MAE 1.646→1.673、平均預測段數 20.5→19.5；min_len=5 解碼下 test F1 0.6647、pred 19.5→21.2 對 gold 22.1。重新量測見 docs/min_len5_decode_results.json。"
 }

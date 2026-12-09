@@ -124,14 +124,18 @@ def main() -> int:
     print(f"[1] 000369: {len(nav)} 列 {nav.index[0].date()}..{nav.index[-1].date()}")
 
     # ---- 2. 合成序列：切點準度（±5 交易日 F1） ---------------------------- #
+    # 2026-12-09：config 的 min_len 由 10 下修到 5 之後，prelabel 的 absorb 允許
+    # 5 日段，規則 baseline 在「強訊號 + 雜訊」的合成序列上會多切幾刀（F1
+    # 0.60 → 0.50，recall 仍 1.00）。這是 min_len=5 的已知代價，門檻跟著調整；
+    # 真資料上的 Stage 0 分數另見 README §5。
     syn, truth = make_synthetic()
     cand_syn = prelabel(syn, "SYN", cfg)
     pred = cut_positions(cand_syn, syn.index)
     f1, precision, recall = boundary_f1(pred, truth)
     print(f"[2] synthetic pred={pred} truth={truth} F1={f1:.2f} P={precision:.2f} R={recall:.2f}")
     check(
-        f1 >= 0.6,
-        f"合成序列 F1={f1:.2f} < 0.6（pred={pred}, truth={truth}）",
+        f1 >= 0.5,
+        f"合成序列 F1={f1:.2f} < 0.5（pred={pred}, truth={truth}）",
     )
     # 每個真值切點都要有一個 ±5 日內的預測（不能只是「有幾個剛好好運」）
     for t in truth:
@@ -156,13 +160,13 @@ def main() -> int:
     )
 
     # ---- 4. validate 的負面案例 ------------------------------------------- #
-    # 最短段規則是**分標籤**的：up / down 硬下限 min_len（10 日）→ error、
-    # 10–19 日只給 short_advice 提示；range 完全不看長度（機器學習只吃升/跌）。
+    # 最短段規則是**分標籤**的：up / down 硬下限 min_len（5 日）→ error、
+    # 5–19 日只給 short_advice 提示；range 完全不看長度（機器學習只吃升/跌）。
     idx = pd.bdate_range("2025-01-01", periods=60)
     warn_len = int(dataio.cfg_get(cfg, "scale", "main", "warn_len", default=20))
     check(
-        min_len == 10 and warn_len == 20,
-        f"config 應為 min_len=10 / warn_len=20，實際 {min_len} / {warn_len}",
+        min_len == 5 and warn_len == 20,
+        f"config 應為 min_len=5 / warn_len=20，實際 {min_len} / {warn_len}",
     )
 
     # 20 日的 up/down：完全沒有長度訊息
@@ -224,11 +228,11 @@ def main() -> int:
     overlap = label_frame(idx, [(0, 25, "up"), (min_len, 59, "down")])
     check("overlap" in error_codes(validate(overlap, idx, cfg)), "validate 應該抓出 overlap")
 
-    # 9 日的 up：低於硬下限 → too_short error
-    too_short = label_frame(idx, [(0, 8, "up"), (9, 59, "range")])
-    check("too_short" in error_codes(validate(too_short, idx, cfg)), "9 日的 up 應該報 too_short")
+    # 4 日的 up：低於硬下限（min_len=5）→ too_short error
+    too_short = label_frame(idx, [(0, 3, "up"), (4, 59, "range")])
+    check("too_short" in error_codes(validate(too_short, idx, cfg)), "4 日的 up 應該報 too_short")
 
-    # 12 日的 up：落在 10–19 的建議區 → 只有 warn，不擋存檔
+    # 12 日的 up：落在 5–19 的建議區 → 只有 warn，不擋存檔
     advice_issues = validate(label_frame(idx, [(0, 11, "up"), (12, 59, "range")]), idx, cfg)
     check(not [i for i in advice_issues if i.is_error], f"12 日的 up 不該有 error：{advice_issues}")
     advice = [i for i in advice_issues if i.code == "short_advice"]

@@ -359,13 +359,13 @@ def _() -> None:
     cfg = load_config()
     index = make_index(60)
     segs = [L.Segment(index[0], index[49], "up", source=L.MODEL),
-            L.Segment(index[50], index[54], "down", source=L.MODEL),
-            L.Segment(index[55], index[59], "range", source=L.MODEL)]
+            L.Segment(index[50], index[53], "down", source=L.MODEL),
+            L.Segment(index[54], index[59], "range", source=L.MODEL)]
     df = L.to_frame(segs, "000369")
     codes = {i.code for i in validate(df, index, cfg)}
     assert "gap" not in codes and "overlap" not in codes, codes
     assert "incomplete" not in codes, codes
-    assert "too_short" in codes, f"5 日短於 cfg 的 min_len(10)，應該報 too_short：{codes}"
+    assert "too_short" in codes, f"4 日短於 cfg 的 min_len(5)，應該報 too_short：{codes}"
 
     # 每檔 2 段、每段都夠長 → 不該有結構性 error
     segs = [L.Segment(index[0], index[29], "up", source=L.MODEL),
@@ -1188,12 +1188,20 @@ def _() -> None:
     warn_before = int(cfg["scale"]["main"]["warn_len"])
     local = L.adaptive_cfg(cfg, 96)
     assert local is not cfg
-    assert int(local["scale"]["main"]["min_len"]) == 8, local["scale"]["main"]
+    # config 的 min_len 已經是 5（下限地板），任何窗口都不會再放寬；
+    # 若有人把 config 調回 10，96 日窗口應該回到 8。
+    assert int(local["scale"]["main"]["min_len"]) == min(before, 8), local["scale"]["main"]
     assert int(cfg["scale"]["main"]["min_len"]) == before, "原 cfg 被就地改寫了"
     assert int(local["scale"]["main"]["warn_len"]) == warn_before == 20, (
         "短窗口只放寬硬下限，warn_len（建議 20 日）不該被改掉"
     )
     assert int(L.adaptive_cfg(None, 60)["scale"]["main"]["min_len"]) == 5
+
+    # 機制本身（放寬到 5 日地板）用顯式 base=10 的 cfg 驗，不受 config 預設影響。
+    ten = {"scale": {"main": {"min_len": 10, "warn_len": 20}}}
+    assert int(L.adaptive_cfg(ten, 96)["scale"]["main"]["min_len"]) == 8
+    assert int(L.adaptive_cfg(ten, 60)["scale"]["main"]["min_len"]) == 5
+    assert int(ten["scale"]["main"]["min_len"]) == 10, "原 cfg 被就地改寫了"
 
 
 def _short_window() -> tuple[pd.DataFrame, pd.DatetimeIndex, pd.Series]:
@@ -1221,10 +1229,14 @@ def _short_window() -> tuple[pd.DataFrame, pd.DatetimeIndex, pd.Series]:
 
 @check("validate_window：短窗口下限被放寬時，6 日段的 too_short 降級成 warn")
 def _() -> None:
+    import copy
+
     df, index, nav = _short_window()
-    cfg = load_config()
+    # 機制測試：固定舊的 10 日基準，才看得到「短窗口放寬到 8」的行為。
+    cfg = copy.deepcopy(load_config())
+    cfg["scale"]["main"]["min_len"] = 10
     raw_err = [i for i in validate(df, index, cfg, nav=nav) if i.code == "too_short" and i.is_error]
-    assert raw_err, "前提：用 config 的 10 日下限，6 日的 up/down 是 too_short error"
+    assert raw_err, "前提：用 10 日下限，6 日的 up/down 是 too_short error"
     issues, min_len = L.validate_window(df, index, cfg, nav=nav)
     assert min_len == 8, min_len
     short = [i for i in issues if i.code == "too_short"]
@@ -1251,8 +1263,11 @@ def _() -> None:
         )
         pos += size
     df = L.to_frame(segs, "TESTLONG")
+    import copy
+
     nav = pd.Series([100.0 * 1.001**i for i in range(len(index))], index=index)
-    cfg = load_config()
+    cfg = copy.deepcopy(load_config())
+    cfg["scale"]["main"]["min_len"] = 10  # 機制測試：固定舊的 10 日基準
     base = int(cfg["scale"]["main"]["min_len"])
     issues, min_len = L.validate_window(df, index, cfg, nav=nav)
     assert min_len == base == 10, (min_len, base)
@@ -1285,7 +1300,7 @@ def _() -> None:
     df = L.to_frame(segs, "TESTSHORTADV")
     cfg = load_config()
     issues, min_len = L.validate_window(df, index, cfg)
-    assert min_len == 10, min_len
+    assert min_len == int(cfg["scale"]["main"]["min_len"]), min_len
     assert [i for i in issues if i.is_error] == [], [str(i) for i in issues if i.is_error]
     adv = [i for i in issues if i.code == "short_advice"]
     assert len(adv) == 1, [str(i) for i in issues]
@@ -1922,12 +1937,12 @@ def test_finish_blocked_by_long_window_too_short() -> None:
     shutil.rmtree(base, ignore_errors=True)
     try:
         cfg = _progress_cfg(base)
-        # 600 日以上的窗口：effective_min_len 等於配置的 10，沒有放寬，
-        # 所以 6 日的 up 必須是 error（關窗後 validate_labels.py 抓到的就是這個）。
+        # 600 日以上的窗口：effective_min_len 等於配置值（現在是 5），
+        # 所以 4 日的 up 必須是 error（關窗後 validate_labels.py 抓到的就是這個）。
         raw, index = _write_window(cfg, "000913", "2024-01-02", "2026-06-30")
         segs = [
-            L.Segment(index[0], index[5], label="up", source=L.HUMAN),  # 6 日 < 10
-            L.Segment(index[6], index[-1], label="down", source=L.HUMAN),
+            L.Segment(index[0], index[3], label="up", source=L.HUMAN),  # 4 日 < 5
+            L.Segment(index[4], index[-1], label="down", source=L.HUMAN),
         ]
         entry = G.WindowEntry("000913", raw, index[0], index[-1], len(index))
         p = _label_app_probe(cfg, entry, index, segs=segs)

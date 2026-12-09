@@ -1,0 +1,40 @@
+{
+  "same_samples": true,
+  "n_samples": 2097,
+  "train": {
+    "n_samples": 1625,
+    "masked_days_ml10": 102332,
+    "masked_days_ml5": 102151,
+    "newly_unmasked": 181,
+    "newly_by_label": {
+      "up": 0,
+      "down": 0,
+      "range": 181
+    },
+    "changed_samples": 136
+  },
+  "dev": {
+    "n_samples": 159,
+    "masked_days_ml10": 11021,
+    "masked_days_ml5": 10988,
+    "newly_unmasked": 33,
+    "newly_by_label": {
+      "up": 0,
+      "down": 0,
+      "range": 33
+    },
+    "changed_samples": 22
+  },
+  "test": {
+    "n_samples": 313,
+    "masked_days_ml10": 21106,
+    "masked_days_ml5": 21079,
+    "newly_unmasked": 27,
+    "newly_by_label": {
+      "up": 0,
+      "down": 0,
+      "range": 27
+    },
+    "changed_samples": 25
+  }
+}

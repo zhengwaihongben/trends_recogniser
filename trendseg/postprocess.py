@@ -657,8 +657,14 @@ def merge_short_segments(
     """把短於 ``min_span`` 個交易日的段併入較長的鄰段。
 
     做法：重複挑出目前最短的違規段，與左右鄰段中較長者合併，標籤取吸收方；
-    直到沒有違規段或只剩一段。相鄰標籤不同的規則由「標籤取吸收方」自然維持，
-    段的日期仍連續鋪滿輸入。
+    直到沒有違規段或只剩一段，最後再把相鄰同標籤的段併成一條。
+
+    「相鄰標籤不同」不能只靠「標籤取吸收方」維持：短段若夾在**兩個同標籤**
+    的鄰段之間（例如 up–range(3 日)–up），併入右邊 up 之後左邊仍是一個 up，
+    會出現兩個相鄰同標籤的段。2026-12-09 把 `min_len` 由 10 放寬到 5、
+    `merge_short_span=5` 開始真的頻繁觸發後，這條路徑在假模型測試裡被抓到
+    （見 `tests/test_postprocess.py` 的相鄰合併案例）；修法是最後做一次
+    「相鄰同標籤合併」，段的日期仍連續鋪滿輸入。
 
     Parameters
     ----------
@@ -697,7 +703,15 @@ def merge_short_segments(
         j = max(neigh, key=lambda c: spans[c])
         lo, hi = min(i, j), max(i, j)
         segs[lo : hi + 1] = [(segs[lo][0], segs[hi][1], segs[j][2])]
-    return segs
+
+    # 相鄰同標籤合併：短段夾在兩個同標籤鄰段之間時，上面只會併掉一邊。
+    merged: list[tuple[pd.Timestamp, pd.Timestamp, str]] = []
+    for seg in segs:
+        if merged and merged[-1][2] == seg[2]:
+            merged[-1] = (merged[-1][0], seg[1], seg[2])
+        else:
+            merged.append(seg)
+    return merged
 
 
 # --------------------------------------------------------------------------- #

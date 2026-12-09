@@ -9,7 +9,7 @@ label_dir = 'data/labelled'        # 人手標注完成的 7 欄 gold
 candidate_dir = 'data/candidates'  # 機器預標候選（可隨時重建）
 
 [scale.main]
-min_len = 10          # up/down 硬下限（交易日數，月尺度）：< 此值 → error
+min_len = 5           # up/down 硬下限（交易日數）：< 此值 → error。2026-12-09 由 10 下修到 5，讓 5–9 日的明顯短趨勢可以標注與解碼（既有語料沒有這種段，實際效果要補標後才看得到）
 warn_len = 20         # up/down 建議長度：min_len <= n < warn_len → 只給提示，不擋存檔
 
 [scale.sub]

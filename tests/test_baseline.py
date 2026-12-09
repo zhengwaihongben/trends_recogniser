@@ -141,7 +141,7 @@ def test_rule_slope_three_segments() -> None:
     check(seg_labels(segs) == ["up", "down", "up"],
           f"段方向不對：{seg_labels(segs)}")
 
-    min_len = 10
+    min_len = 5  # config [scale.main].min_len（2026-12-09 由 10 下修）
     # 每段天數（含端點）都 >= min_len
     lengths = []
     for start, end, _ in segs:
@@ -171,7 +171,7 @@ def test_rule_slope_flat_is_single() -> None:
     assert_full_coverage(segs, noisy.index, "rule_slope noisy flat")
     lengths = [noisy.index.get_indexer([e])[0] - noisy.index.get_indexer([s])[0] + 1
                for s, e, _ in segs]
-    check(min(lengths) >= 10, f"有段短於 min_len=10：{lengths}")
+    check(min(lengths) >= 5, f"有段短於 min_len=5：{lengths}")
     # 純 random walk 的斜率 t 值本來就常假性過門檻，段數多寡是 baseline 的
     # 誠實表現（由 count_ratio 量測），這裡只記錄、不當成 bug。
     print(f"  [info] 200 日盤整（noise=8e-4）→ {len(segs)} 段 {seg_labels(segs)}")

@@ -27594,5 +27594,6 @@
     ]
    }
   }
- }
+ },
+ "decode_min_len_note": "本檔的 decode_015／deployment 數字是在 [scale.main].min_len=10 的解碼下限下量測；2026-12-09 起 config 改為 min_len=5，同三個模型的部署解碼分數改為 test 0.6647±0.0081、dev 0.6809±0.0131（docs/min_len5_decode_results.json）；Stage 2 訓練分數（dir_boundary_w05）不受影響。"
 }
