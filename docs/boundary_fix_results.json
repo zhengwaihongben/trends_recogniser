@@ -601,7 +601,8 @@
    "boundary_norm_high": 95,
    "boundary_weight": 0.05,
    "refine_band": 4,
-   "refine_score": "raw"
+   "refine_score": "raw",
+   "merge_short_span": 5
   },
   "seeds": [
    0,
@@ -611,92 +612,92 @@
   "per_seed": {
    "test": {
     "f1": [
-     0.6517,
-     0.6468,
-     0.6552
+     0.6889,
+     0.6797,
+     0.6898
     ],
     "mae": [
-     1.628,
-     1.756,
-     1.794
+     1.569,
+     1.655,
+     1.712
     ],
     "pm1": [
-     0.689,
-     0.71,
-     0.685
+     0.685,
+     0.696,
+     0.675
     ],
     "honest": [
-     4.94,
-     4.75,
-     4.634
+     5.113,
+     4.939,
+     4.888
     ]
    },
    "dev": {
     "f1": [
-     0.6424,
-     0.6786,
-     0.6367
+     0.6916,
+     0.735,
+     0.6904
     ],
     "mae": [
-     1.735,
-     1.265,
-     1.766
+     1.817,
+     1.301,
+     1.743
     ],
     "pm1": [
-     0.699,
-     0.743,
-     0.65
+     0.656,
+     0.719,
+     0.608
     ],
     "honest": [
-     5.376,
-     4.489,
-     4.668
+     5.621,
+     4.81,
+     4.94
     ]
    }
   },
   "summary": {
    "test": {
     "f1": {
-     "mean": 0.6512,
-     "std": 0.0035
+     "mean": 0.6862,
+     "std": 0.0056
     },
     "mae": {
-     "mean": 1.726,
-     "std": 0.07
+     "mean": 1.646,
+     "std": 0.072
     },
     "pm1": {
-     "mean": 0.6947,
-     "std": 0.0107
+     "mean": 0.6851,
+     "std": 0.0104
     },
     "honest_mae": {
-     "mean": 4.775
+     "mean": 4.98
     },
     "count_ratio": {
-     "mean": 1.135
+     "mean": 0.899
     }
    },
    "dev": {
     "f1": {
-     "mean": 0.6526,
-     "std": 0.0179
+     "mean": 0.7057,
+     "std": 0.0254
     },
     "mae": {
-     "mean": 1.589,
-     "std": 0.219
+     "mean": 1.62,
+     "std": 0.279
     },
     "pm1": {
-     "mean": 0.697,
-     "std": 0.038
+     "mean": 0.6612,
+     "std": 0.0556
     },
     "honest_mae": {
-     "mean": 4.844
+     "mean": 5.124
     },
     "count_ratio": {
-     "mean": 1.152
+     "mean": 0.934
     }
    }
   },
-  "note": "refine_score=raw、band=4：相對 norm 版（F1 0.6526／MAE 1.847／±1 0.659）test 配對 MAE −0.120 日（−6.5%）、±1 +3.6pt、F1 −0.001（雜訊）；dev MAE 1.741→1.589、±1 0.652→0.697、F1 0.6473→0.6526 全面改善。"
+  "note": "refine_score=raw、band=4 之後再加 merge_short_span=5：相對 refine-only（F1 0.6512／MAE 1.743／±1 0.692／段數比 1.135）test F1 +0.0350、MAE −0.097、±1 −0.7pt、段數比 0.899；dev F1 +0.0530、MAE +0.022、±1 −3.2pt、段數比 0.934。gain 幾乎全部來自 precision（多餘切點集中在 5 日內的 range 碎片）。"
  },
  "decode_sweep": {
   "script": "data/.tmp/_sweep_decode2.py（3 個固定種子、test 22 窗／dev 11 窗，共 3×6×4 組）",
@@ -783,5 +784,35 @@
    "chosen": "raw + band 4（test MAE 最佳且 dev F1 較高；band 6 只在 dev MAE 好 0.018）",
    "source": "data/.tmp/boundary_diag2.json、data/.tmp/verify_refine_raw.json"
   }
+ },
+ "merge_short_sweep": {
+  "values": {
+   "0": {
+    "test_f1": 0.6512,
+    "dev_f1": 0.6526
+   },
+   "2": {
+    "test_f1": 0.683,
+    "dev_f1": 0.695
+   },
+   "5": {
+    "test_f1": 0.6862,
+    "dev_f1": 0.7057
+   },
+   "6": {
+    "test_f1": 0.688,
+    "dev_f1": 0.7
+   },
+   "8": {
+    "test_f1": 0.682,
+    "dev_f1": 0.689
+   },
+   "12": {
+    "test_f1": 0.626,
+    "dev_f1": 0.643
+   }
+  },
+  "chosen": 5,
+  "why": "dev 最佳、test 與 6 幾乎相同；L=2 也全面改善，表示方向不是過擬合；min_len 與 switch_penalty 的增益在雜訊內。"
  }
 }

@@ -11,6 +11,10 @@ boundary 項被平滑掉之後，切點常偏 2–8 個交易日；長段則因�
 ``split_long_segments``
     對長段在 `boundary_probs` 的區域極大處補一刀，兩半標籤由
     `direction_probs` 在該段的平均決定。修「該切沒切」。
+``merge_short_segments``
+    把交易日數小於 `min_span` 的短段併入較長的鄰段（標籤取吸收方）。修「多切」：
+    邊界頭修好後仍會吐出 1–5 日的 range 碎片，它們幾乎都是噪聲，但每個碎片
+    都在 F1 上算一次假邊界。
 ``calibrate_boundary_probs``
     對邊界機率做 temperature scaling（logit / T 後再 sigmoid）。T>1 較平滑、
     T<1 較尖。只做單調變換，排序不變。
@@ -645,6 +649,55 @@ def boundary_error_stats(
         out["p90_abs_days"] = None
         out["signed_median"] = None
     return out
+
+
+def merge_short_segments(
+    segments, index, min_span: int = 5
+) -> list[tuple[pd.Timestamp, pd.Timestamp, str]]:
+    """把短於 ``min_span`` 個交易日的段併入較長的鄰段。
+
+    做法：重複挑出目前最短的違規段，與左右鄰段中較長者合併，標籤取吸收方；
+    直到沒有違規段或只剩一段。相鄰標籤不同的規則由「標籤取吸收方」自然維持，
+    段的日期仍連續鋪滿輸入。
+
+    Parameters
+    ----------
+    segments
+        `[(start, end, label), …]`，含頭含尾、依時間排序。
+    index
+        交易日的 `DatetimeIndex`（段長以位置數計算）。
+    min_span
+        最短交易日數；`<=1` 等於不做事。
+
+    Returns
+    -------
+    list[tuple[pd.Timestamp, pd.Timestamp, str]]
+        新的段清單（不改動輸入）。空輸入或單段輸入原樣回傳。
+    """
+    segs = [(pd.Timestamp(s), pd.Timestamp(e), str(lab)) for s, e, lab in (segments or [])]
+    limit = int(min_span)
+    if limit <= 1 or len(segs) <= 1:
+        return segs
+    idx = _as_index(index)
+    if len(idx) == 0:
+        return segs
+
+    def _span(start, end) -> int:
+        p0 = int(idx.searchsorted(start))
+        p1 = int(idx.searchsorted(end, side="right"))
+        return p1 - p0
+
+    while len(segs) > 1:
+        spans = [_span(s, e) for s, e, _ in segs]
+        bad = [i for i, n in enumerate(spans) if n < limit]
+        if not bad:
+            break
+        i = min(bad, key=lambda k: spans[k])
+        neigh = [c for c in (i - 1, i + 1) if 0 <= c < len(segs)]
+        j = max(neigh, key=lambda c: spans[c])
+        lo, hi = min(i, j), max(i, j)
+        segs[lo : hi + 1] = [(segs[lo][0], segs[hi][1], segs[j][2])]
+    return segs
 
 
 # --------------------------------------------------------------------------- #

@@ -72,6 +72,7 @@ boundary_norm_high = 95      # 逐窗分位數上限（高於此 → 1）；70/9
 boundary_norm_min_span = 0.001 # q_high - q_low 小於此 → 視為無可信峰值，邊界項全關（防雜訊放大）
 refine_band = 4              # 解碼後把每個內部切點移到 ±N 交易日內 boundary 機率最大的位置（0＝關閉）；搭配下一行的 raw 分數：3 種子平均 band=4 在 test 配對 MAE 1.726、±1 0.695、F1 0.651；band=6 的 dev MAE 再低 0.018 但 test MAE 較差（1.764），故選 4
 refine_score = "raw"         # refine 用哪個分數找峰值："norm"（正規化後的 percentile，舊行為）/"raw"（原始機率）。診斷（3 種子平均、band=4）：test 配對 MAE 1.841→1.726、±1 0.659→0.695、F1 0.653→0.651；dev MAE 1.741→1.589、±1 0.652→0.697。DP 段結構不受此鍵影響
+merge_short_span = 5        # 段結構後處理：交易日數 < 此值的段併入較長的鄰段（0＝關閉）。邊界頭修好後仍會吐 1–5 日 range 碎片，幾乎都是多切；3 種子平均（band=4/raw 之上）：test F1 0.651→0.686、P 0.614→0.731、段數比 1.135→0.899、配對 MAE 1.743→1.646、誠實 MAE 4.81→4.98；dev F1 0.653→0.706、段數比 1.152→0.934。limit 3–8 全都改善，5 在 dev 最好
 
 # --- trendseg/postprocess.py 的參數（**全部註解掉＝不生效**，等 ablation 結論再決定）---
 # 這些鍵目前沒有任何既有程式會讀（decode.py 不看），只有 postprocess.py 與

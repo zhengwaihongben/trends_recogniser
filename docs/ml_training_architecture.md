@@ -207,6 +207,7 @@ bp_norm = normalize_boundary_probs(boundary_probs, cfg)
 | `boundary_norm` | `"percentile"` | 邊界機率的正規化：`"none"`（原始值、舊行為）或 `"percentile"`（逐窗用 `boundary_norm_low`～`boundary_norm_high` 分位數線性映射到 0–1）。修好邊界頭後機率排序可信（test AUC 0.84）但絕對值偏小，這層讓 `boundary_weight` 真正影響切點。 |
 | `boundary_norm_low` / `boundary_norm_high` | `70` / `95` | `"percentile"` 的分位數上下界：只有最突出的 5% edge 吃滿 1、低於 70% 分位數的 edge 歸 0（避免過切）。 |
 | `boundary_norm_min_span` | `0.001` | `q_high - q_low` 小於此值時視為「這個窗口沒有可信峰值」，邊界項全關（防雜訊放大）。 |
+| `merge_short_span` | `5` | 解碼後把 span 小於此值的段併入較長鄰段（標籤取吸收方）；`0` 關閉。修正邊界頭後短 `range` 碎片是主要誤差來源：3 種子平均 test F1 0.651→0.686、段數比 1.14→0.90、配對 MAE 1.74→1.65（`docs/merge_short_results.json`）。 |
 | `refine_band` | `4` | >0 時，DP 解出的切點會移到 ±`refine_band` 交易日內的 boundary 機率峰值（`postprocess.refine_boundaries`，在 `decode_segments` 內自動套用）；`0` 關閉。修好邊界頭後才有效：test 邊界 MAE **1.73**、±1 日 **69.5%**（3 種子平均，`refine_score="raw"`；參數掃描見 `docs/boundary_fix_results.md`）。 |
 | `refine_score` | `"raw"` | refine 找峰時用哪一組機率：`"norm"`（DP 用的正規化值）或 `"raw"`（`boundary_probs` 原始值）。百分位正規化會壓縮峰值差異，raw 讓切點更貼極值；DP 的邊界項仍用正規化值（test 配對 MAE 1.847→1.726、±1 66%→69.5%）。 |
 
@@ -264,7 +265,7 @@ python -X utf8 tests/test_eval.py
 |---|---|---|
 | `tests/test_train_data.py` | **26** | 切窗、8 欄特徵、逐日標籤、邊界目標、方向遮罩、資料集組裝、`.npz` roundtrip、LOFO 折；另有以 `161725` 與全部 29 個窗口跑的真實資料端到端檢查。 |
 | `tests/test_train_arch.py` | **12** | 參數形狀、`T=1` 邊界、數值梯度檢查（**最大相對誤差 6.4e-09**）、mask／class_weight 語意、兩道訓練守門、Adam 下降、存讀參數、softmax 與 batching。 |
-| `tests/test_decode.py` | **15** | 精確還原、全 `range`、短 `up` 不成段、`boundary_probs` 修正偏移、DP 優於貪婪、`switch_penalty` 效果、空／單日邊界、DataFrame 與 ndarray 等價、隨機合法性；T=300 連續解 200 次實測 0.33s（約 1.6–1.7ms／次）。 |
+| `tests/test_decode.py` | **27** | 精確還原、全 `range`、短 `up` 不成段、`boundary_probs` 修正偏移、DP 優於貪婪、`switch_penalty` 效果、空／單日邊界、DataFrame 與 ndarray 等價、隨機合法性；T=300 連續解 200 次實測 0.33s（約 1.6–1.7ms／次）。 |
 | `tests/test_eval.py` | **23** | 段↔逐日轉換、邊界位置對齊、一對一配對、容差邊界、空集合約定、段數比與 F1 共用同一份「合併＋裁切＋去不可見切點」視圖、方向一致率忽略帶、`evaluate_window`、micro vs macro、`merged_pairs` 統計、相鄰同標籤合併規則（含週五→週一跨週末）、超出 NAV 與零交易日段的裁切、`evaluate_all` 的 oracle 與真實金標檢查。 |
 
 合計 **76 checks**。這些測試證明的是**介面與數學正確性**（包含手寫反向傳播與 DP 最優性），不是模型效果。
@@ -337,4 +338,4 @@ python -X utf8 tests/test_eval.py
 | refine band 3（正規化機率找峰） | 0.656 | 1.78 | 66% | 0.621 | 1.90 | 64% |
 | **refine band 4 + raw（現行）** | **0.651** | **1.73** | **69.5%** | **0.653** | **1.59** | **69.7%** |
 
-因此 **`refine_band=4`＋`refine_score="raw"` 已寫入 `config.toml` 並進推論路徑**（`decode_segments` 在有 `boundary_probs` 時自動套用；DP 仍用正規化機率，refine 在原始機率上找峰）；`split_long_segments`、`temperature`、adaptive 沒有在修正後重測，維持不採用。三個修正後種子的正式分數：test F1 0.651 ± 0.004、邊界 MAE 1.73、±1 日 69.5%，dev F1 0.653、MAE 1.59（`docs/boundary_fix_results.md`）。
+因此 **`refine_band=4`＋`refine_score="raw"` 已寫入 `config.toml` 並進推論路徑**（`decode_segments` 在有 `boundary_probs` 時自動套用；DP 仍用正規化機率，refine 在原始機率上找峰）；`split_long_segments`、`temperature`、adaptive 沒有在修正後重測，維持不採用。三個修正後種子的正式分數：test F1 0.651 ± 0.004、邊界 MAE 1.73、±1 日 69.5%，dev F1 0.653、MAE 1.59（`docs/boundary_fix_results.md`）。再把 <5 交易日的碎片段併入鄰段（`[decode].merge_short_span=5`）後，test F1 **0.686 ± 0.006**、MAE **1.65**、±1 68.5%、段數比 1.14→**0.90**，dev F1 **0.706**、MAE 1.62（`docs/merge_short_results.json`）。

@@ -67,6 +67,7 @@ _DEFAULT_BOUNDARY_WEIGHT = 1.0
 _DEFAULT_BOUNDARY_NORM = "none"
 _DEFAULT_REFINE_BAND = 0
 _DEFAULT_REFINE_SCORE = "norm"
+_DEFAULT_MERGE_SHORT_SPAN = 0
 
 # 機率下限：log(0) 會變 -inf 把整條路徑毀掉，統一 clip 到這個值。
 _PROB_FLOOR = 1e-12
@@ -129,6 +130,18 @@ def _refine_score(cfg: dict | None) -> str:
     if mode in ("raw", "none", "off"):
         return "raw"
     raise ValueError(f"[decode].refine_score 只接受 'norm'/'raw'，收到 {mode!r}")
+
+
+def _merge_short_span(cfg: dict | None) -> int:
+    """短段合併門檻（`[decode].merge_short_span`；0＝關閉）。
+
+    >0 時，交易日數小於此值的段會併入較長的鄰段（`postprocess.merge_short_segments`）。
+    """
+    try:
+        value = int(cfg_get(cfg, "decode", "merge_short_span", default=_DEFAULT_MERGE_SHORT_SPAN))
+    except (TypeError, ValueError):
+        value = _DEFAULT_MERGE_SHORT_SPAN
+    return max(value, 0)
 
 
 def _boundary_norm(cfg: dict | None) -> str:
@@ -661,7 +674,9 @@ def decode_segments(
         :func:`normalize_boundary_probs`）、`decode.refine_band`
         （預設 0＝關閉；>0 會在 DP 之後把切點移到 ±band 內的峰值）與
         `decode.refine_score`（預設 "norm"＝用正規化後的機率找峰值；
-        "raw"＝用未正規化的原始機率，DP 不受影響）。
+        "raw"＝用未正規化的原始機率，DP 不受影響）、
+        `decode.merge_short_span`（預設 0＝關閉；>0 時把交易日數小於此值的
+        段併入較長的鄰段）。
     boundary_probs
         可選 `(T-1,)`：每一天「是切點」的機率；給了就併入目標函式（見
         `_boundary_terms`）。權重 0 等於忽略。
@@ -703,12 +718,19 @@ def decode_segments(
             )
         else:
             refine_scores = bp
-        return refine_boundaries(base, idx, refine_scores, cfg, band=band)
+        segments = refine_boundaries(base, idx, refine_scores, cfg, band=band)
+    else:
+        segments = [
+            (pd.Timestamp(idx[i]), pd.Timestamp(idx[j]), LABEL_ORDER[lab])
+            for i, j, lab in positions
+        ]
 
-    return [
-        (pd.Timestamp(idx[i]), pd.Timestamp(idx[j]), LABEL_ORDER[lab])
-        for i, j, lab in positions
-    ]
+    span = _merge_short_span(cfg)
+    if span > 0 and len(segments) > 1:
+        from .postprocess import merge_short_segments
+
+        segments = merge_short_segments(segments, idx, min_span=span)
+    return segments
 
 
 def decode_labels(

@@ -26700,10 +26700,12 @@
   "prob_mean_at_non_gold": 0.065,
   "decode": {
    "boundary_norm": "percentile",
-   "boundary_norm_low": 60,
+   "boundary_norm_low": 70,
    "boundary_norm_high": 95,
-   "boundary_weight": 0.06,
-   "refine_band": 3
+   "boundary_weight": 0.05,
+   "refine_band": 4,
+   "refine_score": "raw",
+   "merge_short_span": 5
   },
   "seeds": {
    "0": {
@@ -27318,7 +27320,31 @@
    },
    "note": "refine_score=raw＋band=4：相對前一版（norm、band4）test 配對 MAE 1.847→1.726、±1 0.659→0.695、F1 持平；dev F1 0.647→0.653、MAE 1.741→1.589。"
   },
-  "summary_note": "部署解碼＝percentile(q70/q95) + bw 0.05 + refine_band 4 + refine_score raw；報告欄仍用 dir_boundary_w05（原始機率、bw 0.5）以維持與舊結果可比。"
+  "summary_note": "部署解碼＝percentile(q70/q95) + bw 0.05 + refine_band 4 + refine_score raw；報告欄仍用 dir_boundary_w05（原始機率、bw 0.5）以維持與舊結果可比。",
+  "final_deploy_kw15": {
+   "source": "docs/boundary_fix_results.json (final_deploy)",
+   "test": {
+    "f1": 0.6862,
+    "f1_std": 0.0056,
+    "precision": 0.731,
+    "recall": 0.646,
+    "mae": 1.646,
+    "pm1": 0.6851,
+    "honest_mae": 4.98,
+    "count_ratio": 0.899
+   },
+   "dev": {
+    "f1": 0.7057,
+    "f1_std": 0.0254,
+    "precision": 0.741,
+    "recall": 0.674,
+    "mae": 1.62,
+    "pm1": 0.6612,
+    "honest_mae": 5.124,
+    "count_ratio": 0.934
+   },
+   "note": "refine(band 4, raw) + merge_short_span=5；相對 refine-only：test F1 0.6512→0.6862、MAE 1.743→1.646、段數比 1.135→0.899。"
+  }
  },
  "decode_015_superseded": {
   "note": "σ=0.75 但邊界頭尚未修正時的量測（boundary_norm 不存在、raw 邊界機率），保留作歷史對照。",

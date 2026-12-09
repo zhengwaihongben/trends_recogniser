@@ -651,6 +651,60 @@ def _refine_score_keeps_dp() -> None:
 # --------------------------------------------------------------------------- #
 # 收集器
 # --------------------------------------------------------------------------- #
+def _merge_cfg(**decode):
+    cfg = {"scale": {"main": {"min_len": 2}}, "decode": dict(decode)}
+    return cfg
+
+
+@check("merge_short_segments: 短段併入較長鄰段、標籤取吸收方")
+def test_merge_short_unit():
+    from trendseg.postprocess import merge_short_segments
+
+    idx = pd.date_range("2020-01-01", periods=41, freq="B")
+    segs = [
+        (idx[0], idx[2], "range"),   # 3 日 → 併入 up
+        (idx[3], idx[20], "up"),     # 18 日
+        (idx[21], idx[40], "down"),  # 20 日
+    ]
+    out = merge_short_segments(segs, idx, min_span=5)
+    assert len(out) == 2, out
+    assert out[0][2] == "up" and out[1][2] == "down", out
+    assert out[0][0] == idx[0] and out[0][1] == idx[20], out
+    # 每段都 >= min_span（用位置算）
+    for s, e, _lab in out:
+        span = int(idx.searchsorted(e, side="right")) - int(idx.searchsorted(s))
+        assert span >= 5, (span, out)
+
+
+@check("merge_short_segments: min_span<=1 或單段時原樣回傳")
+def test_merge_short_noop():
+    from trendseg.postprocess import merge_short_segments
+
+    idx = pd.date_range("2020-01-01", periods=10, freq="B")
+    segs = [(idx[0], idx[1], "range"), (idx[2], idx[9], "up")]
+    assert merge_short_segments(segs, idx, min_span=1) == segs
+    assert merge_short_segments(segs[:1], idx, min_span=5) == segs[:1]
+    assert merge_short_segments([], idx, min_span=5) == []
+
+
+@check("decode_segments: merge_short_span 關閉/開啟的差別")
+def test_decode_merge_short_switch():
+    idx = pd.date_range("2021-01-01", periods=40, freq="B")
+    dirp = np.full((40, 3), 0.34)
+    dirp[:3, LABEL_ORDER.index("range")] = 0.98
+    dirp[3:, LABEL_ORDER.index("up")] = 0.98
+    off = decode_segments(dirp, idx, _merge_cfg(merge_short_span=0))
+    on = decode_segments(dirp, idx, _merge_cfg(merge_short_span=5))
+    assert len(off) >= 1 and len(on) >= 1
+    spans_on = []
+    for s, e, _lab in on:
+        spans_on.append(int(idx.searchsorted(e, side="right")) - int(idx.searchsorted(s)))
+    assert min(spans_on) >= 5, on
+    # 關閉時保留 3 日碎片：至少有一段 <5 日
+    spans_off = [int(idx.searchsorted(e, side="right")) - int(idx.searchsorted(s)) for s, e, _ in off]
+    assert min(spans_off) < 5, off
+
+
 def main() -> int:
     passed = 0
     failed = []
