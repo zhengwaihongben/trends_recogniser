@@ -133,7 +133,12 @@ def predict_window(params, nav_df, cfg: dict, decode_cfg: dict | None = None) ->
         "thresholds", "direction_share", "n_uncovered", "uncovered_from"}``。
     """
     index = nav_df.index
-    dir_probs, bnd_probs = window_probs(params, nav_df, cfg)
+    if isinstance(params, (list, tuple)):
+        parts = [window_probs(m, nav_df, cfg) for m in params]
+        dir_probs = np.mean([np.asarray(p[0], dtype=np.float64) for p in parts], axis=0)
+        bnd_probs = np.mean([np.asarray(p[1], dtype=np.float64) for p in parts], axis=0)
+    else:
+        dir_probs, bnd_probs = window_probs(params, nav_df, cfg)
     used_cfg = cfg if decode_cfg is None else decode_cfg
     segments = decode_segments(dir_probs, index, used_cfg, bnd_probs)
 
@@ -175,6 +180,11 @@ def main(argv=None) -> int:
         "--model",
         default=str(DEFAULT_MODEL_PATH),
         help=f"參數檔路徑（預設 {DEFAULT_MODEL_PATH}）",
+    )
+    parser.add_argument(
+        "--ensemble",
+        action="store_true",
+        help="用官方 3 個種子（seed0/1/2）平均機率推論（預設關閉；需 artifacts 內三個 npz）",
     )
     parser.add_argument(
         "--mode",
@@ -263,11 +273,30 @@ def main(argv=None) -> int:
             file=sys.stderr,
         )
         return 1
-    try:
-        params = load_params(model_path)
-    except (FileNotFoundError, ValueError, OSError) as exc:
-        print(f"讀取模型失敗：{exc}", file=sys.stderr)
-        return 1
+    if args.ensemble:
+        paths = [
+            DEFAULT_MODEL_PATH.with_name(f"stage2_slice_seed{s}_params.npz")
+            for s in (0, 1, 2)
+        ]
+        missing = [p for p in paths if not p.is_file()]
+        if missing:
+            print(
+                f"讀取模型失敗：找不到 ensemble 參數檔 {missing[0]}"
+                "（請先跑 scripts/run_stage2.py 產生三個種子）",
+                file=sys.stderr,
+            )
+            return 1
+        try:
+            params = [load_params(p) for p in paths]
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            print(f"讀取模型失敗：{exc}", file=sys.stderr)
+            return 1
+    else:
+        try:
+            params = load_params(model_path)
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            print(f"讀取模型失敗：{exc}", file=sys.stderr)
+            return 1
 
     base_cfg = load_config()
     try:
@@ -277,7 +306,10 @@ def main(argv=None) -> int:
         return 2
     thresholds = decode_thresholds(cfg)
 
-    print(f"模型：{model_path}（mode={args.mode}）")
+    if args.ensemble:
+        print(f"模型：ensemble seed0+seed1+seed2（mode={args.mode}）")
+    else:
+        print(f"模型：{model_path}（mode={args.mode}）")
     if args.boundary_weight is not None:
         print(f"  ! boundary_weight 被覆寫為 {args.boundary_weight:g}")
     print(

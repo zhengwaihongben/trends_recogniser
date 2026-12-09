@@ -906,6 +906,7 @@ class PredictApp:
     def _make_variables(self) -> None:
         self.source_var = tk.StringVar(value=SOURCE_FUND)
         self.fetch_var = tk.BooleanVar(value=True)
+        self.ensemble_var = tk.BooleanVar(value=False)
         self.fund_var = tk.StringVar(value="001092")
         self.start_var = tk.StringVar(value="2019-12-01")
         self.end_var = tk.StringVar(value="2022-03-31")
@@ -1313,14 +1314,26 @@ class PredictApp:
         self.engine_combo.pack(fill="x")
         self.engine_combo.bind("<<ComboboxSelected>>", self._on_engine_change)
 
+        # 3 種子平均只屬於 Stage 2：勾選後官方三個種子取代權重檔（見 `_request()`）。
+        # 它和「權重檔」共用同一行標題，側欄高度不變，勾選時才把下面那列灰掉。
+        weight_head = tk.Frame(content, bg=PANEL)
+        weight_head.pack(fill="x", pady=(5, 2))
         tk.Label(
-            content,
+            weight_head,
             text="權重檔",
             bg=PANEL,
             fg=MUTED,
             font=(self.ui_font, 8),
             anchor="w",
-        ).pack(fill="x", pady=(5, 2))
+        ).pack(side="left")
+        self.ensemble_check = ttk.Checkbutton(
+            weight_head,
+            text="3 種子平均（較準，慢約 2 倍）",
+            variable=self.ensemble_var,
+            style="Source.TCheckbutton",
+            command=self._on_ensemble_change,
+        )
+        self.ensemble_check.pack(side="right")
         path_row = tk.Frame(content, bg=PANEL)
         path_row.pack(fill="x")
         path_row.grid_columnconfigure(0, weight=1)
@@ -1331,11 +1344,13 @@ class PredictApp:
             highlightthickness=1,
         )
         path_box.grid(row=0, column=0, sticky="ew")
+        self.model_path_box = path_box
         self.model_path_label = tk.Label(
             path_box,
             textvariable=self.model_path_vars[L.ENGINE_STAGE2],
             bg=PANEL_SOFT,
             fg="#4D5862",
+            disabledforeground="#A8A29A",
             font=(self.mono_font, 8),
             anchor="w",
             justify="left",
@@ -1343,6 +1358,8 @@ class PredictApp:
         )
         self.model_path_label.pack(fill="x", padx=8, pady=7)
         self.browse_button = self._small_button(path_row, "瀏覽", self._browse_model)
+        # 勾選 3 種子平均時跟著權重欄一起灰掉，避免只灰一半。
+        self.browse_button.configure(disabledforeground="#A8A29A")
         self.browse_button.grid(row=0, column=1, padx=(6, 0))
 
         # ---- 03 解碼 ---------------------------------------------------- #
@@ -1373,6 +1390,7 @@ class PredictApp:
             content, "重新解碼（不重跑模型）", self._redecode
         )
         self.redecode_button.pack(fill="x", pady=(3, 0), ipady=1)
+        self._sync_ensemble_check()
         self._bind_sidebar_wheel(content)
 
     # ---- 側欄捲動 ------------------------------------------------------ #
@@ -1807,6 +1825,52 @@ class PredictApp:
         except tk.TclError:
             pass
 
+    def _ensemble_active(self) -> bool:
+        """勾選了、而且引擎是 Stage 2，才走官方三種子平均。
+
+        Stage 1 GBDT 只有單一模型，`predict_logic.infer()` 收到 ensemble 會丟
+        `ValueError`；所以這裡把引擎一起判斷，任何殘留的勾選都不會送出去。
+        """
+        return bool(self.ensemble_var.get()) and self._selected_engine() == L.ENGINE_STAGE2
+
+    def _on_ensemble_change(self) -> None:
+        self._sync_ensemble_check()
+
+    def _sync_ensemble_check(self) -> None:
+        """Stage 1 或推論中停用勾選；切到 Stage 1 時順手取消勾選。"""
+        widget = getattr(self, "ensemble_check", None)
+        if widget is None:
+            return
+        stage2 = self._selected_engine() == L.ENGINE_STAGE2
+        if not stage2 and self.ensemble_var.get():
+            self.ensemble_var.set(False)
+        try:
+            widget.configure(state="normal" if (stage2 and not self._busy) else "disabled")
+        except tk.TclError:
+            pass
+        self._sync_weight_controls()
+
+    def _sync_weight_controls(self) -> None:
+        """ensemble 用官方三個種子，權重檔就沒有意義：灰掉但保留位置，版面不跳。"""
+        browse = getattr(self, "browse_button", None)
+        label = getattr(self, "model_path_label", None)
+        box = getattr(self, "model_path_box", None)
+        if browse is None or label is None or box is None:
+            return
+        ensemble = self._ensemble_active()
+        browse.configure(state="disabled" if (self._busy or ensemble) else "normal")
+        try:
+            label.configure(
+                state="disabled" if ensemble else "normal",
+                bg="#F2EEE6" if ensemble else PANEL_SOFT,
+            )
+            box.configure(
+                bg="#F2EEE6" if ensemble else PANEL_SOFT,
+                highlightbackground="#E4DED3" if ensemble else LINE,
+            )
+        except tk.TclError:
+            pass
+
     def _choose_csv(self) -> None:
         path = filedialog.askopenfilename(
             parent=self.root,
@@ -1837,6 +1901,7 @@ class PredictApp:
             or self._display_model_path(L.default_model_path(engine))
         )
         self.model_path_label.configure(textvariable=self.model_path_vars[engine])
+        self._sync_ensemble_check()
         if self._current_result is None:
             self.meta_var.set(f"{L.engine_label(engine)} · 尚未推論")
 
@@ -1877,8 +1942,9 @@ class PredictApp:
     # ------------------------------------------------------------------ #
     def _request(self) -> dict:
         engine = self._selected_engine()
+        ensemble = self._ensemble_active()
         model_path = self.model_path_vars[engine].get().strip()
-        if not model_path:
+        if not model_path and not ensemble:
             raise ValueError("請指定模型權重檔，或按「瀏覽」選擇。")
         weight = L.validate_boundary_weight(self.boundary_var.get())
 
@@ -1894,6 +1960,7 @@ class PredictApp:
                 "end": hi,
                 "engine": engine,
                 "model_path": model_path,
+                "ensemble": ensemble,
                 "boundary_weight": weight,
                 "allow_fetch": bool(self.fetch_var.get()),
             }
@@ -1906,6 +1973,7 @@ class PredictApp:
             "csv_path": self._csv_path,
             "engine": engine,
             "model_path": model_path,
+            "ensemble": ensemble,
             "boundary_weight": weight,
             "allow_fetch": bool(self.fetch_var.get()),
         }
@@ -1962,6 +2030,7 @@ class PredictApp:
                 boundary_weight=request["boundary_weight"],
                 gold_df=gold_df,
                 gold_note=gold_note,
+                ensemble=bool(request.get("ensemble", False)),
             )
             result["fetch_info"] = fetch_info
             self._worker_queue.put(("ok", result))
@@ -2127,10 +2196,10 @@ class PredictApp:
         state = "disabled" if busy else "normal"
         self.infer_button.configure(state=state, cursor="arrow" if busy else "hand2")
         self.redecode_button.configure(state=state)
-        self.browse_button.configure(state=state)
         self.csv_pick_button.configure(state=state)
         self.engine_combo.configure(state="disabled" if busy else "readonly")
         self._sync_fetch_check()
+        self._sync_ensemble_check()
         self._refresh_export_state()
 
     # ------------------------------------------------------------------ #
@@ -2457,6 +2526,77 @@ class PredictApp:
                 "基金模式即時抓取 checkbox 可用",
             )
 
+            # ---- 3 種子平均（ensemble）勾選項 ------------------------- #
+            ensemble_check = getattr(self, "ensemble_check", None)
+            check(ensemble_check is not None, "3 種子平均 checkbox 存在")
+            check(
+                ensemble_check is not None
+                and str(ensemble_check.cget("state")) == "normal",
+                "Stage 2 時 3 種子平均 checkbox 可用",
+            )
+            check(self.ensemble_var.get() is False, "3 種子平均預設未勾選")
+            check(
+                str(self.browse_button.cget("state")) == "normal",
+                "未勾選 3 種子平均時瀏覽鈕可用",
+            )
+            self.ensemble_var.set(True)
+            self._on_ensemble_change()
+            settle()
+            check(self.ensemble_var.get() is True, "3 種子平均可勾選")
+            check(
+                str(self.browse_button.cget("state")) == "disabled",
+                "勾選 3 種子平均時瀏覽鈕 disabled",
+            )
+            check(
+                str(self.model_path_label.cget("state")) == "disabled",
+                "勾選 3 種子平均時權重欄 disabled（仍可見）",
+            )
+            ensemble_request = self._request()
+            check(
+                ensemble_request.get("ensemble") is True
+                and bool(ensemble_request.get("model_path")),
+                "_request() 帶 ensemble=True 且仍附權重檔",
+            )
+            self.ensemble_var.set(False)
+            self._on_ensemble_change()
+            settle()
+            check(
+                str(self.browse_button.cget("state")) == "normal",
+                "取消勾選後瀏覽鈕恢復",
+            )
+            check(
+                str(self.model_path_label.cget("state")) == "normal",
+                "取消勾選後權重欄恢復",
+            )
+            self.engine_var.set(L.ENGINE_LABELS[L.ENGINE_STAGE1])
+            self._on_engine_change()
+            settle()
+            check(
+                str(self.ensemble_check.cget("state")) == "disabled",
+                "Stage 1 時 3 種子平均 checkbox disabled",
+            )
+            self.engine_var.set(L.ENGINE_LABELS[L.ENGINE_STAGE2])
+            self._on_engine_change()
+            settle()
+            self.ensemble_var.set(True)
+            self._on_ensemble_change()
+            settle()
+            self.engine_var.set(L.ENGINE_LABELS[L.ENGINE_STAGE1])
+            self._on_engine_change()
+            settle()
+            check(
+                self.ensemble_var.get() is False,
+                "勾選中切到 Stage 1 會自動取消 3 種子平均",
+            )
+            stage1_request = self._request()
+            check(
+                stage1_request.get("ensemble") is False,
+                "Stage 1 的請求不會帶 ensemble（不觸發 ValueError）",
+            )
+            self.engine_var.set(L.ENGINE_LABELS[L.ENGINE_STAGE2])
+            self._on_engine_change()
+            settle()
+
             weight = L.default_boundary_weight(self.cfg)
             self.boundary_var.set(f"{weight:.2f}")
             gold_df, gold_note = L.load_gold_for_window(fund, start, end, self.cfg)
@@ -2472,6 +2612,20 @@ class PredictApp:
             self._current_result = result
             self._absorb_result(result)
             self._apply_result(result)
+            # ---- 勾選狀態跨「重新解碼」保留（redecode 不重跑模型） ------ #
+            self.ensemble_var.set(True)
+            self._on_ensemble_change()
+            settle()
+            self._redecode()
+            settle()
+            check(
+                self.ensemble_var.get() is True
+                and str(self.ensemble_check.cget("state")) == "normal",
+                "重新解碼後 3 種子平均勾選保留",
+            )
+            self.ensemble_var.set(False)
+            self._on_ensemble_change()
+            settle()
             # ---- 抓取註記只走狀態列，meta 列留給資料／模型／解碼 ---------- #
             fetch_note = _fetch_status_note(
                 {"fetched": True, "source_used": "eastmoney", "from_cache": False}

@@ -19431,5 +19431,49 @@
         }
       ]
     }
+  },
+  "ensemble_20261210": {
+    "what": "官方 seed0/1/2 三模型逐日機率算術平均（tools/predict_logic.load_ensemble / infer(ensemble=True)）",
+    "decode": {
+      "boundary_weight": 0.05,
+      "boundary_norm": "percentile(q70/q95)",
+      "refine_band": 4,
+      "refine_score": "raw",
+      "merge_short_span": 5
+    },
+    "corpus_windows": 143,
+    "test": {
+      "single_seed0_f1": 0.6497,
+      "three_seed_mean_f1": 0.6392,
+      "ensemble_f1": 0.6484,
+      "ensemble_precision": 0.754,
+      "ensemble_recall": 0.569,
+      "ensemble_mae_days": 1.567,
+      "pm1": 0.706,
+      "short_precision": 0.586,
+      "short_recall": 0.376,
+      "count_ratio": 0.905
+    },
+    "dev": {
+      "ensemble_f1": 0.7258,
+      "pm1": 0.688
+    },
+    "cost": {
+      "inference_time_566d_seconds": {
+        "single": 0.07,
+        "ensemble": 0.14
+      },
+      "note": "特徵計算共用，只有模型 forward 變 3 倍"
+    },
+    "training_variants_no_gain": {
+      "hidden96_seed0_test": 0.6433,
+      "hidden96_3seed_mean": 0.6307,
+      "epochs140_seed0_test": 0.6552,
+      "epochs140_3seed_mean": 0.64,
+      "epochs140_ensemble_test": 0.644,
+      "hidden96epochs140": "與 hidden96 同檔（patience=8 早停同 epoch）"
+    },
+    "artifacts_unchanged": true,
+    "cli": "python -X utf8 scripts\\predict_stage2.py --window CODE_YYYYMMDD_YYYYMMDD --ensemble"
   }
 }

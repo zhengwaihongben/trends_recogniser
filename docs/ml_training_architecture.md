@@ -339,3 +339,26 @@ python -X utf8 tests/test_eval.py
 | **refine band 4 + raw（現行）** | **0.651** | **1.73** | **69.5%** | **0.653** | **1.59** | **69.7%** |
 
 因此 **`refine_band=4`＋`refine_score="raw"` 已寫入 `config.toml` 並進推論路徑**（`decode_segments` 在有 `boundary_probs` 時自動套用；DP 仍用正規化機率，refine 在原始機率上找峰）；`split_long_segments`、`temperature`、adaptive 沒有在修正後重測，維持不採用。三個修正後種子的正式分數：test F1 0.651 ± 0.004、邊界 MAE 1.73、±1 日 69.5%，dev F1 0.653、MAE 1.59（`docs/boundary_fix_results.md`）。再把 <5 交易日的碎片段併入鄰段（`[decode].merge_short_span=5`）後，test F1 **0.686 ± 0.006**、MAE **1.65**、±1 68.5%、段數比 1.14→**0.90**，dev F1 **0.706**、MAE 1.62（`docs/merge_short_results.json`）。
+
+## 11. 多模型平均推論（ensemble）
+
+推論有兩種模式，共用同一套解碼鏈（`decode_segments` → `refine` → `merge_short`）：
+
+| 模式 | 入口 | 模型 | 說明 |
+|---|---|---|---|
+| 單一模型 | 預設 | `artifacts/stage2_slice_seed0_params.npz` | GUI 權重檔欄位／CLI `--model` |
+| 3 種子平均 | GUI 勾「3 種子平均（較準，慢約 2 倍）」／CLI `--ensemble` | `stage2_slice_seed{0,1,2}_params.npz` | `tools/predict_logic.load_ensemble()` |
+
+實作：`predict_logic.window_probs()` 收到 model list 時，對每個模型各跑一次 `run_stage2.window_probs()`，再把**逐日方向 softmax** 與**邊界 sigmoid** 在機率空間算術平均；`infer(..., ensemble=True)` 會忽略傳入的 `model_path`、把結果的 `model_name` 設成 `ensemble(seed0+seed1+seed2)`。Stage 1 GBDT 沒有多種子，`ensemble=True` 會丟 `ValueError`。
+
+量測（143 窗語料、部署解碼 bw 0.05／percentile q70/q95／refine band 4 raw／merge 5，`docs/mixed_corpus_3seed.json` 的 `ensemble_20261210`）：
+
+| 指標 | 單 seed0 | 三種子平均 | ensemble |
+|---|---|---|---|
+| test F1 | 0.6497 | 0.6392 | **0.6484** |
+| 邊界 MAE（日） | 1.706 | — | **1.567** |
+| ±1 日命中 | 0.675 | — | **0.706** |
+| 短段精確率 | 0.538 | — | **0.586** |
+| 段數比 | — | — | 0.905 |
+
+結論：F1 與最好的單一 seed 持平，但**邊界位置、±1 日與短段精確率都明確變好**，因此 GUI 預設提供勾選（預設不勾，維持舊行為與速度）。訓練層的替代方案（hidden 96、epochs 140、bnd_weight 0.2、以及各自的 3 種子版本）都沒有可靠增益——`hidden 96` 單 seed test 0.6433、`epochs 140` 0.6552 但三種子平均僅 0.6400——所以目前最佳推論就是「現行三個模型取平均」。單次 566 交易日推論 0.07 秒 → 0.14 秒（特徵計算共用）。

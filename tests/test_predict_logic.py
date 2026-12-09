@@ -759,6 +759,90 @@ def _():
     assert L.local_window_gap(frame, earlier, later) == (True, True)
 
 
+# --------------------------------------------------------------------------- #
+# ensemble（3 種子平均）
+# --------------------------------------------------------------------------- #
+@check("default_ensemble_paths：三個種子、檔名正確")
+def _():
+    paths = L.default_ensemble_paths()
+    assert len(paths) == 3
+    assert [p.name for p in paths] == [
+        "stage2_slice_seed0_params.npz",
+        "stage2_slice_seed1_params.npz",
+        "stage2_slice_seed2_params.npz",
+    ]
+
+
+@check("window_probs：list 模型＝逐日機率算術平均")
+def _():
+    cfg = make_cfg()
+    frame = make_df(n=90)
+    p1, p2, p3 = fake_stage2(), fake_stage2(), fake_stage2()
+    singles = [L.window_probs(L.ENGINE_STAGE2, p, frame, cfg) for p in (p1, p2, p3)]
+    d, b = L.window_probs(L.ENGINE_STAGE2, [p1, p2, p3], frame, cfg)
+    assert d.shape == singles[0][0].shape and b.shape == singles[0][1].shape
+    assert np.allclose(d, np.mean([s[0] for s in singles], axis=0))
+    assert np.allclose(b, np.mean([s[1] for s in singles], axis=0))
+
+
+@check("infer(ensemble=True)：載入三模型、model_name 標 ensemble")
+def _():
+    cfg = make_cfg()
+    frame = make_df(n=120)
+    fake = [fake_stage2(), fake_stage2(), fake_stage2()]
+    calls = []
+
+    def fake_load_ensemble(seeds=L.ENSEMBLE_SEEDS):
+        calls.append(tuple(seeds))
+        return list(fake)
+
+    original = L.load_ensemble
+    L.load_ensemble = fake_load_ensemble
+    try:
+        result = L.infer(
+            frame, L.ENGINE_STAGE2, "no_such_model.npz", cfg, ensemble=True
+        )
+    finally:
+        L.load_ensemble = original
+    assert calls == [tuple(L.ENSEMBLE_SEEDS)]
+    assert result["model_name"] == "ensemble(seed0+seed1+seed2)"
+    assert result["engine"] == L.ENGINE_STAGE2
+    assert len(result["segments"]) > 0
+
+
+@check("infer(ensemble=True)：Stage 1 明確拒絕")
+def _():
+    cfg = make_cfg()
+    frame = make_df(n=60)
+    exc = raises(
+        ValueError,
+        lambda: L.infer(frame, L.ENGINE_STAGE1, "x.pkl", cfg, ensemble=True),
+        contains="ensemble 目前只支援 Stage 2",
+    )
+    assert "Stage 1" in str(exc)
+
+
+@check("infer(ensemble=False)：照舊走單一模型")
+def _():
+    cfg = make_cfg()
+    frame = make_df(n=90)
+    params = fake_stage2()
+    calls = []
+
+    def fake_load_engine(engine, path):
+        calls.append((engine, path))
+        return params
+
+    original = L.load_engine
+    L.load_engine = fake_load_engine
+    try:
+        result = L.infer(frame, L.ENGINE_STAGE2, "one.npz", cfg)
+    finally:
+        L.load_engine = original
+    assert calls and calls[0][0] == L.ENGINE_STAGE2
+    assert result["model_name"] == "one.npz"
+
+
 if FAILED:
     print(f"\nFAILED ({len(FAILED)}/{TOTAL}): " + ", ".join(FAILED))
     sys.exit(1)

@@ -69,6 +69,9 @@ __all__ = [
     "fetch_window",
     "load_window_with_fetch",
     "load_engine",
+    "load_ensemble",
+    "default_ensemble_paths",
+    "ENSEMBLE_SEEDS",
     "window_probs",
     "predict_with_model",
     "infer",
@@ -95,6 +98,11 @@ DEFAULT_MODEL_PATHS = {
     ENGINE_STAGE2: PROJECT_ROOT / "artifacts" / "stage2_slice_seed0_params.npz",
     ENGINE_STAGE1: PROJECT_ROOT / "artifacts" / "stage1_model.pkl",
 }
+
+#: Stage 2 官方 3 種子；ensemble 推論把三份模型的逐日機率算術平均。
+#: 量測（143 窗語料、部署解碼、2026-12-10）：單 seed 平均 test F1 0.639、
+#: ensemble 0.648，邊界 MAE 1.71 → 1.57 日、±1 日 0.675 → 0.706。
+ENSEMBLE_SEEDS = (0, 1, 2)
 
 #: 與 `decode.LABEL_ORDER` / 標注器相同的三色；GUI 的圖例與表格都用這組。
 LABEL_ORDER = ("up", "down", "range")
@@ -621,6 +629,29 @@ def _resolve_path(path) -> Path:
     return p if p.is_absolute() else (PROJECT_ROOT / p)
 
 
+def default_ensemble_paths(seeds=ENSEMBLE_SEEDS) -> list:
+    """官方 Stage 2 各種子的參數檔路徑（ensemble 用）。"""
+    return [
+        PROJECT_ROOT / "artifacts" / f"stage2_slice_seed{s}_params.npz"
+        for s in seeds
+    ]
+
+
+def load_ensemble(seeds=ENSEMBLE_SEEDS) -> list:
+    """載入多個 Stage 2 模型；回傳 ``load_params`` 結果的 list。"""
+    loaded = []
+    for p in default_ensemble_paths(seeds):
+        if not p.is_file():
+            raise FileNotFoundError(
+                f"找不到模型檔：{p}\n\n請先跑 scripts\\run_stage2.py 產生各種子參數檔。"
+            )
+        try:
+            loaded.append(trend_model.load_params(p))
+        except Exception as exc:  # noqa: BLE001 - 讓 GUI 拿到一句能顯示的話
+            raise ValueError(f"無法載入 Stage 2 參數檔：{p.name}（{type(exc).__name__}: {exc}）") from exc
+    return loaded
+
+
 def load_engine(engine: str, path=None):
     """載入模型；路徑不存在時丟 `FileNotFoundError`，格式壞掉時丟 `ValueError`。"""
     if engine not in DEFAULT_MODEL_PATHS:
@@ -648,7 +679,13 @@ def load_engine(engine: str, path=None):
 def window_probs(engine: str, models, nav_df: pd.DataFrame, cfg: dict):
     """統一的逐日機率入口；形狀一律驗成 `(T,3)` 與 `(T-1,)`。"""
     if engine == ENGINE_STAGE2:
-        dir_probs, bnd_probs = _stage2_window_probs(models, nav_df, cfg)
+        if isinstance(models, (list, tuple)):
+            # ensemble：各自算完再逐日平均（方向 softmax、邊界 sigmoid 都在機率空間）
+            parts = [_stage2_window_probs(m, nav_df, cfg) for m in models]
+            dir_probs = np.mean([np.asarray(p[0], dtype=np.float64) for p in parts], axis=0)
+            bnd_probs = np.mean([np.asarray(p[1], dtype=np.float64) for p in parts], axis=0)
+        else:
+            dir_probs, bnd_probs = _stage2_window_probs(models, nav_df, cfg)
     elif engine == ENGINE_STAGE1:
         dir_probs, bnd_probs = _stage1_window_probs(models, nav_df, cfg)
     else:
@@ -821,10 +858,23 @@ def infer(
     boundary_weight=None,
     gold_df: pd.DataFrame | None = None,
     gold_note: str | None = None,
+    ensemble: bool = False,
 ) -> dict:
-    """載入模型後推論；GUI 背景執行緒用的就是這一個入口。"""
-    models = load_engine(engine, model_path)
-    p = _resolve_path(model_path or default_model_path(engine))
+    """載入模型後推論；GUI 背景執行緒用的就是這一個入口。
+
+    ``ensemble=True`` 時忽略 ``model_path``，改載入官方 3 個種子並平均機率
+    （Stage 2 專用；Stage 1 沒有多種子）。
+    """
+    if ensemble:
+        if engine != ENGINE_STAGE2:
+            raise ValueError("ensemble 目前只支援 Stage 2（Stage 1 GBDT 只有單一模型）")
+        models = load_ensemble()
+        name = "ensemble(seed0+seed1+seed2)"
+        p = None
+    else:
+        models = load_engine(engine, model_path)
+        p = _resolve_path(model_path or default_model_path(engine))
+        name = p.name
     return predict_with_model(
         nav_df,
         engine,
@@ -832,7 +882,7 @@ def infer(
         cfg,
         boundary_weight=boundary_weight,
         gold_df=gold_df,
-        model_name=p.name,
+        model_name=name,
         gold_note=gold_note,
     )
 
