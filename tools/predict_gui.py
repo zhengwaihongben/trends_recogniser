@@ -12,9 +12,13 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import queue
+import re
 import sys
 import threading
+import time
 import tkinter as tk
 import tkinter.font as tkfont
 from pathlib import Path
@@ -81,6 +85,581 @@ def _enable_windows_dpi() -> None:
         pass
 
 
+def _export_file_lines(paths, limit: int = 5) -> list[str]:
+    """成功摘要的檔名清單：最多 `limit` 行，其餘用一個「…」收尾。"""
+    names = [Path(p).name for p in paths]
+    if len(names) > limit:
+        return names[:limit] + ["…"]
+    return names
+
+
+def _csv_header(path) -> str:
+    with Path(path).open("r", encoding="utf-8-sig") as handle:
+        return handle.readline().strip()
+
+
+class ExportDialog:
+    """「匯出辨識結果」對話框：勾格式、挑資料夾、背景寫檔。
+
+    視覺沿用主視窗：深藍標頭 + 紅色細線、白色內容、PANEL_SOFT 摘要卡、
+    紅色實心主動作。寫檔在背景執行緒跑，結果一律經 queue 回到主執行緒。
+    """
+
+    WIDTH = 500
+    KIND_LABELS = (
+        ("segments", "分段明細（CSV）", "一段一列"),
+        ("daily", "逐日資料（CSV）", "一日一列"),
+        ("json", "完整結果（JSON）", "摘要 + 分段"),
+        ("png", "走勢圖（PNG）", "150 dpi"),
+    )
+    SUCCESS_BG = "#EEF4EE"
+    SUCCESS_EDGE = "#CFE0D3"
+    ERROR_BG = "#FBEAEC"
+    ERROR_EDGE = "#F0CFD4"
+    ERROR_INK = "#8E2F3C"
+
+    def __init__(self, app: "PredictApp"):
+        self.app = app
+        self.result = app._current_result or {}
+        self.out_dir = app._default_export_dir()
+        self._queue: queue.Queue = queue.Queue()
+        self._exporting = False
+        self._closed = False
+        self._modal = False
+        self._last_dir: Path | None = None
+
+        summary = self.result.get("summary") or {}
+        self.summary_fund_text = str(self.result.get("fund") or "—")
+        start, end = summary.get("start"), summary.get("end")
+        self.summary_period_text = (
+            f"{pd.Timestamp(start):%Y-%m-%d} → {pd.Timestamp(end):%Y-%m-%d}"
+            if start is not None and end is not None
+            else "—"
+        )
+        weight = summary.get("boundary_weight")
+        weight_text = f"{float(weight):.2f}" if weight is not None else "—"
+        self.summary_meta_text = (
+            f"{summary.get('n_segments', 0)} 段 · "
+            f"{summary.get('n_days', 0)} 交易日 · "
+            f"boundary_weight {weight_text}"
+        )
+        self.summary_engine_text = str(
+            summary.get("engine_text")
+            or L.engine_label(summary.get("engine") or L.ENGINE_STAGE2)
+        )
+
+        app.dialogs_open += 1
+        self._build()
+
+    # ------------------------------------------------------------------ #
+    # 版面
+    # ------------------------------------------------------------------ #
+    def _build(self) -> None:
+        win = tk.Toplevel(self.app.root)
+        self.win = win
+        win.title("匯出辨識結果")
+        win.configure(bg=PANEL)
+        win.resizable(False, False)
+        win.transient(self.app.root)
+        win.protocol("WM_DELETE_WINDOW", self._on_cancel)
+        for sequence in ("<Escape>",):
+            win.bind(sequence, lambda _e: self._on_cancel())
+        for sequence in ("<Return>", "<KP_Enter>", "<Control-Return>"):
+            win.bind(sequence, lambda _e: self._do_export())
+
+        # 標頭：和主視窗同一個深藍 + 紅色細線的語彙。
+        band = tk.Frame(win, bg=NAVY, height=74)
+        band.pack(fill="x")
+        band.pack_propagate(False)
+        band_left = tk.Frame(band, bg=NAVY)
+        band_left.pack(side="left", padx=22, pady=(12, 9))
+        tk.Label(
+            band_left,
+            text="匯出辨識結果",
+            bg=NAVY,
+            fg="#F8F3E8",
+            font=(self.app.ui_font, 14, "bold"),
+        ).pack(anchor="w")
+        tk.Label(
+            band_left,
+            text="挑選格式與資料夾，寫到本機",
+            bg=NAVY,
+            fg="#AEB8C1",
+            font=(self.app.ui_font, 8),
+        ).pack(anchor="w", pady=(2, 0))
+        tk.Label(
+            band,
+            text="EXPORT",
+            bg=NAVY,
+            fg="#8F9BA6",
+            font=(self.app.mono_font, 8),
+        ).pack(side="right", padx=22)
+        tk.Frame(win, bg=ACCENT, height=2).pack(fill="x")
+
+        body = tk.Frame(win, bg=PANEL)
+        body.pack(fill="both", expand=True, padx=22, pady=(14, 0))
+        self.body = body
+
+        # 本次窗口摘要
+        card = tk.Frame(
+            body, bg=PANEL_SOFT, highlightbackground=LINE, highlightthickness=1
+        )
+        card.pack(fill="x")
+        top = tk.Frame(card, bg=PANEL_SOFT)
+        top.pack(fill="x", padx=12, pady=(9, 0))
+        tk.Label(
+            top,
+            text=self.summary_fund_text,
+            bg=PANEL_SOFT,
+            fg=NAVY,
+            font=(self.app.mono_font, 12, "bold"),
+        ).pack(side="left")
+        tk.Label(
+            top,
+            text=self.summary_period_text,
+            bg=PANEL_SOFT,
+            fg="#4D5862",
+            font=(self.app.mono_font, 9),
+        ).pack(side="left", padx=(12, 0))
+        meta = tk.Frame(card, bg=PANEL_SOFT)
+        meta.pack(fill="x", padx=12, pady=(3, 9))
+        tk.Label(
+            meta,
+            text=self.summary_meta_text,
+            bg=PANEL_SOFT,
+            fg=MUTED,
+            font=(self.app.ui_font, 8),
+            anchor="w",
+        ).pack(side="left")
+        tk.Label(
+            meta,
+            text=self.summary_engine_text,
+            bg=PANEL_SOFT,
+            fg=GOLD,
+            font=(self.app.ui_font, 8),
+        ).pack(side="right", padx=(12, 0))
+
+        tk.Frame(body, bg=LINE, height=1).pack(fill="x", pady=(13, 0))
+        self._section_row(body, "匯出內容", "可多選")
+        self.vars: dict[str, tk.BooleanVar] = {}
+        self.checks: dict[str, ttk.Checkbutton] = {}
+        for kind, label, hint in self.KIND_LABELS:
+            row = tk.Frame(body, bg=PANEL)
+            row.pack(fill="x", pady=(1, 0))
+            variable = tk.BooleanVar(value=True)
+            check = ttk.Checkbutton(
+                row,
+                text=label,
+                variable=variable,
+                style="Export.TCheckbutton",
+                command=self._sync_toggles,
+            )
+            check.pack(side="left")
+            tk.Label(
+                row,
+                text=hint,
+                bg=PANEL,
+                fg="#A39C90",
+                font=(self.app.ui_font, 8),
+            ).pack(side="right")
+            self.vars[kind] = variable
+            self.checks[kind] = check
+            if kind == "daily":
+                self._build_probs_row(body)
+
+        tk.Frame(body, bg=LINE, height=1).pack(fill="x", pady=(13, 0))
+        self._section_row(body, "目的地", "同名檔自動編號，不覆蓋")
+        dest = tk.Frame(body, bg=PANEL)
+        dest.pack(fill="x")
+        box = tk.Frame(
+            dest, bg=PANEL_SOFT, highlightbackground=LINE, highlightthickness=1
+        )
+        box.pack(side="left", fill="x", expand=True)
+        self.dir_var = tk.StringVar(value=self.app._display_dir(self.out_dir))
+        self.dir_label = tk.Label(
+            box,
+            textvariable=self.dir_var,
+            bg=PANEL_SOFT,
+            fg="#4D5862",
+            font=(self.app.mono_font, 8),
+            anchor="w",
+            justify="left",
+            wraplength=300,
+        )
+        self.dir_label.pack(fill="x", padx=9, pady=7)
+        self.pick_button = tk.Button(
+            dest,
+            text="選擇資料夾…",
+            command=self._choose_dir,
+            bg="#ECE7DD",
+            fg=INK,
+            activebackground="#E1DACE",
+            activeforeground=INK,
+            relief="flat",
+            bd=0,
+            padx=12,
+            pady=7,
+            cursor="hand2",
+            font=(self.app.ui_font, 8),
+        )
+        self.pick_button.pack(side="left", padx=(8, 0))
+
+        # 回饋區（成功 / 錯誤只會有一個）
+        self.feedback_host = tk.Frame(body, bg=PANEL)
+        self.feedback_host.pack(fill="x")
+        self.success_box = tk.Frame(
+            self.feedback_host,
+            bg=self.SUCCESS_BG,
+            highlightbackground=self.SUCCESS_EDGE,
+            highlightthickness=1,
+        )
+        success_head = tk.Frame(self.success_box, bg=self.SUCCESS_BG)
+        success_head.pack(fill="x", padx=11, pady=(8, 0))
+        self.success_title = tk.Label(
+            success_head,
+            text="已匯出",
+            bg=self.SUCCESS_BG,
+            fg=GREEN,
+            font=(self.app.ui_font, 9, "bold"),
+        )
+        self.success_title.pack(side="left")
+        self.open_button = tk.Button(
+            success_head,
+            text="開啟資料夾",
+            command=self._open_folder,
+            bg=self.SUCCESS_BG,
+            fg=GREEN,
+            activebackground="#E1EDE2",
+            activeforeground=GREEN,
+            relief="flat",
+            bd=0,
+            padx=9,
+            pady=2,
+            cursor="hand2",
+            font=(self.app.ui_font, 8, "underline"),
+        )
+        self.open_button.pack(side="right")
+        self.files_box = tk.Frame(self.success_box, bg=self.SUCCESS_BG)
+        self.files_box.pack(fill="x", padx=11, pady=(3, 8))
+        self.error_label = tk.Label(
+            self.feedback_host,
+            text="",
+            bg=self.ERROR_BG,
+            fg=self.ERROR_INK,
+            font=(self.app.ui_font, 8),
+            anchor="w",
+            justify="left",
+            wraplength=440,
+            padx=11,
+            pady=8,
+            highlightbackground=self.ERROR_EDGE,
+            highlightthickness=1,
+        )
+
+        actions = tk.Frame(body, bg=PANEL)
+        actions.pack(fill="x", pady=(14, 16))
+        self.hint_var = tk.StringVar(value="")
+        self.hint_label = tk.Label(
+            actions,
+            textvariable=self.hint_var,
+            bg=PANEL,
+            fg="#9B958A",
+            font=(self.app.ui_font, 8),
+            anchor="w",
+        )
+        self.hint_label.pack(side="left")
+        self.export_button = tk.Button(
+            actions,
+            text="匯出",
+            command=self._do_export,
+            bg=ACCENT,
+            fg="#FFFFFF",
+            activebackground=ACCENT_DARK,
+            activeforeground="#FFFFFF",
+            disabledforeground="#F3D9DC",
+            relief="flat",
+            bd=0,
+            padx=26,
+            pady=9,
+            cursor="hand2",
+            font=(self.app.ui_font, 9, "bold"),
+        )
+        self.export_button.pack(side="right")
+        self.cancel_button = tk.Button(
+            actions,
+            text="取消",
+            command=self._on_cancel,
+            bg="#ECE7DD",
+            fg=INK,
+            activebackground="#E1DACE",
+            activeforeground=INK,
+            relief="flat",
+            bd=0,
+            padx=18,
+            pady=9,
+            cursor="hand2",
+            font=(self.app.ui_font, 9),
+        )
+        self.cancel_button.pack(side="right", padx=(0, 8))
+
+        self._sync_toggles()
+        self._place_window()
+
+    def _section_row(self, parent, title: str, hint: str | None = None) -> tk.Frame:
+        row = tk.Frame(parent, bg=PANEL)
+        row.pack(fill="x", pady=(9, 3))
+        tk.Label(
+            row,
+            text=title,
+            bg=PANEL,
+            fg=INK,
+            font=(self.app.ui_font, 9, "bold"),
+        ).pack(side="left")
+        if hint:
+            tk.Label(
+                row,
+                text=hint,
+                bg=PANEL,
+                fg="#9B958A",
+                font=(self.app.ui_font, 7),
+            ).pack(side="right")
+        return row
+
+    def _build_probs_row(self, parent) -> None:
+        row = tk.Frame(parent, bg=PANEL)
+        row.pack(fill="x", padx=(26, 0))
+        self.probs_var = tk.BooleanVar(value=True)
+        self.probs_check = ttk.Checkbutton(
+            row,
+            text="包含逐日機率",
+            variable=self.probs_var,
+            style="ExportSub.TCheckbutton",
+            command=self._sync_toggles,
+        )
+        self.probs_check.pack(side="left")
+        self.probs_note = tk.Label(
+            row,
+            text="p_up / p_down / p_range / p_boundary",
+            bg=PANEL,
+            fg="#A39C90",
+            font=(self.app.mono_font, 7),
+        )
+        self.probs_note.pack(side="right")
+
+    def _place_window(self) -> None:
+        win = self.win
+        win.update_idletasks()
+        width = max(460, min(520, win.winfo_reqwidth()))
+        height = win.winfo_reqheight()
+        root = self.app.root
+        x = max(20, root.winfo_rootx() + (root.winfo_width() - width) // 2)
+        y = max(20, root.winfo_rooty() + max(40, (root.winfo_height() - height) // 3))
+        win.geometry(f"{width}x{height}+{x}+{y}")
+        win.update_idletasks()
+        win.update()
+        try:
+            win.grab_set()
+            self._modal = True
+        except tk.TclError:
+            self._modal = False
+        try:
+            win.focus_force()
+            self.export_button.focus_set()
+        except tk.TclError:
+            pass
+
+    # ------------------------------------------------------------------ #
+    # 互動
+    # ------------------------------------------------------------------ #
+    def _selected_kinds(self) -> list[str]:
+        return [kind for kind, _label, _hint in self.KIND_LABELS if self.vars[kind].get()]
+
+    def _sync_toggles(self) -> None:
+        daily_on = bool(self.vars.get("daily") and self.vars["daily"].get())
+        self.probs_check.configure(state="normal" if daily_on else "disabled")
+        self.probs_note.configure(fg="#A39C90" if daily_on else "#C9C3B8")
+        selected = len(self._selected_kinds())
+        if not self._exporting:
+            self.hint_var.set(f"已選 {selected} 項" if selected else "尚未選擇任何格式")
+
+    def _read_form(self) -> dict | None:
+        kinds = self._selected_kinds()
+        if not kinds:
+            self._show_error("請至少勾選一種匯出格式。")
+            return None
+        return {
+            "kinds": tuple(kinds),
+            "out_dir": Path(self.out_dir),
+            "include_probs": bool(self.vars["daily"].get() and self.probs_var.get()),
+        }
+
+    def _choose_dir(self) -> None:
+        path = filedialog.askdirectory(
+            parent=self.win,
+            title="選擇匯出資料夾",
+            initialdir=str(self.out_dir),
+        )
+        if path:
+            self.out_dir = Path(path)
+            self.dir_var.set(self.app._display_dir(self.out_dir))
+            self._clear_feedback()
+
+    def _open_folder(self) -> None:
+        target = Path(self._last_dir or self.out_dir)
+        try:
+            if sys.platform == "win32":
+                os.startfile(str(target))  # noqa: S606 - 使用者明確按下開啟
+        except Exception:  # noqa: BLE001 - 開不了資料夾不該擋住匯出結果
+            pass
+
+    def _set_buttons_busy(self, busy: bool) -> None:
+        state = "disabled" if busy else "normal"
+        self.export_button.configure(
+            state=state, cursor="arrow" if busy else "hand2"
+        )
+        self.cancel_button.configure(state=state)
+        self.pick_button.configure(state=state)
+        for check in self.checks.values():
+            check.configure(state=state)
+        if not busy:
+            self._sync_toggles()
+
+    def _clear_feedback(self) -> None:
+        self.error_label.pack_forget()
+        self.success_box.pack_forget()
+
+    def _resize_to_content(self) -> None:
+        """成功／錯誤區是動態加進來的；把視窗高度重新貼合內容，按鈕才不會被裁掉。"""
+        win = self.win
+        win.update_idletasks()
+        width = max(460, min(520, max(win.winfo_reqwidth(), win.winfo_width())))
+        height = win.winfo_reqheight()
+        x = int(win.winfo_x())
+        y = int(win.winfo_y())
+        screen_h = win.winfo_screenheight()
+        y = max(20, min(y, screen_h - height - 40))
+        win.geometry(f"{width}x{height}+{x}+{y}")
+        win.update_idletasks()
+
+    def _show_error(self, text: str) -> None:
+        self.success_box.pack_forget()
+        self.error_label.configure(
+            text=text, width=0
+        )
+        self.error_label.pack(fill="x", pady=(10, 0))
+        self._resize_to_content()
+
+    def _show_success(self, payload: dict) -> None:
+        written = [Path(p) for p in payload.get("written") or []]
+        out_dir = Path(payload.get("out_dir") or self.out_dir)
+        self._last_dir = out_dir
+        self.error_label.pack_forget()
+        self.success_title.configure(text=f"✔ 已匯出 {len(written)} 個檔案")
+        for child in self.files_box.winfo_children():
+            child.destroy()
+        for line in _export_file_lines(written, 5):
+            tk.Label(
+                self.files_box,
+                text=line,
+                bg=self.SUCCESS_BG,
+                fg="#2F3B33",
+                font=(self.app.mono_font, 8),
+                anchor="w",
+            ).pack(fill="x")
+        skipped = payload.get("skipped") or []
+        if skipped:
+            tk.Label(
+                self.files_box,
+                text="略過：" + "；".join(str(item) for item in skipped),
+                bg=self.SUCCESS_BG,
+                fg="#7C858D",
+                font=(self.app.ui_font, 8),
+                anchor="w",
+                justify="left",
+                wraplength=420,
+            ).pack(fill="x", pady=(4, 0))
+        self.success_box.pack(fill="x", pady=(10, 0))
+        self.hint_var.set(f"已寫入 {self.app._display_dir(out_dir)}")
+        self._resize_to_content()
+
+    # ------------------------------------------------------------------ #
+    # 匯出（背景執行緒）
+    # ------------------------------------------------------------------ #
+    def _do_export(self) -> None:
+        if self._exporting or self._closed:
+            return
+        form = self._read_form()
+        if form is None:
+            return
+        self._clear_feedback()
+        self._exporting = True
+        self._set_buttons_busy(True)
+        self.hint_var.set("正在寫入檔案…")
+        threading.Thread(
+            target=self._worker,
+            args=(form,),
+            name="export-worker",
+            daemon=True,
+        ).start()
+        self.win.after(80, self._poll)
+
+    def _worker(self, form: dict) -> None:
+        try:
+            payload = self.app._run_export_job(
+                self.result,
+                form["kinds"],
+                form["out_dir"],
+                include_probs=form["include_probs"],
+                figure=self.app.figure,
+            )
+            self._queue.put(("ok", payload))
+        except Exception as exc:  # noqa: BLE001 - 背景執行緒不能把例外丟給 Tk
+            self._queue.put(("error", exc))
+
+    def _poll(self) -> None:
+        if self._closed:
+            return
+        try:
+            kind, payload = self._queue.get_nowait()
+        except queue.Empty:
+            self.win.after(80, self._poll)
+            return
+        self._exporting = False
+        self._set_buttons_busy(False)
+        if kind == "ok":
+            self._show_success(payload)
+            self.app._on_export_done(payload)
+        else:
+            self._show_error(f"匯出失敗：{type(payload).__name__}: {payload}")
+            self.hint_var.set("匯出失敗，請確認資料夾與檔案權限")
+            self.app._set_status("匯出失敗", "error")
+
+    # ------------------------------------------------------------------ #
+    # 關閉
+    # ------------------------------------------------------------------ #
+    def _on_cancel(self) -> None:
+        if self._exporting:
+            return
+        self.close()
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        if self._modal:
+            try:
+                self.win.grab_release()
+            except tk.TclError:
+                pass
+        try:
+            self.win.destroy()
+        except tk.TclError:
+            pass
+        self.app.dialogs_open = max(0, self.app.dialogs_open - 1)
+        if getattr(self.app, "_export_dialog", None) is self:
+            self.app._export_dialog = None
+
+
 class PredictApp:
     def __init__(self, root: tk.Tk, cfg: dict):
         self.root = root
@@ -91,6 +670,9 @@ class PredictApp:
         self._csv_df: pd.DataFrame | None = None
         self._csv_path: Path | None = None
         self._worker_queue: queue.Queue = queue.Queue()
+        self.dialogs_open = 0
+        self._export_dialog = None
+        self._result_fund: str = ""
 
         self.ui_font = self._pick_font(
             "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans CJK TC", "Segoe UI"
@@ -109,6 +691,9 @@ class PredictApp:
         # 冒泡到 root。Enter / Ctrl+Enter / 數字鍵盤 Enter 都可啟動。
         for sequence in ("<Control-Return>", "<Return>", "<KP_Enter>"):
             self.root.bind(sequence, self._on_infer_shortcut)
+        # Ctrl+E 只開匯出對話框；沒有結果時不做事（按鈕同時是 disabled）。
+        self.root.bind("<Control-e>", self._on_export_shortcut)
+        self.root.bind("<Control-E>", self._on_export_shortcut)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.fund_entry.focus_set()
         self.root.after(120, self._prime_focus)
@@ -229,6 +814,53 @@ class PredictApp:
             bordercolor=PANEL,
             arrowcolor=MUTED,
             width=11,
+        )
+        # 匯出對話框的勾選項：沿用 clam 但改成白底、深墨字、紅色勾選框。
+        style.configure(
+            "Export.TCheckbutton",
+            background=PANEL,
+            foreground=INK,
+            font=(self.ui_font, 9),
+            padding=(0, 4),
+            focuscolor=PANEL,
+            indicatorsize=13,
+            indicatormargin=(0, 3, 8, 0),
+            indicatorbackground=PANEL_SOFT,
+            indicatorforeground="#FFFFFF",
+            upperbordercolor="#CDC5B6",
+            lowerbordercolor="#CDC5B6",
+        )
+        style.map(
+            "Export.TCheckbutton",
+            background=[("active", PANEL)],
+            foreground=[("disabled", "#B9B2A7")],
+            indicatorbackground=[("selected", ACCENT), ("!selected", PANEL_SOFT)],
+            indicatorforeground=[("selected", "#FFFFFF"), ("!selected", PANEL_SOFT)],
+            upperbordercolor=[("selected", ACCENT)],
+            lowerbordercolor=[("selected", ACCENT)],
+        )
+        style.configure(
+            "ExportSub.TCheckbutton",
+            background=PANEL,
+            foreground=MUTED,
+            font=(self.ui_font, 8),
+            padding=(0, 2),
+            focuscolor=PANEL,
+            indicatorsize=11,
+            indicatormargin=(0, 2, 6, 0),
+            indicatorbackground=PANEL_SOFT,
+            indicatorforeground="#FFFFFF",
+            upperbordercolor="#D3CCBE",
+            lowerbordercolor="#D3CCBE",
+        )
+        style.map(
+            "ExportSub.TCheckbutton",
+            background=[("active", PANEL)],
+            foreground=[("disabled", "#B9B2A7")],
+            indicatorbackground=[("selected", MUTED), ("!selected", PANEL_SOFT)],
+            indicatorforeground=[("selected", "#FFFFFF"), ("!selected", PANEL_SOFT)],
+            upperbordercolor=[("selected", MUTED)],
+            lowerbordercolor=[("selected", MUTED)],
         )
 
     def _make_variables(self) -> None:
@@ -472,9 +1104,42 @@ class PredictApp:
             font=(self.ui_font, 11, "bold"),
             pady=10,
         )
-        self.infer_button.pack(fill="x")
+        # 次要動作：白底＋細框、深藍字，和主要紅色按鈕同一列（同一 footer，
+        # 高度對齊），不另外佔高度，側欄的可視高度與原本完全相同。
+        footer.grid_columnconfigure(0, weight=1)
+        self.infer_button.grid(row=0, column=0, sticky="ew")
         # 給 selftest / 外部檢查用的語意名稱。
         self.run_button = self.infer_button
+        # tk.Button 的 highlight 框在 Windows 上幾乎看不到，改用 1px 外框的
+        # Frame 當作真正的「outline button」。
+        self.export_frame = tk.Frame(
+            footer,
+            bg=PANEL,
+            highlightbackground="#D8D0C1",
+            highlightthickness=1,
+        )
+        self.export_frame.grid(row=0, column=1, sticky="ns", padx=(8, 0))
+        self.export_button = tk.Button(
+            self.export_frame,
+            text="匯出結果",
+            command=self._on_export_click,
+            bg=PANEL,
+            fg=NAVY,
+            activebackground=PANEL_SOFT,
+            activeforeground=NAVY,
+            disabledforeground="#B9B2A7",
+            relief="flat",
+            bd=0,
+            highlightthickness=0,
+            cursor="hand2",
+            font=(self.ui_font, 9),
+            padx=14,
+        )
+        self.export_button.pack(fill="both", expand=True)
+        for widget in (self.export_frame, self.export_button):
+            widget.bind("<Enter>", lambda _e: self._hover_export(True))
+            widget.bind("<Leave>", lambda _e: self._hover_export(False))
+        self.export_button.configure(state="disabled", cursor="arrow")
 
         scroll_host = tk.Frame(sidebar, bg=PANEL)
         scroll_host.grid(row=0, column=0, sticky="nsew", padx=(20, 8), pady=(8, 0))
@@ -833,7 +1498,7 @@ class PredictApp:
         ).pack(side="right")
 
         self.figure = Figure(figsize=(7.3, 3.4), dpi=100, facecolor=PANEL)
-        self.ax = self.figure.add_axes((0.075, 0.18, 0.905, 0.76))
+        self.ax = self.figure.add_axes((0.096, 0.18, 0.884, 0.76))
         self.canvas = FigureCanvasTkAgg(self.figure, master=chart)
         self.canvas.get_tk_widget().configure(
             bg=PANEL, highlightthickness=0, bd=0
@@ -841,6 +1506,7 @@ class PredictApp:
         self.canvas.get_tk_widget().pack(
             fill="both", expand=True, padx=(7, 6), pady=(2, 7)
         )
+        self.canvas.mpl_connect("resize_event", self._fit_chart_margins)
         self._draw_empty_chart()
 
         table_card = tk.Frame(
@@ -928,13 +1594,14 @@ class PredictApp:
             font=(self.ui_font, 8),
             anchor="w",
         ).grid(row=0, column=1, sticky="w")
-        tk.Label(
+        self.status_hint = tk.Label(
             bar,
-            text="Ctrl+Enter 開始推論 · 本機執行",
+            text="Ctrl+Enter 開始推論 · Ctrl+E 匯出",
             bg="#E8E3D8",
             fg="#8D877C",
             font=(self.ui_font, 8),
-        ).grid(row=0, column=2, padx=20, sticky="e")
+        )
+        self.status_hint.grid(row=0, column=2, padx=20, sticky="e")
 
     # ------------------------------------------------------------------ #
     # 圖表
@@ -949,6 +1616,18 @@ class PredictApp:
         ax.tick_params(axis="both", colors="#7A746A", labelsize=8, length=3)
         ax.grid(True, axis="y", color="#ECE6DB", linewidth=0.7)
         ax.set_axisbelow(True)
+
+    def _fit_chart_margins(self, _event=None) -> None:
+        """窄視窗時圖表左邊界要留夠，y 軸標籤「log(NAV)」才不會被切掉。"""
+        width = int(self.canvas.get_width_height()[0])
+        if width < 200:
+            return
+        left = max(0.096, min(0.17, 74.0 / width))
+        position = self.ax.get_position()
+        if abs(position.x0 - left) < 0.002:
+            return
+        self.ax.set_position([left, position.y0, 0.98 - left, position.height])
+        self.canvas.draw_idle()
 
     def _draw_empty_chart(self) -> None:
         ax = self.ax
@@ -1224,6 +1903,7 @@ class PredictApp:
         self._set_busy(False)
         if kind == "ok":
             self._current_result = payload
+            self._absorb_result(payload)
             self._apply_result(payload)
             summary = payload["summary"]
             self._set_status(
@@ -1251,6 +1931,7 @@ class PredictApp:
             messagebox.showerror("重新解碼失敗", str(exc), parent=self.root)
             return
         self._current_result = result
+        self._absorb_result(result)
         self._apply_result(result)
         self._set_status(
             f"已重新解碼 · boundary_weight={weight:.2f} · "
@@ -1316,6 +1997,7 @@ class PredictApp:
                 tags=tags,
             )
         self._draw_result(result)
+        self._refresh_export_state()
 
     def _set_agreement_visible(self, visible: bool) -> None:
         """有金標才顯示一致率；同時把第 6 欄收掉，5 張卡才不會偏左。"""
@@ -1348,6 +2030,129 @@ class PredictApp:
         self.browse_button.configure(state=state)
         self.csv_pick_button.configure(state=state)
         self.engine_combo.configure(state="disabled" if busy else "readonly")
+        self._refresh_export_state()
+
+    # ------------------------------------------------------------------ #
+    # 匯出
+    # ------------------------------------------------------------------ #
+    def _default_export_dir(self) -> Path:
+        return PROJECT_ROOT / "outputs"
+
+    def _display_dir(self, path) -> str:
+        """專案內的資料夾顯示成相對路徑（`outputs\\`），之外的路徑照原樣。"""
+        target = Path(path)
+        try:
+            return str(target.resolve().relative_to(PROJECT_ROOT)) + os.sep
+        except (ValueError, OSError):
+            return str(target)
+
+    def _fund_token(self) -> str:
+        """這次推論對應的基金代碼：基金模式用輸入框，CSV 模式用檔名。"""
+        if self.source_var.get() == SOURCE_CSV:
+            stem = self._csv_path.stem if self._csv_path is not None else ""
+            cleaned = re.sub(r"[^0-9A-Za-z._-]+", "", stem)
+            return cleaned or "csv"
+        return (self.fund_var.get() or "").strip()
+
+    def _absorb_result(self, result: dict) -> dict:
+        """補上 `fund`，匯出檔名才不會因為找不到代碼而失敗。
+
+        `infer()` / `redecode()` 產生的 dict 沒有基金代碼，而
+        `predict_logic.suggest_export_path()` 一定要它；所以在結果回到
+        主執行緒時補進去，並記在 `_result_fund` 供重新解碼後再補一次。
+        """
+        if not result.get("fund"):
+            token = self._result_fund or self._fund_token()
+            if token:
+                result["fund"] = token
+        self._result_fund = str(result.get("fund") or "")
+        return result
+
+    def _hover_export(self, active: bool) -> None:
+        if str(self.export_button.cget("state")) != "normal":
+            return
+        self.export_button.configure(bg=PANEL_SOFT if active else PANEL)
+        self.export_frame.configure(
+            highlightbackground=ACCENT if active else "#D8D0C1"
+        )
+
+    def _refresh_export_state(self) -> None:
+        if not hasattr(self, "export_button"):
+            return
+        ready = self._current_result is not None and not self._busy
+        self.export_button.configure(
+            state="normal" if ready else "disabled",
+            cursor="hand2" if ready else "arrow",
+        )
+        if hasattr(self, "export_frame"):
+            self.export_frame.configure(
+                highlightbackground="#D8D0C1" if ready else "#E8E3D8"
+            )
+
+    def _on_export_click(self) -> None:
+        self._open_export_dialog()
+
+    def _on_export_shortcut(self, _event=None) -> str:
+        if self._current_result is None or self._busy:
+            return "break"
+        self._open_export_dialog()
+        return "break"
+
+    def _open_export_dialog(self):
+        if self._current_result is None:
+            self._set_status("尚無可匯出的結果，請先按 Ctrl+Enter 推論", "error")
+            return None
+        dialog = self._export_dialog
+        if dialog is not None and not dialog._closed:
+            try:
+                dialog.win.deiconify()
+                dialog.win.lift()
+                dialog.win.focus_force()
+                return dialog
+            except tk.TclError:
+                self._export_dialog = None
+        self._export_dialog = ExportDialog(self)
+        return self._export_dialog
+
+    def _run_export_job(
+        self,
+        result: dict,
+        kinds,
+        out_dir,
+        include_probs: bool = True,
+        figure=None,
+    ) -> dict:
+        """在背景執行緒實際寫檔；回傳成功摘要（`written` / `skipped` / `out_dir`）。"""
+        payload = dict(result)
+        if not payload.get("fund"):
+            payload["fund"] = self._result_fund or self._fund_token() or "csv"
+        out_dir = Path(out_dir)
+        kinds = tuple(kinds)
+        report = L.export_result(
+            payload,
+            out_dir=out_dir,
+            kinds=kinds,
+            include_daily_probs=include_probs,
+        )
+        written = [Path(path) for path in report.get("written") or []]
+        skipped = [
+            str(item) for item in report.get("skipped") or [] if "png" not in str(item)
+        ]
+        if "png" in kinds:
+            png_path = L.suggest_export_path(payload, "png", out_dir)
+            if L.export_png(figure, png_path):
+                written.append(Path(png_path))
+            else:
+                skipped.append("png：沒有可匯出的走勢圖")
+        return {"written": written, "skipped": skipped, "out_dir": out_dir}
+
+    def _on_export_done(self, payload: dict) -> None:
+        written = payload.get("written") or []
+        out_dir = payload.get("out_dir") or self._default_export_dir()
+        self._set_status(
+            f"已匯出 {len(written)} 個檔案 → {self._display_dir(out_dir)}",
+            "done",
+        )
 
     # ------------------------------------------------------------------ #
     # 例外 / 關閉
@@ -1421,15 +2226,27 @@ class PredictApp:
             "stats": rect(self.stats_frame),
             "footer": rect(self.footer),
             "redecode": rect(self.redecode_button),
+            "export": rect(self.export_button),
             "table_rows": len(self.table.get_children()),
         }
 
     def _assert_visible_layout(self, snap: dict, size: str) -> str:
         button = snap["button"]
         table = snap["table"]
+        export = snap["export"]
         problems = []
         if button["h"] < 44:
             problems.append(f"按鈕高度 {button['h']} < 44")
+        if export["h"] < 28:
+            problems.append(f"匯出按鈕高度 {export['h']} < 28")
+        if abs(export["h"] - button["h"]) > 2:
+            problems.append(
+                f"匯出按鈕高 {export['h']} 與開始推論 {button['h']} 未對齊"
+            )
+        if export["x"] < button["right"]:
+            problems.append(
+                f"匯出按鈕左緣 {export['x']} 和開始推論右緣 {button['right']} 重疊"
+            )
         if table["h"] < 140:
             problems.append(f"表格高度 {table['h']} < 140")
         if snap["header"]["h"] > 110:
@@ -1442,7 +2259,7 @@ class PredictApp:
             problems.append(
                 f"重新解碼下緣 {snap['redecode']['bottom']} 被 footer {snap['footer']['y']} 遮住"
             )
-        for name, box in (("按鈕", button), ("表格", table)):
+        for name, box in (("按鈕", button), ("表格", table), ("匯出按鈕", export)):
             if box["y"] < snap["root_top"]:
                 problems.append(f"{name} 上緣 {box['y']} 高於視窗上緣 {snap['root_top']}")
             if box["bottom"] > snap["root_bottom"]:
@@ -1455,6 +2272,7 @@ class PredictApp:
             raise RuntimeError(f"{size} 實際版面被裁切：" + "；".join(problems))
         return (
             f"layout={size} button_y={button['y']} button_bottom={button['bottom']} "
+            f"export_y={export['y']} export_h={export['h']} "
             f"table_y={table['y']} table_bottom={table['bottom']} "
             f"root_h={snap['root_h']} root_bottom={snap['root_bottom']} "
             f"header_h={snap['header']['h']} stats_h={snap['stats']['h']} "
@@ -1464,10 +2282,42 @@ class PredictApp:
         )
 
     def run_selftest(self) -> int:
-        try:
+        checks: list[str] = []
+        failures: list[str] = []
+
+        def check(condition, label: str) -> bool:
+            checks.append(label)
+            if not condition:
+                failures.append(label)
+            return bool(condition)
+
+        def settle() -> None:
             self.root.update_idletasks()
             self.root.update()
+
+        try:
+            settle()
             fund, start, end, nav_df = self._selftest_data()
+
+            # ---- 匯出按鈕：推論前必須 disabled -------------------------- #
+            check(hasattr(self, "export_button"), "匯出按鈕存在")
+            check(
+                str(self.export_button.cget("state")) == "disabled",
+                "推論前匯出按鈕 disabled",
+            )
+            check(bool(self.root.bind("<Control-e>")), "root 綁定 Ctrl+E")
+            check(
+                "Ctrl+E 匯出" in str(self.status_hint.cget("text")),
+                "狀態列提示含 Ctrl+E 匯出",
+            )
+            before_dialogs = self.dialogs_open
+            self._on_export_shortcut()
+            settle()
+            check(
+                self.dialogs_open == before_dialogs,
+                "無結果時 Ctrl+E 不會開對話框",
+            )
+
             lo, hi = L.parse_date_range(start, end)
             window = f"{fund}_{lo:%Y%m%d}_{hi:%Y%m%d}"
 
@@ -1492,14 +2342,243 @@ class PredictApp:
                 gold_note=gold_note,
             )
             self._current_result = result
+            self._absorb_result(result)
             self._apply_result(result)
             self._set_status(
                 f"SELFTEST · {result['summary']['n_segments']} 段 · "
                 f"{result['summary']['n_days']} 交易日",
                 "done",
             )
-            self.root.update_idletasks()
-            self.root.update()
+            settle()
+
+            # ---- 推論後：按鈕啟用、結果補上基金代碼 -------------------- #
+            check(
+                str(self.export_button.cget("state")) == "normal",
+                "推論後匯出按鈕 normal",
+            )
+            check(bool(result.get("fund")), "結果已補上基金代碼")
+
+            # 用真正的 Ctrl+E 熱鍵開一次，確認整條路徑都通。
+            self.root.event_generate("<Control-e>")
+            settle()
+            check(self.dialogs_open == 1, "Ctrl+E 熱鍵開出匯出對話框")
+            dialog = self._export_dialog
+            settle()
+            check(dialog is not None and self.dialogs_open == 1, "能開啟匯出對話框")
+            opened = bool(dialog is not None and dialog.win.winfo_exists())
+            check(opened, "對話框視窗存在")
+            if not opened:
+                raise RuntimeError("匯出對話框沒有建立成功")
+
+            check(dialog.win.title() == "匯出辨識結果", "對話框標題正確")
+            width = int(dialog.win.winfo_width())
+            check(460 <= width <= 520, f"對話框寬度 {width}px 在 460–520")
+            check(
+                dialog.summary_fund_text == fund,
+                "摘要卡顯示基金代碼",
+            )
+            meta = dialog.summary_meta_text
+            check(
+                "段" in meta and "交易日" in meta and "boundary_weight" in meta,
+                "摘要卡顯示段數／交易日／權重",
+            )
+            check(
+                len(dialog.vars) == 4 and all(var.get() for var in dialog.vars.values()),
+                "四個格式預設全勾",
+            )
+            check(
+                all(
+                    str(chk.cget("state")) in ("normal", "active")
+                    for chk in dialog.checks.values()
+                ),
+                "四個勾選項可用",
+            )
+            check(dialog.probs_var.get() is True, "包含逐日機率預設勾選")
+            check(
+                str(dialog.probs_check.cget("state")) in ("normal", "active"),
+                "逐日機率子選項可用",
+            )
+            check(
+                dialog.dir_var.get().endswith("outputs" + os.sep),
+                "預設目的地是 outputs/",
+            )
+            check(
+                dialog.hint_var.get().startswith("已選 4"),
+                "底部顯示已選 4 項",
+            )
+            form = dialog._read_form()
+            check(
+                form is not None
+                and set(form["kinds"]) == {"segments", "daily", "json", "png"},
+                "表單讀到四種格式",
+            )
+            check(
+                dialog._modal or self.root.grab_current() == dialog.win,
+                "對話框是 modal（grab_set）",
+            )
+            check(
+                hasattr(dialog, "cancel_button") and hasattr(dialog, "export_button"),
+                "對話框有取消與匯出按鈕",
+            )
+            check(
+                str(dialog.export_button.cget("bg")).lower() == ACCENT.lower(),
+                "匯出按鈕是主要紅色動作",
+            )
+
+            # ---- 實際寫檔到 data/.tmp/gui_export_selftest --------------- #
+            export_dir = PROJECT_ROOT / "data" / ".tmp" / "gui_export_selftest"
+            if export_dir.exists():
+                for old in export_dir.iterdir():
+                    if old.is_file():
+                        old.unlink()
+            export_dir.mkdir(parents=True, exist_ok=True)
+            dialog.out_dir = export_dir
+            dialog.dir_var.set(self._display_dir(export_dir))
+            check(
+                "gui_export_selftest" in dialog.dir_var.get(),
+                "目的地可切到自訂資料夾",
+            )
+
+            dialog._do_export()
+            settle()
+            guard = 1200
+            while dialog._exporting and guard > 0:
+                settle()
+                time.sleep(0.02)
+                guard -= 1
+            check(not dialog._exporting, "背景匯出流程結束（未卡住）")
+            settle()
+
+            files = sorted(p for p in export_dir.iterdir() if p.is_file())
+            csvs = [p for p in files if p.suffix.lower() == ".csv"]
+            jsons = [p for p in files if p.suffix.lower() == ".json"]
+            pngs = [p for p in files if p.suffix.lower() == ".png"]
+            check(len(csvs) == 2, f"產出 2 個 CSV（實際 {len(csvs)}）")
+            check(len(jsons) == 1, f"產出 1 個 JSON（實際 {len(jsons)}）")
+            check(len(pngs) == 1, f"產出 1 個 PNG（實際 {len(pngs)}）")
+            check(
+                bool(files) and all(p.stat().st_size > 0 for p in files),
+                "所有匯出檔案都非空",
+            )
+
+            seg_csv = next(
+                (p for p in csvs if _csv_header(p).startswith("segment_id")), None
+            )
+            daily_csv = next(
+                (p for p in csvs if _csv_header(p).startswith("date,")), None
+            )
+            check(seg_csv is not None, "分段明細 CSV 存在")
+            check(daily_csv is not None, "逐日資料 CSV 存在")
+            if seg_csv is not None:
+                check(
+                    _csv_header(seg_csv)
+                    == "segment_id,fund,start_date,end_date,label,span_days,"
+                    "direction_share,mean_boundary_prob",
+                    "分段 CSV 欄位正確",
+                )
+            if daily_csv is not None:
+                check(
+                    _csv_header(daily_csv)
+                    == "date,nav,log_nav,label,p_up,p_down,p_range,p_boundary",
+                    "逐日 CSV 含機率欄位",
+                )
+                with daily_csv.open("r", encoding="utf-8-sig") as handle:
+                    rows = sum(1 for _ in handle)
+                check(rows > 100, f"逐日 CSV 有 {rows} 列（含表頭）")
+            if jsons:
+                doc = json.loads(jsons[0].read_text(encoding="utf-8"))
+                check(
+                    (doc.get("window") or {}).get("fund") == fund,
+                    "JSON 內的基金代碼正確",
+                )
+                check(
+                    len(doc.get("segments") or []) == result["summary"]["n_segments"],
+                    "JSON 段數和結果一致",
+                )
+                check(
+                    abs(
+                        float((doc.get("config") or {}).get("boundary_weight") or 0)
+                        - float(result["boundary_weight"])
+                    )
+                    < 1e-9,
+                    "JSON 記錄 boundary_weight",
+                )
+            if pngs:
+                head = pngs[0].read_bytes()[:8]
+                check(head == b"\x89PNG\r\n\x1a\n", "PNG 檔頭正確")
+                check(pngs[0].stat().st_size > 1000, "PNG 有實際內容")
+
+            # ---- 對話框的成功回饋 ------------------------------------- #
+            check(
+                bool(dialog.success_box.winfo_manager()),
+                "對話框顯示成功摘要",
+            )
+            check(
+                not dialog.error_label.winfo_manager(),
+                "對話框沒有錯誤訊息",
+            )
+            check(
+                "4" in str(dialog.success_title.cget("text")),
+                "成功標題列出檔案數",
+            )
+            check(
+                len(dialog.files_box.winfo_children()) == 4,
+                "成功摘要列出四個檔名",
+            )
+            check(
+                "gui_export_selftest" in dialog.hint_var.get(),
+                "對話框底部顯示目的地",
+            )
+            check(
+                "已匯出 4 個檔案" in self.status_var.get(),
+                "狀態列回報已匯出 4 個檔案",
+            )
+            check(
+                bool(getattr(dialog, "_last_dir", None)),
+                "記住最後匯出的資料夾",
+            )
+
+            # ---- 檔名清單的截斷規則 ----------------------------------- #
+            many = [Path(f"f{index}.csv") for index in range(8)]
+            lines = _export_file_lines(many)
+            check(
+                len(lines) == 6 and lines[-1] == "…",
+                "檔名清單最多 5 行加一個…",
+            )
+            check(
+                len(_export_file_lines(many[:3])) == 3,
+                "檔名少於 5 個不加…",
+            )
+
+            # ---- 出錯時在對話框紅字顯示原因 ---------------------------- #
+            dialog._show_error("模擬失敗：資料夾沒有寫入權限")
+            settle()
+            check(
+                dialog.error_label.winfo_ismapped(),
+                "出錯時對話框顯示錯誤區塊",
+            )
+            check(
+                "模擬失敗" in dialog.error_label.cget("text"),
+                "錯誤訊息內容直接寫在對話框",
+            )
+            check(
+                not dialog.success_box.winfo_ismapped(),
+                "出錯時收起成功摘要",
+            )
+            check(
+                dialog.export_button.cget("state") == "normal",
+                "出錯後匯出鈕仍可再試一次",
+            )
+
+            # ---- 關閉對話框 ------------------------------------------- #
+            dialog.close()
+            settle()
+            check(self.dialogs_open == 0, "關閉後對話框計數歸零")
+            check(self._export_dialog is None, "關閉後清掉對話框參照")
+            check(
+                str(self.export_button.cget("state")) == "normal",
+                "關閉對話框後匯出按鈕仍可用",
+            )
 
             run_button = self.run_button
             trigger_before = self._run_entry_calls
@@ -1510,50 +2589,68 @@ class PredictApp:
             finally:
                 self._busy = False
             button_called = self._run_entry_calls > trigger_before
-            if not button_called:
-                raise RuntimeError("開始推論按鈕的 command 沒有呼叫 _on_run")
-            if not self.root.bind("<Control-Return>") or not self.root.bind("<Return>"):
-                raise RuntimeError("root 沒有綁定 Enter / Ctrl+Enter")
+            check(button_called, "開始推論按鈕呼叫 _on_run")
+            check(
+                bool(self.root.bind("<Control-Return>")) and bool(self.root.bind("<Return>")),
+                "root 綁定 Enter / Ctrl+Enter",
+            )
 
-            button_mapped = bool(run_button.winfo_ismapped())
+            # ---- 版面：1100×760 與 minsize 1000×700 ------------------- #
             self.root.geometry("1100x760")
-            self.root.update_idletasks()
-            self.root.update()
+            settle()
             snap_1100 = self._layout_snapshot()
             line_1100 = self._assert_visible_layout(snap_1100, "1100x760")
+            check(True, "1100x760 版面無裁切")
 
-            self.root.geometry("1000x720")
-            self.root.update_idletasks()
-            self.root.update()
+            self.root.geometry("1000x700")
+            settle()
             snap_1000 = self._layout_snapshot()
-            line_1000 = self._assert_visible_layout(snap_1000, "1000x720")
+            line_1000 = self._assert_visible_layout(snap_1000, "1000x700")
+            check(True, "1000x700 版面無裁切")
 
             self.root.geometry("1100x760")
-            self.root.update_idletasks()
-            self.root.update()
-
-            counts = result["summary"]["label_counts"]
-            print(
-                "SELFTEST OK "
-                f"windows={window} "
-                f"segments={result['summary']['n_segments']} "
-                f"days={result['summary']['n_days']} "
-                f"labels=up={counts['up']} down={counts['down']} range={counts['range']} "
-                f"run_button=mapped:{int(button_mapped)}/{snap_1100['button']['h']}px "
-                f"table_height={snap_1100['table']['h']} "
-                f"chart_height={snap_1100['chart']['h']} "
-                f"{line_1100} {line_1000} "
-                f"keys=root button_called=1",
-                flush=True,
+            settle()
+            check(
+                snap_1100["table_rows"] >= 5,
+                f"表格有 {snap_1100['table_rows']} 列（≥5）",
             )
-            return 0
         except Exception as exc:  # noqa: BLE001 - selftest 要一句清楚的原因
             print(
                 f"SELFTEST FAILED: {type(exc).__name__}: {exc}",
                 file=sys.stderr,
                 flush=True,
             )
+            for label in failures:
+                print(f"  - FAIL: {label}", file=sys.stderr, flush=True)
             return 1
+
+        if failures:
+            for label in failures:
+                print(f"  - FAIL: {label}", file=sys.stderr, flush=True)
+            print(
+                f"SELFTEST FAILED: {len(failures)}/{len(checks)} checks",
+                file=sys.stderr,
+                flush=True,
+            )
+            return 1
+
+        counts = result["summary"]["label_counts"]
+        print(
+            "SELFTEST OK "
+            f"windows={window} "
+            f"segments={result['summary']['n_segments']} "
+            f"days={result['summary']['n_days']} "
+            f"labels=up={counts['up']} down={counts['down']} range={counts['range']} "
+            f"export_dir={self._display_dir(export_dir)} "
+            f"files={len(files)} "
+            f"table_height={snap_1100['table']['h']} "
+            f"chart_height={snap_1100['chart']['h']} "
+            f"export_button_h={snap_1100['export']['h']} "
+            f"{line_1100} {line_1000}",
+            flush=True,
+        )
+        print(f"ALL PASS: {len(checks)} checks", flush=True)
+        return 0
 
 
 def main(argv=None) -> int:

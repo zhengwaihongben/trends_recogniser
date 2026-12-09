@@ -29,7 +29,25 @@
 
 模組內固定的參數 key
 --------------------
-``c1_w c1_b c2_w c2_b c3_w c3_b res_w dir_w dir_b bnd_w bnd_b``
+``c1_w c1_b c2_w c2_b c3_w c3_b res_w dir_w dir_b bnd_w bnd_b off_w off_b``
+
+``off_w/off_b`` 是「到下一個邊界的有號距離」輔助回歸頭（``[model]
+offset_aux_weight``，預設 0.0 = 完全不影響損失與解碼）。它永遠存在於參數 dict
+（讓 grads key 固定），舊的 npz 沒有這兩個 key 時 :func:`load_params` 會補 0。
+
+可選升級（全部由 cfg 開關，預設關閉＝與舊行為完全相同）
+--------------------------------------------------------
+* ``[model] bnd_target_sigma``（預設 0.0）：>0 時把邊界金標換成高斯軟標籤
+  （σ 以 edge 索引為單位，多個金標取 max 後峰值仍為 1.0）。
+* ``[model] bnd_loss``（``"bce"`` 預設／``"tversky"``）：Tversky loss
+  ``1 - TP/(TP + α·FP + β·FN)``，``α=[model].tversky_alpha``（0.3）、
+  ``β=[model].tversky_beta``（0.7）；解析梯度見 :func:`loss_and_grads`。
+* ``[model] bnd_local_feats``（預設 false）：邊界頭輸入改成
+  ``concat(h[t], h[t+1], X[t+1]-X[t], X[t]-X[t-1])``，``bnd_w`` 由 ``(2H,1)``
+  變成 ``(2H+2F,1)``。``forward()`` 直接由 ``bnd_w`` 的列數判斷是哪一種，所以
+  舊 npz 照樣載得進來。
+* ``[model] offset_aux_weight``（預設 0.0）：輔助回歸頭（smooth-L1），只幫表徵
+  學習，**不**進入解碼。
 """
 
 from __future__ import annotations
@@ -47,6 +65,9 @@ __all__ = [
     "param_norm",
     "save_params",
     "load_params",
+    "soften_bnd_targets",
+    "offset_targets",
+    "bnd_in_dim",
 ]
 
 #: 參數 key 的固定順序（grads 的 key 必須與 params 完全一致）。
@@ -62,6 +83,8 @@ PARAM_KEYS: tuple[str, ...] = (
     "dir_b",
     "bnd_w",
     "bnd_b",
+    "off_w",
+    "off_b",
 )
 
 KERNEL = 5
@@ -93,6 +116,101 @@ def _as_float_array(value, size, default):
 
 
 # --------------------------------------------------------------------------- #
+# 邊界頭的目標 / 輸入佈局（可選升級用；預設路徑行為不變）
+# --------------------------------------------------------------------------- #
+def bnd_in_dim(hidden, in_features, cfg=None) -> int:
+    """邊界頭的輸入維度：``2H``（預設）或 ``2H + 2F``（``bnd_local_feats``）。"""
+    hid = int(hidden)
+    feats = int(in_features)
+    local = bool(_cfg_val(cfg, "model", "bnd_local_feats", default=False))
+    return 2 * hid + (2 * feats if local else 0)
+
+
+def _bnd_layout(params) -> tuple[int, int, bool]:
+    """由 ``bnd_w``／``res_w`` 的形狀反推 ``(H, F, 是否用 local feats)``。
+
+    刻意不讀 cfg：``forward()`` 拿到的參數可能是舊 npz（沒有 flag 可讀），
+    形狀本身就是唯一可信的來源。兩種合法寬度以外一律報錯，避免靜默算錯。
+    """
+    bnd_rows = int(np.asarray(params["bnd_w"]).shape[0])
+    hid = int(np.asarray(params["res_w"]).shape[1])
+    feats = int(np.asarray(params["res_w"]).shape[0])
+    if bnd_rows == 2 * hid:
+        return hid, feats, False
+    if bnd_rows == 2 * hid + 2 * feats:
+        return hid, feats, True
+    raise ValueError(
+        f"bnd_w 的列數 {bnd_rows} 與 hidden={hid}／features={feats} 不相容"
+        f"（應為 {2 * hid} 或 {2 * hid + 2 * feats}）"
+    )
+
+
+def soften_bnd_targets(y_bnd, sigma: float) -> np.ndarray:
+    """把邊界金標（0/1）換成高斯軟標籤；``sigma<=0`` 時原樣回傳複本。
+
+    σ 以 **edge 索引**為單位（例如 0.75～1.0）。每個金標邊界（``y_bnd >= 0.5``）
+    在鄰邊展開 ``exp(-0.5*((e-j)/σ)^2)``，多個邊界取 max（峰值必為 1.0），最後
+    與原標籤取 max——金標若是 0/1，結果就是「replace」，若本來就有軟值則不會
+    被壓小。沒有金標邊界的樣本維持原樣（不會整條變 0）。
+    """
+    y = np.asarray(y_bnd)
+    if y.ndim != 2:
+        raise ValueError(f"y_bnd 必須是 (B,T-1)，收到 shape={y.shape}")
+    out = y.copy()
+    sig = float(sigma)
+    if not np.isfinite(sig) or sig <= 0.0:
+        return out
+    edges = np.arange(y.shape[1], dtype=np.float64)
+    for b in range(y.shape[0]):
+        peaks = np.flatnonzero(y[b] >= 0.5)
+        if peaks.size == 0:
+            continue
+        dist = edges[None, :] - peaks[:, None].astype(np.float64)
+        gauss = np.exp(-0.5 * (dist / sig) ** 2).max(axis=0)
+        out[b] = np.maximum(out[b].astype(np.float64), gauss).astype(y.dtype)
+    return out
+
+
+def offset_targets(y_bnd, max_dist: int) -> tuple[np.ndarray, np.ndarray]:
+    """每個 edge 到「最近金標邊界」的有號距離（天數）與有效遮罩。
+
+    正值＝邊界在前方（含腳下這條 edge），負值＝最近的邊界在後方；距離超過
+    ``max_dist`` 的 edge 標成無效（``valid=False``，target 填 0）。同一條 edge
+    到前後兩個邊界等距時取正值。回傳 ``(target (B,T-1) float64, valid (B,T-1) bool)``。
+    """
+    y = np.asarray(y_bnd)
+    if y.ndim != 2:
+        raise ValueError(f"y_bnd 必須是 (B,T-1)，收到 shape={y.shape}")
+    batch, n_edges = y.shape
+    kmax = max(int(max_dist), 0)
+    target = np.zeros((batch, n_edges), dtype=np.float64)
+    valid = np.zeros((batch, n_edges), dtype=bool)
+    if n_edges == 0 or kmax == 0:
+        return target, valid
+    edges = np.arange(n_edges, dtype=np.int64)
+    big = n_edges + kmax + 1
+    for b in range(batch):
+        peaks = np.flatnonzero(y[b] >= 0.5).astype(np.int64)
+        if peaks.size == 0:
+            continue
+        # 下一個邊界（含自身）＝ searchsorted(..., "left") 命中的那個
+        pos_next = np.searchsorted(peaks, edges, side="left")
+        next_gap = np.where(
+            pos_next < peaks.size, peaks[np.minimum(pos_next, peaks.size - 1)] - edges, big
+        )
+        # 上一個邊界（含自身）＝ searchsorted(..., "right") - 1
+        pos_prev = np.searchsorted(peaks, edges, side="right") - 1
+        prev_gap = np.where(
+            pos_prev >= 0, edges - peaks[np.maximum(pos_prev, 0)], big
+        )
+        signed = np.where(next_gap <= prev_gap, next_gap, -prev_gap)
+        ok = np.minimum(next_gap, prev_gap) <= kmax
+        target[b] = np.where(ok, signed, 0)
+        valid[b] = ok
+    return target, valid
+
+
+# --------------------------------------------------------------------------- #
 # 初始化
 # --------------------------------------------------------------------------- #
 def _he(rng, fan_in, shape):
@@ -113,9 +231,9 @@ def init_params(rng, in_features, hidden=48, cfg=None) -> dict:
     Args:
         rng: ``np.random.Generator``（固定 seed 可重現）。
         in_features: 輸入特徵數 F。
-        hidden: 隱藏維度 H；cfg ``[model].hidden`` 存在時可被覆寫？——不，明確參數
-            優先，cfg 只用來讀 dropout 等非結構設定（本版不使用）。
-        cfg: 預留的設定 dict（目前不影響初始化）。
+        hidden: 隱藏維度 H；明確參數優先於 cfg。
+        cfg: 設定 dict；本版只讀 ``[model].bnd_local_feats``（決定 ``bnd_w``
+            的寬度 2H 或 2H+2F）。其餘鍵（dropout 等）不影響初始化。
 
     Returns:
         dict[str, np.ndarray]，key 見 :data:`PARAM_KEYS`，全部 float32。
@@ -128,6 +246,7 @@ def init_params(rng, in_features, hidden=48, cfg=None) -> dict:
         raise ValueError(f"hidden 必須 > 0，收到 {hidden}")
 
     k = KERNEL
+    bnd_rows = bnd_in_dim(hid, feats, cfg)  # 2H 或 2H+2F（local feats）
     params = {
         # 卷積權重 layout: (out_channels, in_channels, kernel)
         "c1_w": _he(rng, feats * k, (hid, feats, k)),
@@ -141,9 +260,12 @@ def init_params(rng, in_features, hidden=48, cfg=None) -> dict:
         # 方向頭
         "dir_w": _xavier(rng, hid, N_DIR, (hid, N_DIR)),
         "dir_b": np.zeros(N_DIR, dtype=np.float32),
-        # 邊界頭：吃 concat(h[t], h[t+1])，故輸入維 2H
-        "bnd_w": _xavier(rng, 2 * hid, 1, (2 * hid, 1)),
+        # 邊界頭：吃 concat(h[t], h[t+1])（+ 可選的局部差分），故輸入維 2H(+2F)
+        "bnd_w": _xavier(rng, bnd_rows, 1, (bnd_rows, 1)),
         "bnd_b": np.zeros(1, dtype=np.float32),
+        # 輔助回歸頭：concat(h[t], h[t+1]) → 到下一個邊界的有號距離
+        "off_w": np.zeros((2 * hid, 1), dtype=np.float32),
+        "off_b": np.zeros(1, dtype=np.float32),
     }
     return params
 
@@ -233,11 +355,28 @@ def _forward_cache(params, X):
     batch, length, hid = hidden.shape
     dir_logits = hidden @ params["dir_w"] + params["dir_b"]  # (B,T,3)
 
+    # 邊界頭的輸入佈局由 bnd_w 的形狀決定（舊 npz 沒有 flag，形狀是唯一依據）。
+    hid_from_w, feats, use_local = _bnd_layout(params)
+    if hid_from_w != hid:
+        raise ValueError(f"bnd_w 期待 hidden={hid_from_w}，但 hidden 實際是 {hid}")
+    bnd_rows = 2 * hid + (2 * feats if use_local else 0)
+
     if length >= 2:
-        cat = np.concatenate([hidden[:, :-1], hidden[:, 1:]], axis=-1)  # (B,T-1,2H)
+        base = np.concatenate([hidden[:, :-1], hidden[:, 1:]], axis=-1)  # (B,T-1,2H)
+        if use_local:
+            diff_next = x[:, 1:] - x[:, :-1]  # (B,T-1,F)
+            diff_prev = np.concatenate(
+                [np.zeros((batch, 1, feats), dtype=dtype), diff_next[:, :-1]], axis=1
+            )
+            cat = np.concatenate([base, diff_next, diff_prev], axis=-1)
+        else:
+            cat = base
     else:
-        cat = np.zeros((batch, 0, 2 * hid), dtype=dtype)
+        base = np.zeros((batch, 0, 2 * hid), dtype=dtype)
+        cat = np.zeros((batch, 0, bnd_rows), dtype=dtype)
     bnd_logits = (cat @ params["bnd_w"] + params["bnd_b"]).reshape(batch, length - 1)
+    # 輔助距離頭：永遠算（成本可忽略），只有 offset_aux_weight>0 才進損失。
+    off_logits = (base @ params["off_w"] + params["off_b"]).reshape(batch, length - 1)
 
     cache = {
         "x": x,
@@ -249,25 +388,27 @@ def _forward_cache(params, X):
         "m3": m3,
         "hidden": hidden,
         "cat": cat,
+        "base": base,
+        "bnd_local": use_local,
         "p1": p1,
         "p2": p2,
         "p3": p3,
     }
-    return dir_logits, bnd_logits, cache
+    return dir_logits, bnd_logits, off_logits, cache
 
 
 def forward(params, X) -> tuple[np.ndarray, np.ndarray]:
     """前向。
 
     Args:
-        params: :func:`init_params` 回傳的 dict。
+        params: :func:`init_params` 回傳的 dict（也接受舊 npz 載入的 dict）。
         X: (B, T, F) float32。
 
     Returns:
         (direction_logits (B,T,3), boundary_logits (B,T-1))，dtype 跟隨參數。
         T=1 時 boundary_logits 形狀為 (B, 0)。
     """
-    dir_logits, bnd_logits, _ = _forward_cache(params, X)
+    dir_logits, bnd_logits, _, _ = _forward_cache(params, X)
     return dir_logits, bnd_logits
 
 
@@ -311,6 +452,20 @@ def loss_and_grads(
     ----------------------------
     ``loss = dir_ce + bnd_weight * bnd_bce``
 
+    三個由 cfg 開啟的可選項（預設全關，等於上面這條式子）：
+
+    * ``[model].bnd_target_sigma > 0``：``y_bnd`` 先換成高斯軟標籤
+      （:func:`soften_bnd_targets`，峰值仍為 1，作用在 batch 內的目標上，
+      不改 ``train_data``）。
+    * ``[model].bnd_loss = "tversky"``：``bnd_bce`` 換成
+      ``bnd_weight * (1 - TP/(TP + α·FP + β·FN))``，α/β 取
+      ``tversky_alpha``（0.3）／``tversky_beta``（0.7）；只在有效 edge 上計數，
+      梯度亦只落在有效 edge。
+    * ``[model].offset_aux_weight > 0``：加一項
+      ``offset_aux_weight * smooth_l1(off_logits, 到下一個邊界的有號距離)``，
+      smooth-L1 的 β=1、距離上限 ``[model].offset_max``（預設 10）；
+      逾界的 edge 以 mask 排除。**只**是輔助表徵學習，解碼完全不看這個頭。
+
     * **dir_ce**：逐日 3 類 cross entropy，只在 ``mask>0 且 y_dir>=0`` 的日子算；
       每一天的 CE 先乘上 ``mask``（當權重）與 ``class_weight[y]``，最後除以
       **未加權的有效日數** ``sum(mask * valid)``。因為除數不含權重，
@@ -335,13 +490,14 @@ def loss_and_grads(
     Returns:
         ``(loss: float, grads: dict)``；grads 的 key 與 params 完全一致、dtype 相同。
     """
-    dir_logits, bnd_logits, cache = _forward_cache(params, X)
+    dir_logits, bnd_logits, off_logits, cache = _forward_cache(params, X)
     dtype = dir_logits.dtype
     batch, length, _ = dir_logits.shape
 
     mask = np.asarray(mask, dtype=dtype).reshape(batch, length)
     y_dir = np.asarray(y_dir).reshape(batch, length).astype(np.int64)
-    y_bnd = np.asarray(y_bnd, dtype=dtype).reshape(batch, length - 1)
+    y_bnd_raw = np.asarray(y_bnd, dtype=dtype).reshape(batch, length - 1)
+    y_bnd = y_bnd_raw  # sigma>0 時會被換成高斯軟標籤；raw 留給 offset 目標
 
     cw_cfg = _cfg_val(cfg, "model", "class_weight", default=None)
     weight = _as_float_array(
@@ -351,6 +507,20 @@ def loss_and_grads(
     )
     bw_cfg = _cfg_val(cfg, "model", "bnd_weight", default=None)
     bnd_w = float(bnd_weight if bnd_weight is not None else (0.3 if bw_cfg is None else bw_cfg))
+
+    # 可選升級的設定（全部預設關閉 → 與舊行為完全相同）
+    sigma = float(_cfg_val(cfg, "model", "bnd_target_sigma", default=0.0) or 0.0)
+    bnd_kind = str(_cfg_val(cfg, "model", "bnd_loss", default="bce") or "bce").strip().lower()
+    if bnd_kind not in ("bce", "tversky"):
+        raise ValueError(f"[model].bnd_loss 只接受 'bce'/'tversky'，收到 {bnd_kind!r}")
+    tv_alpha = float(_cfg_val(cfg, "model", "tversky_alpha", default=0.3) or 0.0)
+    tv_beta = float(_cfg_val(cfg, "model", "tversky_beta", default=0.7) or 0.0)
+    aux_w = float(_cfg_val(cfg, "model", "offset_aux_weight", default=0.0) or 0.0)
+    off_max = int(_cfg_val(cfg, "model", "offset_max", default=10) or 0)
+
+    # 高斯軟標籤只改「邊界目標」，不動方向標籤
+    if sigma > 0.0:
+        y_bnd = soften_bnd_targets(y_bnd, sigma)
 
     # ---------------- 方向頭：masked CE ----------------
     valid = (mask > 0) & (y_dir >= 0) & (y_dir < N_DIR)
@@ -372,7 +542,7 @@ def loss_and_grads(
         dir_loss = 0.0
         dlogits = np.zeros_like(dir_logits)
 
-    # ---------------- 邊界頭：masked BCE ----------------
+    # ---------------- 邊界頭：masked BCE 或 Tversky ----------------
     if length >= 2:
         pair_mask = 0.5 * (mask[:, :-1] + mask[:, 1:])
         bvalid = pair_mask > 0
@@ -381,30 +551,80 @@ def loss_and_grads(
         bvalid = np.zeros((batch, 0), dtype=bool)
         n_bnd = 0.0
 
+    dz = np.zeros_like(bnd_logits)
     if n_bnd > 0:
         z = bnd_logits
-        bce = np.maximum(z, 0.0) - z * y_bnd + np.log1p(np.exp(-np.abs(z)))
-        bnd_loss = bnd_w * float(np.sum(bce * bvalid) / n_bnd)
-        dz = (bnd_w * (_sigmoid(z) - y_bnd) * bvalid / n_bnd).astype(dtype)
+        prob = _sigmoid(z)
+        if bnd_kind == "tversky":
+            # 只在有效 edge 上累計 TP/FP/FN；支援軟標籤 y∈[0,1]。
+            pv = prob[bvalid].astype(np.float64)
+            yv = y_bnd[bvalid].astype(np.float64)
+            tp = float(np.sum(pv * yv))
+            fp = float(np.sum(pv * (1.0 - yv)))
+            fn = float(np.sum((1.0 - pv) * yv))
+            score = tp + tv_alpha * fp + tv_beta * fn
+            if score > 0.0:
+                score_safe = score + 1e-7
+                bnd_loss = bnd_w * (1.0 - tp / score_safe)
+                # dL/dp_i = -(y_i*S - TP*(y_i + α(1-y_i) - β*y_i)) / S²
+                dloss = -(
+                    yv * score_safe - tp * (yv + tv_alpha * (1.0 - yv) - tv_beta * yv)
+                ) / (score_safe * score_safe)
+                flat = dz[bvalid]
+                dz[bvalid] = (bnd_w * dloss * pv * (1.0 - pv)).astype(flat.dtype)
+            else:
+                bnd_loss = 0.0  # 沒有任何正負樣本 → Tversky 定義為常數 1，梯度 0
+                dz = np.zeros_like(bnd_logits)
+        else:
+            bce = np.maximum(z, 0.0) - z * y_bnd + np.log1p(np.exp(-np.abs(z)))
+            bnd_loss = bnd_w * float(np.sum(bce * bvalid) / n_bnd)
+            dz = (bnd_w * (prob - y_bnd) * bvalid / n_bnd).astype(dtype)
     else:
         bnd_loss = 0.0
-        dz = np.zeros_like(bnd_logits)
+
+    # ---------------- 輔助頭：到下一邊界的有號距離（smooth-L1, β=1）--------
+    offset_loss = 0.0
+    doff = np.zeros_like(off_logits)
+    if aux_w > 0.0 and length >= 2:
+        off_y, off_ok = offset_targets(y_bnd_raw, off_max)
+        off_ok = off_ok & bvalid
+        n_off = float(off_ok.sum())
+        if n_off > 0:
+            diff = off_logits - off_y.astype(dtype)
+            adiff = np.abs(diff)
+            per = np.where(adiff <= 1.0, 0.5 * diff * diff, adiff - 0.5)
+            per = np.where(off_ok, per, 0.0)
+            offset_loss = aux_w * float(np.sum(per) / n_off)
+            dsl = np.where(adiff <= 1.0, diff, np.sign(diff))
+            doff = (aux_w * np.where(off_ok, dsl, 0.0) / n_off).astype(dtype)
 
     hidden = cache["hidden"]
     hid = hidden.shape[-1]
     grads: dict[str, np.ndarray] = {}
+    dh = np.zeros_like(hidden, dtype=dtype)
 
     # ---------------- 邊界頭 backward ----------------
     if length >= 2:
-        grads["bnd_w"] = cache["cat"].reshape(-1, 2 * hid).T @ dz.reshape(-1, 1)
-        dcat = dz[:, :, None] @ params["bnd_w"].T  # (B,T-1,2H)
-        dh = np.zeros_like(hidden, dtype=dtype)
+        cat = cache["cat"]
+        grads["bnd_w"] = cat.reshape(-1, cat.shape[-1]).T @ dz.reshape(-1, 1)
+        dcat = dz[:, :, None] @ params["bnd_w"].T  # (B,T-1,2H[+2F])
         dh[:, :-1] += dcat[..., :hid]
-        dh[:, 1:] += dcat[..., hid:]
+        dh[:, 1:] += dcat[..., hid : 2 * hid]
+        # local feats 的差分欄位來自輸入 X，梯度不回流到 hidden（也不需要）。
     else:
         grads["bnd_w"] = np.zeros_like(params["bnd_w"])
-        dh = np.zeros_like(hidden, dtype=dtype)
     grads["bnd_b"] = np.asarray([dz.sum()], dtype=dtype)
+
+    # ---------------- 輔助距離頭 backward ----------------
+    if length >= 2:
+        base = cache["base"]  # (B,T-1,2H)
+        grads["off_w"] = base.reshape(-1, base.shape[-1]).T @ doff.reshape(-1, 1)
+        dbase = doff[:, :, None] @ params["off_w"].T  # (B,T-1,2H)
+        dh[:, :-1] += dbase[..., :hid]
+        dh[:, 1:] += dbase[..., hid:]
+    else:
+        grads["off_w"] = np.zeros_like(params["off_w"])
+    grads["off_b"] = np.asarray([doff.sum()], dtype=dtype)
 
     # ---------------- 方向頭 backward ----------------
     dlogits = dlogits.astype(dtype, copy=False)
@@ -431,7 +651,7 @@ def loss_and_grads(
     )
 
     grads = {key: grads[key].astype(dtype, copy=False) for key in PARAM_KEYS}
-    return float(dir_loss + bnd_loss), grads
+    return float(dir_loss + bnd_loss + offset_loss), grads
 
 
 # --------------------------------------------------------------------------- #
@@ -447,22 +667,52 @@ def param_norm(params) -> float:
 
 
 def save_params(params, path) -> Path:
-    """以 ``np.savez_compressed`` 存參數（附檔名若無 .npz 會自動補）。"""
+    """以 ``np.savez_compressed`` 存參數（附檔名若無 .npz 會自動補）。
+
+    除了 ``PARAM_KEYS``，另外寫入三個 ``meta_*`` 純量陣列（``meta_bnd_in_dim``、
+    ``meta_bnd_local_feats``、``meta_hidden``），讓 :func:`load_params` 與人看得懂
+    這個檔案的邊界頭佈局；``load_params`` 也會忽略所有 ``meta_`` 前綴的 key，
+    所以舊程式讀新檔不會被多出來的欄位影響。
+    """
     out = Path(path)
     if out.suffix != ".npz":
         out = out.with_suffix(".npz")
     out.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(out, **{k: np.asarray(v) for k, v in params.items()})
+    hid = int(np.asarray(params["res_w"]).shape[1])
+    bnd_rows = int(np.asarray(params["bnd_w"]).shape[0])
+    payload = {k: np.asarray(v) for k, v in params.items()}
+    payload["meta_bnd_in_dim"] = np.asarray([bnd_rows], dtype=np.int64)
+    payload["meta_bnd_local_feats"] = np.asarray(
+        [1 if bnd_rows > 2 * hid else 0], dtype=np.int64
+    )
+    payload["meta_hidden"] = np.asarray([hid], dtype=np.int64)
+    np.savez_compressed(out, **payload)
     return out
 
 
 def load_params(path) -> dict:
-    """讀回 :func:`save_params` 存的參數；全部轉 float32。"""
+    """讀回 :func:`save_params` 存的參數；全部轉 float32。
+
+    舊存檔（沒有 ``off_w/off_b``，也沒有 ``meta_*``）照樣載得進來：缺的輔助頭
+    用 0 補齊（輸出恆為 0，對損失與解碼都沒有影響）。邊界頭是 2H 還是 2H+2F
+    由 ``bnd_w`` 的列數決定，因此舊的 ``(2H,1)`` 檔案與新的
+    ``(2H+2F,1)`` 檔案共用同一個載入路徑。
+    """
     src = Path(path)
     if src.suffix != ".npz" and src.with_suffix(".npz").exists():
         src = src.with_suffix(".npz")
     with np.load(src) as data:
-        params = {key: data[key].astype(np.float32) for key in data.files}
+        params = {
+            key: data[key].astype(np.float32)
+            for key in data.files
+            if not key.startswith("meta_")
+        }
+    if "off_w" not in params or "off_b" not in params:
+        if "res_w" not in params:
+            raise ValueError(f"參數檔缺少 res_w，無法推回 hidden 維度（{src}）")
+        hid = int(np.asarray(params["res_w"]).shape[1])
+        params.setdefault("off_w", np.zeros((2 * hid, 1), dtype=np.float32))
+        params.setdefault("off_b", np.zeros(1, dtype=np.float32))
     missing = [k for k in PARAM_KEYS if k not in params]
     if missing:
         raise ValueError(f"參數檔缺少 key：{missing}（{src}）")

@@ -16,8 +16,13 @@
     # 可選參數
     --window ...            # 可重複；格式 <code>_<YYYYMMDD>_<YYYYMMDD>
     --model PATH            # 模型檔（預設 artifacts/stage1_model.pkl）
-    --out-json PATH         # 另存 JSON
+    --out-json PATH         # 另存 JSON（既有格式，內容不變）
     --boundary-weight 0.5   # 覆寫 config 的 decode.boundary_weight
+    --export                # 一次匯出 segments + 逐日 + JSON 到 --out-dir
+    --out-csv PATH          # 另存分段 CSV（也可給目錄）
+    --out-daily PATH        # 另存逐日 CSV（也可給目錄）
+    --out-dir DIR           # 匯出目錄（預設 outputs）
+    --no-daily-probs        # 逐日 CSV 只留 date/nav/log_nav/label
 
 推論**完全重用** `scripts/run_stage1.py` 的 `window_probs()`：整窗特徵 →
 ``[training].window`` / ``[training].stride`` 切片（現為 200/20）→ 每片用該片
@@ -40,6 +45,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -126,6 +132,98 @@ def segment_rows(segments, index) -> list[dict]:
         }
         for start, end, label in segments
     ]
+
+
+# --------------------------------------------------------------------------- #
+# 匯出（CSV / JSON；實作在 tools.predict_logic，兩支 CLI 共用）
+# --------------------------------------------------------------------------- #
+def export_payload(
+    result: dict,
+    nav_df,
+    *,
+    fund: str,
+    engine: str,
+    model_name: str,
+    boundary_weight: float,
+    cfg: dict,
+) -> dict:
+    """CLI 的推論結果 → `tools.predict_logic.export_result()` 吃的結果 dict。
+
+    只補匯出需要的鍵（`nav_df` / `summary` / `engine` / `model_name` /
+    `boundary_weight` / `cfg`），不改動傳入的 `result`。
+    """
+    index = result["index"]
+    return {
+        "index": index,
+        "dir_probs": result["dir_probs"],
+        "bnd_probs": result["bnd_probs"],
+        "segments": result["segments"],
+        "nav_df": nav_df,
+        "summary": {
+            "fund": str(fund),
+            "start": pd.Timestamp(index[0]),
+            "end": pd.Timestamp(index[-1]),
+            "n_days": int(len(index)),
+            "n_segments": len(result.get("segments") or []),
+        },
+        "engine": engine,
+        "model_name": str(model_name),
+        "boundary_weight": float(boundary_weight),
+        "cfg": cfg,
+    }
+
+
+def _csv_target(value, payload: dict, kind: str, out_dir):
+    """`--out-csv` / `--out-daily` 的值 → 實際檔案路徑。
+
+    以 ``.csv`` 結尾視為檔案路徑（相對路徑以專案根目錄為基準）；否則視為目錄，
+    交給 `suggest_export_path()` 命名（同名不覆寫）。
+    """
+    from tools.predict_logic import suggest_export_path
+
+    path = Path(value).expanduser()
+    if path.suffix.lower() != ".csv":
+        target_dir = path if path.is_absolute() else REPO_ROOT / path
+        return suggest_export_path(payload, kind, target_dir)
+    target = path if path.is_absolute() else REPO_ROOT / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def export_cli(
+    payload: dict,
+    *,
+    out_dir=None,
+    export_all: bool = False,
+    out_csv=None,
+    out_daily=None,
+    include_daily_probs: bool = True,
+) -> dict:
+    """依 CLI 參數匯出一個窗口；回 ``{"written": [Path, ...], "skipped": [...]}``。"""
+    from tools.predict_logic import daily_dataframe, export_result, segments_dataframe
+
+    written: list[Path] = []
+    skipped: list[str] = []
+    if export_all:
+        report = export_result(
+            payload,
+            out_dir=out_dir,
+            kinds=("segments", "daily", "json"),
+            include_daily_probs=include_daily_probs,
+        )
+        written.extend(report["written"])
+        skipped.extend(report["skipped"])
+    if out_csv:
+        path = _csv_target(out_csv, payload, "segments", out_dir)
+        segments_dataframe(payload).to_csv(path, index=False, encoding="utf-8-sig")
+        written.append(path)
+    if out_daily:
+        path = _csv_target(out_daily, payload, "daily", out_dir)
+        daily_dataframe(payload, include_probs=include_daily_probs).to_csv(
+            path, index=False, encoding="utf-8-sig"
+        )
+        written.append(path)
+    return {"written": written, "skipped": skipped}
 
 
 def predict_window(models: dict, nav_df, cfg: dict, decode_cfg: dict | None = None) -> dict:
@@ -271,6 +369,27 @@ def main(argv=None) -> int:
         default=None,
         help="覆寫 config 的 decode.boundary_weight（預設照 config）",
     )
+    parser.add_argument(
+        "--out-dir",
+        default="outputs",
+        help="匯出目錄（預設 outputs；相對路徑以專案根目錄為基準）",
+    )
+    parser.add_argument(
+        "--export",
+        action="store_true",
+        help="一次匯出 segments CSV + 逐日 CSV + JSON 到 --out-dir",
+    )
+    parser.add_argument(
+        "--out-csv", default=None, metavar="PATH", help="另存分段 CSV（可給目錄）"
+    )
+    parser.add_argument(
+        "--out-daily", default=None, metavar="PATH", help="另存逐日 CSV（可給目錄）"
+    )
+    parser.add_argument(
+        "--no-daily-probs",
+        action="store_true",
+        help="逐日 CSV 只輸出 date/nav/log_nav/label（不含機率）",
+    )
     args = parser.parse_args(argv)
 
     # ---- 窗口清單 --------------------------------------------------------- #
@@ -335,6 +454,7 @@ def main(argv=None) -> int:
 
     # ---- 逐窗推論 --------------------------------------------------------- #
     payload: list[dict] = []
+    export_items: list[tuple[str, dict]] = []
     failed = 0
     for fund, start, end in windows:
         title = f"{fund}_{start:%Y%m%d}_{end:%Y%m%d}"
@@ -367,6 +487,21 @@ def main(argv=None) -> int:
                 "decode": result["thresholds"],
             }
         )
+        if args.export or args.out_csv or args.out_daily:
+            export_items.append(
+                (
+                    title,
+                    export_payload(
+                        result,
+                        nav_df,
+                        fund=fund,
+                        engine="stage1",
+                        model_name=model_path.name,
+                        boundary_weight=thresholds["boundary_weight"],
+                        cfg=used_cfg,
+                    ),
+                )
+            )
 
     print()
     total_segments = sum(item["n_segments"] for item in payload)
@@ -401,7 +536,28 @@ def main(argv=None) -> int:
         }
         out_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"written: {out_path}")
-    return 0
+
+    # ---- 匯出（segments / daily / json） ---------------------------------- #
+    export_failed = False
+    for title, item in export_items:
+        try:
+            report = export_cli(
+                item,
+                out_dir=args.out_dir,
+                export_all=bool(args.export),
+                out_csv=args.out_csv,
+                out_daily=args.out_daily,
+                include_daily_probs=not args.no_daily_probs,
+            )
+        except Exception as exc:  # noqa: BLE001 - 單窗匯出失敗不該炸掉整批
+            export_failed = True
+            print(f"[匯出失敗] {title}：{type(exc).__name__}: {exc}", file=sys.stderr)
+            continue
+        for path in report["written"]:
+            print(f"written: {path}")
+        for note in report["skipped"]:
+            print(f"skipped: {note}")
+    return 1 if export_failed else 0
 
 
 if __name__ == "__main__":

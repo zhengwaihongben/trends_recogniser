@@ -56,6 +56,8 @@ from trendseg.decode import decode_segments  # noqa: E402
 from trendseg.model import load_params  # noqa: E402
 from predict_stage1 import (  # noqa: E402
     decode_thresholds,
+    export_cli,
+    export_payload,
     parse_window,
     print_thresholds,
     print_window,
@@ -197,6 +199,27 @@ def main(argv=None) -> int:
         default=None,
         help="覆寫 config 的 decode.boundary_weight（預設照 config）",
     )
+    parser.add_argument(
+        "--out-dir",
+        default="outputs",
+        help="匯出目錄（預設 outputs；相對路徑以專案根目錄為基準）",
+    )
+    parser.add_argument(
+        "--export",
+        action="store_true",
+        help="一次匯出 segments CSV + 逐日 CSV + JSON 到 --out-dir",
+    )
+    parser.add_argument(
+        "--out-csv", default=None, metavar="PATH", help="另存分段 CSV（可給目錄）"
+    )
+    parser.add_argument(
+        "--out-daily", default=None, metavar="PATH", help="另存逐日 CSV（可給目錄）"
+    )
+    parser.add_argument(
+        "--no-daily-probs",
+        action="store_true",
+        help="逐日 CSV 只輸出 date/nav/log_nav/label（不含機率）",
+    )
     args = parser.parse_args(argv)
 
     # ---- 窗口清單 --------------------------------------------------------- #
@@ -266,6 +289,7 @@ def main(argv=None) -> int:
 
     # ---- 逐窗推論 --------------------------------------------------------- #
     payload: list[dict] = []
+    export_items: list[tuple[str, dict]] = []
     failed = 0
     for fund, start, end in windows:
         title = f"{fund}_{start:%Y%m%d}_{end:%Y%m%d}"
@@ -300,6 +324,21 @@ def main(argv=None) -> int:
                 "decode": result["thresholds"],
             }
         )
+        if args.export or args.out_csv or args.out_daily:
+            export_items.append(
+                (
+                    title,
+                    export_payload(
+                        result,
+                        nav_df,
+                        fund=fund,
+                        engine="stage2",
+                        model_name=model_path.name,
+                        boundary_weight=thresholds["boundary_weight"],
+                        cfg=cfg,
+                    ),
+                )
+            )
 
     print()
     total_segments = sum(item["n_segments"] for item in payload)
@@ -334,7 +373,28 @@ def main(argv=None) -> int:
             json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         print(f"written: {out_path}")
-    return 0
+
+    # ---- 匯出（segments / daily / json） ---------------------------------- #
+    export_failed = False
+    for title, item in export_items:
+        try:
+            report = export_cli(
+                item,
+                out_dir=args.out_dir,
+                export_all=bool(args.export),
+                out_csv=args.out_csv,
+                out_daily=args.out_daily,
+                include_daily_probs=not args.no_daily_probs,
+            )
+        except Exception as exc:  # noqa: BLE001 - 單窗匯出失敗不該炸掉整批
+            export_failed = True
+            print(f"[匯出失敗] {title}：{type(exc).__name__}: {exc}", file=sys.stderr)
+            continue
+        for path in report["written"]:
+            print(f"written: {path}")
+        for note in report["skipped"]:
+            print(f"skipped: {note}")
+    return 1 if export_failed else 0
 
 
 if __name__ == "__main__":

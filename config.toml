@@ -45,6 +45,14 @@ hidden = 64
 class_weight = [1.0, 1.0, 1.0]
 bnd_weight = 0.1             # 2026-12-09 掃描（六權重、decode 0.15）：0.1 在 test/train 最好（test 0.663 vs 0.3 的 0.647；seed1 亦 0.691 vs 0.672），見 docs/stage2_bnd_sweep.md
 dropout = 0.0                # 目前未實作（純 numpy 模型沒有 dropout）；保留為未來旋鈕
+# --- 邊界頭的四項可選升級（**預設值＝現行行為**；全部關閉時與舊模型逐位相同）---
+bnd_target_sigma = 0.0       # >0：金標邊界換成高斯軟標籤，σ 以 edge 索引為單位（建議 0.75~1.0）
+bnd_loss = "bce"             # "bce"（預設）/"tversky"；tversky = 1 - TP/(TP + α·FP + β·FN)
+tversky_alpha = 0.3          # 只給 bnd_loss="tversky" 用（FP 權重）
+tversky_beta = 0.7           # 只給 bnd_loss="tversky" 用（FN 權重；β>α 壓「該切沒切」）
+bnd_local_feats = false      # true：邊界頭輸入多接 X[t+1]-X[t] 與 X[t]-X[t-1]（bnd_w 由 2H 變 2H+2F）
+offset_aux_weight = 0.0      # >0：輔助「到下一個邊界的有號距離」回歸頭（只幫表徵，不改解碼）
+offset_max = 10              # 輔助頭的距離上限（天）；超過範圍的 edge 以 mask 排除
 
 [train]
 epochs = 80
@@ -58,3 +66,12 @@ seed = 0
 switch_penalty = 0.0
 boundary_weight = 0.15       # 2026-12-08 重掃（新語料、test 8 檔 22 窗）：0.15 在 test/dev 同時最佳（test 0.647、dev 0.687、段數比 0.89）；run_stage2 的 w1/w05 仍固定 1.0/0.5 以維持歷史可比
 range_stay_bonus = 0.0       # range 每多待一天的加分；decode.py 已讀取，保留為未來旋鈕（預設 0.0 = 關閉）
+
+# --- trendseg/postprocess.py 的參數（**全部註解掉＝不生效**，等 ablation 結論再決定）---
+# 這些鍵目前沒有任何既有程式會讀（decode.py 不看），只有 postprocess.py 與
+# scripts/tune_postprocess.py 會用；取消註解才等於採用後處理預設。
+# 實測：train gold 2,236 段 / 51,631 交易日 = 4.331 段/100 日（2026-12-09）。
+# refine_band = 3             # refine_boundaries：切點在 ±N 交易日內找 boundary 峰值
+# split_min_span = 60         # split_long_segments：段長 > 此值才考慮補切
+# split_prob_quantile = 0.90  # split_long_segments：切點機率需 ≥ 該窗此分位數
+# prior_segments_per_100 = 4.33  # adaptive_boundary_weight 的目標段密度（段/100 交易日）

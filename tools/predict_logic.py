@@ -14,11 +14,12 @@ GUI 只負責把結果畫出來。所有模型／解碼都走既有模組，不�
 from __future__ import annotations
 
 import copy
+import json
 import math
 import re
 import sys
 from collections import Counter
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import numpy as np
@@ -66,6 +67,12 @@ __all__ = [
     "infer",
     "redecode",
     "segment_rows",
+    "EXPORT_KINDS",
+    "suggest_export_path",
+    "segments_dataframe",
+    "daily_dataframe",
+    "export_result",
+    "export_png",
     "load_gold_for_window",
     "default_model_path",
     "engine_label",
@@ -594,3 +601,351 @@ def segment_rows(segments, index) -> list[dict]:
             }
         )
     return rows
+
+
+# --------------------------------------------------------------------------- #
+# 匯出（CSV / JSON / PNG）
+# --------------------------------------------------------------------------- #
+#: `export_result()` 接受的輸出種類；PNG 需由呼叫端傳 figure，見 `export_png()`。
+EXPORT_KINDS = ("segments", "daily", "json", "png")
+_EXPORT_EXT = {"segments": ".csv", "daily": ".csv", "json": ".json", "png": ".png"}
+_WINDOW_RE = re.compile(r"^(?P<fund>[^_]+)_\d{8}_\d{8}$")
+
+
+def _require_key(result, key: str):
+    """取 result 的欄位；缺欄位時丟 `ValueError`（不是 KeyError），且不寫入 result。"""
+    if not isinstance(result, dict):
+        raise ValueError(f"推論結果必須是 dict（收到 {type(result).__name__}）")
+    value = result.get(key)
+    if value is None:
+        raise ValueError(f"推論結果缺少 {key!r}，無法匯出")
+    return value
+
+
+def _result_index(result) -> pd.DatetimeIndex:
+    index = _require_key(result, "index")
+    idx = pd.DatetimeIndex(index)
+    if len(idx) == 0:
+        raise ValueError("推論結果的 index 是空的，無法匯出")
+    return idx
+
+
+def _result_array(result, key: str, shape: tuple[int, ...]) -> np.ndarray:
+    arr = np.asarray(_require_key(result, key), dtype=np.float64)
+    if arr.shape != shape:
+        raise ValueError(f"推論結果的 {key!r} 形狀應為 {shape}，實際 {arr.shape}")
+    return arr
+
+
+def _fund_from_result(result, index) -> str:
+    """基金代碼：summary.fund → result.fund → result.window → nav_df.attrs。"""
+    summary = result.get("summary") or {}
+    for value in (summary.get("fund"), result.get("fund")):
+        code = str(value).strip() if value is not None else ""
+        if code:
+            return code
+
+    window = str(result.get("window") or "").strip()
+    match = _WINDOW_RE.match(window)
+    if match:
+        return match.group("fund")
+
+    nav_df = result.get("nav_df")
+    attrs = getattr(nav_df, "attrs", None) or {}
+    code = str(attrs.get("fund") or attrs.get("code") or "").strip()
+    if code:
+        return code
+
+    raise ValueError(
+        "推論結果缺少基金代碼，無法產生匯出檔名"
+        "（請在 summary['fund'] / result['fund'] / result['window'] 提供）"
+    )
+
+
+def _window_bounds(result, index) -> tuple[str, pd.Timestamp, pd.Timestamp]:
+    """`(基金代碼, 起日, 迄日)`；summary 沒給日期時用 index 的首尾交易日。"""
+    summary = result.get("summary") or {}
+    fund = _fund_from_result(result, index)
+    start = summary.get("start")
+    end = summary.get("end")
+    start_ts = (
+        pd.Timestamp(index[0]).normalize()
+        if start is None
+        else parse_date(start)
+    )
+    end_ts = (
+        pd.Timestamp(index[-1]).normalize()
+        if end is None
+        else parse_date(end)
+    )
+    return fund, start_ts, end_ts
+
+
+def _segment_positions(segments, index) -> list[tuple[int, int, str]]:
+    """段清單 → `(起始位置, 結束位置, label)`；位置以 index 為準（含頭含尾）。"""
+    pos = {pd.Timestamp(ts): i for i, ts in enumerate(index)}
+    out: list[tuple[int, int, str]] = []
+    last = len(index) - 1
+    for start, end, label in segments:
+        start_ts, end_ts = pd.Timestamp(start), pd.Timestamp(end)
+        a = pos.get(start_ts)
+        if a is None:
+            a = int(index.searchsorted(start_ts, side="left"))
+        b = pos.get(end_ts)
+        if b is None:
+            b = int(index.searchsorted(end_ts, side="right")) - 1
+        out.append((min(max(a, 0), last), min(max(b, 0), last), str(label)))
+    return out
+
+
+def _jsonable(value):
+    """把 Timestamp / numpy 純量 / NaN 轉成 `json.dumps()` 吃得下的形狀。"""
+    if value is None or isinstance(value, (bool, str)):
+        return value
+    if isinstance(value, (pd.Timestamp, datetime, date)):
+        return pd.Timestamp(value).isoformat()
+    if isinstance(value, (np.integer,)):
+        return int(value)
+    if isinstance(value, (np.floating, float)):
+        out = float(value)
+        return None if not math.isfinite(out) else out
+    if isinstance(value, dict):
+        return {str(k): _jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, np.ndarray)):
+        return [_jsonable(v) for v in value]
+    if isinstance(value, (int,)):
+        return int(value)
+    return str(value)
+
+
+def _optional_float(value) -> float | None:
+    out = float(value)
+    return None if not math.isfinite(out) else out
+
+
+def suggest_export_path(result, kind: str, out_dir=None) -> Path:
+    """建議匯出檔名：`<fund>_<startYYYYMMDD>_<endYYYYMMDD>_predict.<ext>`。
+
+    預設目錄是 ``outputs/``（不存在就建立）；同名檔已存在時依序加 ``_1``、
+    ``_2``…，因此**不會覆寫**既有檔案。`kind` 只接受 `EXPORT_KINDS`。
+    """
+    if kind not in EXPORT_KINDS:
+        raise ValueError(f"未知的匯出種類：{kind!r}（可用 {list(EXPORT_KINDS)}）")
+    index = _result_index(result)
+    fund, start, end = _window_bounds(result, index)
+    base_dir = PROJECT_ROOT / "outputs" if out_dir is None else _resolve_path(out_dir)
+    base_dir.mkdir(parents=True, exist_ok=True)
+
+    stem = f"{fund}_{start:%Y%m%d}_{end:%Y%m%d}_predict"
+    ext = _EXPORT_EXT[kind]
+    path = base_dir / f"{stem}{ext}"
+    counter = 0
+    while path.exists():
+        counter += 1
+        path = base_dir / f"{stem}_{counter}{ext}"
+    return path
+
+
+def segments_dataframe(result) -> pd.DataFrame:
+    """一點一段的表格；欄位固定為 `segment_id, fund, start_date, end_date,
+    label, span_days, direction_share, mean_boundary_prob`。
+
+    定義（測試固定住這幾條）：
+
+    * `span_days`：段內 index 位置數，含頭含尾（交易日數，不是日曆天）。
+    * `direction_share`：段內逐日 `argmax(dir_probs)` 等於該段 label 的比例，
+      不是「段內平均機率」。
+    * `mean_boundary_prob`：段結束邊（end 與下一交易日之間）的 `bnd_probs`；
+      最後一段（end 就是 index 最後一天）沒有下一交易日，填 ``NaN``。
+    """
+    index = _result_index(result)
+    segments = _require_key(result, "segments")
+    dir_probs = _result_array(result, "dir_probs", (len(index), 3))
+    bnd_probs = _result_array(result, "bnd_probs", (max(len(index) - 1, 0),))
+    fund, _start, _end = _window_bounds(result, index)
+
+    daily_labels = np.argmax(dir_probs, axis=1) if len(index) else np.zeros(0, dtype=int)
+    last = len(index) - 1
+    rows: list[dict] = []
+    for number, (a, b, label) in enumerate(
+        _segment_positions(list(segments), index), start=1
+    ):
+        span = max(b - a + 1, 0)
+        share = float("nan")
+        if label in LABEL_ORDER and span > 0:
+            share = float((daily_labels[a : b + 1] == LABEL_ORDER.index(label)).mean())
+        mean_bnd = float("nan") if b >= last else float(bnd_probs[b])
+        rows.append(
+            {
+                "segment_id": number,
+                "fund": fund,
+                "start_date": f"{pd.Timestamp(index[a]):%Y-%m-%d}",
+                "end_date": f"{pd.Timestamp(index[b]):%Y-%m-%d}",
+                "label": label,
+                "span_days": span,
+                "direction_share": share,
+                "mean_boundary_prob": mean_bnd,
+            }
+        )
+
+    columns = [
+        "segment_id",
+        "fund",
+        "start_date",
+        "end_date",
+        "label",
+        "span_days",
+        "direction_share",
+        "mean_boundary_prob",
+    ]
+    return pd.DataFrame(rows, columns=columns)
+
+
+def daily_dataframe(result, include_probs: bool = True) -> pd.DataFrame:
+    """一日一列的表格：`date, nav, log_nav, label, p_up, p_down, p_range, p_boundary`。
+
+    `label` 由 `segments` 展開；沒被任何段覆蓋的日子留 ``None``。
+    `p_boundary` 是「當日與下一交易日的邊界機率」，最後一日沒有下一交易日 → ``NaN``
+    （與 `bnd_probs` 的索引 b = 「b 與 b+1 之間」一致）。
+    ``include_probs=False`` 時只留 `date, nav, log_nav, label`。
+    """
+    index = _result_index(result)
+    nav_df = _require_key(result, "nav_df")
+    if not isinstance(nav_df, pd.DataFrame):
+        raise ValueError(f"推論結果的 nav_df 必須是 DataFrame（收到 {type(nav_df).__name__}）")
+    for column in ("nav", "log_nav"):
+        if column not in nav_df.columns:
+            raise ValueError(f"推論結果的 nav_df 缺少 {column!r} 欄")
+
+    dir_probs = _result_array(result, "dir_probs", (len(index), 3))
+    bnd_probs = _result_array(result, "bnd_probs", (max(len(index) - 1, 0),))
+    segments = _require_key(result, "segments")
+
+    aligned = nav_df.reindex(index)
+    last = len(index) - 1
+    labels: list[str | None] = [None] * len(index)
+    for a, b, label in _segment_positions(list(segments), index):
+        for position in range(a, b + 1):
+            labels[position] = label
+
+    data = {
+        "date": [f"{pd.Timestamp(ts):%Y-%m-%d}" for ts in index],
+        "nav": aligned["nav"].to_numpy(dtype=float, copy=True),
+        "log_nav": aligned["log_nav"].to_numpy(dtype=float, copy=True),
+        "label": labels,
+    }
+    if include_probs:
+        boundary = np.full(len(index), np.nan, dtype=float)
+        if last > 0:
+            boundary[:last] = bnd_probs
+        data["p_up"] = dir_probs[:, 0].copy()
+        data["p_down"] = dir_probs[:, 1].copy()
+        data["p_range"] = dir_probs[:, 2].copy()
+        data["p_boundary"] = boundary
+    return pd.DataFrame(data)
+
+
+def export_result(
+    result,
+    out_dir=None,
+    kinds=("segments", "daily", "json"),
+    include_daily_probs: bool = True,
+    daily_path=None,
+) -> dict:
+    """把推論結果寫成檔案，回 ``{"written": [Path, ...], "skipped": [...]}``。
+
+    * `kinds`：`"segments"`（CSV）、`"daily"`（CSV）、`"json"`、`"png"`；PNG 需要
+      figure，`export_result()` 不寫圖，會列進 ``skipped``（請改用 `export_png()`）。
+    * `daily_path`：指定逐日 CSV 的目的路徑（給 CLI 的 `--out-daily` 用）；
+      相對路徑以專案根目錄為基準。
+    * 檔名一律經 `suggest_export_path()`，既有檔案不會被覆蓋。
+    """
+    if isinstance(kinds, str):
+        kinds = (kinds,)
+    kinds = tuple(kinds)
+    unknown = [kind for kind in kinds if kind not in EXPORT_KINDS]
+    if unknown:
+        raise ValueError(
+            f"未知的匯出種類：{unknown!r}（可用 {list(EXPORT_KINDS)}）"
+        )
+    index = _result_index(result)
+
+    written: list[Path] = []
+    skipped: list[str] = []
+    for kind in kinds:
+        if kind == "segments":
+            path = suggest_export_path(result, "segments", out_dir)
+            segments_dataframe(result).to_csv(path, index=False, encoding="utf-8-sig")
+            written.append(path)
+        elif kind == "daily":
+            if daily_path is None:
+                path = suggest_export_path(result, "daily", out_dir)
+            else:
+                path = _resolve_path(daily_path)
+                path.parent.mkdir(parents=True, exist_ok=True)
+            daily_dataframe(result, include_probs=include_daily_probs).to_csv(
+                path, index=False, encoding="utf-8-sig"
+            )
+            written.append(path)
+        elif kind == "json":
+            path = suggest_export_path(result, "json", out_dir)
+            doc = _export_document(result, index)
+            path.write_text(
+                json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            written.append(path)
+        else:  # png
+            skipped.append(
+                "png：export_result() 不寫圖，請把 matplotlib figure 交給 export_png()"
+            )
+    return {"written": written, "skipped": skipped}
+
+
+def _export_document(result, index: pd.DatetimeIndex) -> dict:
+    """JSON 文件的內容（summary 內的 Timestamp 會轉成 ISO 字串）。"""
+    fund, start, end = _window_bounds(result, index)
+    cfg = result.get("cfg")
+    scale = (cfg.get("scale") if isinstance(cfg, dict) else None) or {}
+    table = segments_dataframe(result)
+    segments = [
+        {
+            "segment_id": int(row["segment_id"]),
+            "start_date": str(row["start_date"]),
+            "end_date": str(row["end_date"]),
+            "label": str(row["label"]),
+            "span_days": int(row["span_days"]),
+            "direction_share": _optional_float(row["direction_share"]),
+            "mean_boundary_prob": _optional_float(row["mean_boundary_prob"]),
+        }
+        for row in table.to_dict("records")
+    ]
+    return {
+        "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "config": {
+            "engine": result.get("engine"),
+            "model_name": result.get("model_name"),
+            "boundary_weight": _jsonable(result.get("boundary_weight")),
+            "scale": _jsonable(scale),
+        },
+        "window": {
+            "fund": fund,
+            "start": f"{start:%Y-%m-%d}",
+            "end": f"{end:%Y-%m-%d}",
+            "n_days": int(len(index)),
+        },
+        "summary": _jsonable(result.get("summary") or {}),
+        "segments": segments,
+    }
+
+
+def export_png(figure, path) -> bool:
+    """把 matplotlib figure 存成 PNG（dpi=150）；沒有 figure 時回 ``False``。
+
+    檔案政策沿著既有 CSV 的習慣：父目錄不存在就建立，回傳是否真的寫了檔。
+    """
+    if figure is None or not hasattr(figure, "savefig"):
+        return False
+    target = _resolve_path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(target, dpi=150)
+    return True

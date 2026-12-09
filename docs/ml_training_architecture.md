@@ -90,9 +90,11 @@ data/labelled/<fund>_<start>_<end>.csv   ← 人工標注（段：start, end, la
 | `init_params(rng, in_features, hidden=48, cfg=None) -> dict` | 初始化 11 個參數陣列（3 層 dilated Conv1d＋殘差＋兩個線性頭），回傳 dict。 |
 | `forward(params, X) -> tuple[np.ndarray, np.ndarray]` | `X (B,T,F)` → `(dir_logits (B,T,3), bnd_logits (B,T-1))`；`T=1` 時第二個是 `(B,0)`。 |
 | `softmax(logits) -> np.ndarray` | 沿最後一軸的數值穩定 softmax。 |
-| `loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=None, class_weight=None, bnd_weight=None) -> tuple[float, dict]` | 方向 CE（只看 `mask>0`）＋ `bnd_weight`×邊界 BCE，並回傳全部梯度。 |
+| `loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=None, class_weight=None, bnd_weight=None) -> tuple[float, dict]` | 方向 CE（只看 `mask>0`）＋ `bnd_weight`×邊界 BCE，並回傳全部梯度。`cfg` 會讀四項升級鍵（σ 軟標籤、Tversky、local feats、offset aux），全部預設關＝與舊行為逐位相同。 |
+| `soften_boundary_targets(y_bnd, mask, sigma) -> np.ndarray` | 金標邊界換成高斯軟標籤（多邊界取 max 後正規化）；`sigma<=0` 原樣回傳。 |
+| `bnd_head_dim(in_features, hidden, cfg=None) -> int` | 邊界頭輸入寬：預設 `2H`，`bnd_local_feats=true` 時 `2H+2F`；train 端用它對齊參數維度。 |
 | `param_norm(params) -> float` | 所有參數的 L2 norm（測試／監控用）。 |
-| `save_params(params, path) -> Path` / `load_params(path) -> dict` | 參數存讀 `.npz`；`load_params` 會轉 float32 並檢查缺 key。 |
+| `save_params(params, path) -> Path` / `load_params(path) -> dict` | 參數存讀 `.npz`；`save_params` 另寫 `meta_hidden_dim`／`meta_in_features`／`meta_bnd_in_dim`／`meta_bnd_local_feats`，`load_params` 優先讀檔內維度、舊 npz 缺鍵則由 `c1_w` 推 hidden 並補 `off_w/off_b` 為 0（舊 artifact 照常載入）。 |
 
 常數：`KERNEL = 5`、`DILATIONS = (1, 2, 4)`、`N_DIR = 3`、`PARAM_KEYS`（11 個）。
 
@@ -174,6 +176,11 @@ data/labelled/<fund>_<start>_<end>.csv   ← 人工標注（段：start, end, la
 | `hidden` | `64` | 三層卷積的隱藏寬度 `H`（同時決定 `bnd_w` 的輸入寬 `2H`）。2026-12-09 起預設改為與設定 D 一致。 |
 | `class_weight` | `[1.0, 1.0, 1.0]` | `up`/`down`/`range` 的交叉熵倍率（純倍率，不是類別頻率重加權）；除數仍是未加權有效日數。 |
 | `bnd_weight` | `0.1` | 邊界 BCE 相對方向 CE 的權重。2026-12-09 掃描 0.0–0.8 後由 0.3 改為 0.1（`docs/stage2_bnd_sweep.md`）。 |
+| `bnd_target_sigma` | `0.0` | >0 時把金標邊界換成高斯軟標籤（σ 以 edge 索引為單位；建議 0.75~1.0）。`0.0`＝現行硬標籤。實驗：σ=0.75 在 dev／test 兩個種子都 +0.010~0.015，但幅度貼近雜訊門檻，**尚未採用**（`docs/bnd_experiment.md`）。 |
+| `bnd_loss` | `"bce"` | `"bce"`（預設）或 `"tversky"`；Tversky `= 1 - TP/(TP + α·FP + β·FN)`。實驗顯示 `α=0.3/β=0.7` 換到 recall +0.089，但 precision −0.08、F1 雜訊級、段數比 1.09（過切），**預設不用**。 |
+| `tversky_alpha`／`tversky_beta` | `0.3`／`0.7` | 只在 `bnd_loss="tversky"` 時有意義（FP／FN 權重；β>α 壓「該切沒切」）。 |
+| `bnd_local_feats` | `false` | `true` 時邊界頭多接 `X[t+1]-X[t]` 與 `X[t]-X[t-1]`（`bnd_w` 由 `2H` 變 `2H+2F`）。實驗：單用或配 σ0.75 都只有 +0.004，**預設關**。 |
+| `offset_aux_weight`／`offset_max` | `0.0`／`10` | 輔助「到下一個邊界的有號距離」回歸頭（只幫表徵、不改解碼）；`|target|>offset_max` 的 edge 遮罩。實驗：**無效**（F1 −0.0011），預設關。 |
 | `dropout` | `0.0` | **目前讀入但未實作**（純 numpy 模型沒有 dropout）；**已決議保留為未來旋鈕**，不要刪。 |
 
 ### `[train]`
@@ -275,3 +282,37 @@ python -X utf8 tests/test_eval.py
 3. **跑 LOFO 交叉驗證**：`train_data.lofo_folds()` + `train.run_cv()` + 逐折 `decode` + `eval.evaluate_all()`，並分開報 median per-fund。這一步需要先決定「每折的預測怎麼產生」，目前 `run_cv()` 只回報訓練 loss，評估鏈還沒接上。
 
 三件都還沒做：**沒有訓練成果、沒有 baseline 數字、沒有 LOFO 交叉驗證結果**。
+
+> 2026-12-09 更新：以上三件都已完成（baseline 見 `docs/baseline_stage0.json`、Stage 1 見 `docs/stage1_results.json`、Stage 2 見 `docs/stage2_results.json`），本節保留為當時的待辦紀錄；最新狀態以 README §5 與各結果 JSON 為準。
+
+---
+
+## 9. 匯出（把推論結果落地）
+
+推論結果可以寫成檔案，GUI 與命令列共用同一支 `trendseg/predict_logic.py`：
+
+| 介面 | 說明 |
+|---|---|
+| `EXPORT_KINDS` | `("segments", "daily", "json")`；GUI 另可直接存走勢圖 PNG。 |
+| `suggest_export_path(result, out_dir, kind, ...)` | 組出 `<代碼>_<起>_<迄>_predict.<ext>`；逐日 CSV 與分段 CSV 同 stem 時自動加 `_1`。 |
+| `segments_dataframe(result)` | 欄位 `segment_id, fund, start_date, end_date, label, span_days, direction_share, mean_boundary_prob`。 |
+| `daily_dataframe(result, include_probs=True)` | 欄位 `date, nav, log_nav, label`，`include_probs` 時再加 `p_up, p_down, p_range, p_boundary`。 |
+| `export_result(result, out_dir=None, kinds=("segments","daily","json"), include_daily_probs=True, daily_path=None)` | 一次寫多個檔，回實際路徑清單。 |
+| `export_png(figure, path)` | 把 matplotlib figure 存成 PNG（GUI 用它匯出走勢圖）。 |
+
+- GUI：footer 的「匯出結果」（`Ctrl+E`）開 `ExportDialog`，四個勾選（分段摘要／逐日資料（可加機率）／JSON／PNG）、可選資料夾、thread 匯出；成功後列出檔名並可開資料夾。
+- 命令列：`scripts/predict_stage1.py`／`predict_stage2.py` 的 `--export --out-dir DIR`，另有 `--out-csv`／`--out-daily`／`--no-daily-probs`。
+- 測試：`tests/test_export.py`（42 checks）。
+
+## 10. 解碼後處理實驗（結論：不採用）
+
+`trendseg/postprocess.py`＋`scripts/tune_postprocess.py` 實作三個針對「邊界偏移」與「under-segmentation」的後處理，在 seed0 模型（`config` 預設 `boundary_weight=0.15`）上量測：
+
+| 後處理 | dev micro F1 | test micro F1 | 結論 |
+|---|---|---|---|
+| baseline（純 DP） | 0.658（段數比 1.000） | 0.663（P 0.696／R 0.633、段數比 0.908、邊界誤差中位 2.00、IoU 0.566） | — |
+| `refine_boundaries`（±3 交易日找 boundary 峰值） | 0.625／0.612／0.549（三組參數） | — | 變差，不做 |
+| `split_long_segments`（段長 >60 補切） | — | — | 無效：92 個長段中 91 個兩半 `argmax` 相同 |
+| `adaptive_boundary_weight`（目標段密度 4.33 段/100 日） | 0.668 | 0.669（P 0.707／R 0.635、段數比 0.897、誤差 2.00、IoU 0.559） | 只 +0.006，且不如直接把 `boundary_weight` 降到 0.10（test 0.675） |
+
+根因：模型的 `boundary_probs` 平均只有 **1.84e-4**、p99 2.69e-3、最大 0.092——切點機率本身接近噪聲，後處理只是在噪聲上做啟發式。**因此不進 `config.toml` 預設、不進推論路徑**；模組保留為可重跑的實驗工具與負面證據（`docs/postprocess_results.json`／`.md`、`tests/test_postprocess.py` 43 checks）。

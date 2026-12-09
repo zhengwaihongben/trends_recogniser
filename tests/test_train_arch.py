@@ -27,12 +27,15 @@ import numpy as np  # noqa: E402
 from trendseg.model import (  # noqa: E402
     N_DIR,
     PARAM_KEYS,
+    bnd_in_dim,
     forward,
     init_params,
     load_params,
     loss_and_grads,
+    offset_targets,
     param_norm,
     save_params,
+    soften_bnd_targets,
     softmax,
 )
 from trendseg.train import (  # noqa: E402
@@ -491,6 +494,339 @@ def check_cfg_run_cv():
     print(
         f"      各折 best_loss：{[round(float(f['best_loss']), 6) for f in folds]}；"
         f"params keys={len(folds[0]['params'])}"
+    )
+
+
+# --------------------------------------------------------------------------- #
+# 16~ 邊界頭四項可選升級（預設關閉時必須與舊行為完全相同）
+# --------------------------------------------------------------------------- #
+def _grad_problem(cfg=None, seed=31, off_w_scale=0.1):
+    """固定的小問題：float64 參數、有明確金標邊界的 y_bnd。
+
+    ``cfg`` 傳給 ``init_params``（讓 ``bnd_local_feats`` 決定 bnd_w 寬度）；
+    ``off_w_scale>0`` 時把輔助頭權重換成非零隨機值，否則它的梯度永遠是 0，
+    數值梯度檢查就變成空檢查。
+    """
+    rng = np.random.default_rng(seed)
+    feats, hid, batch, length = 4, 6, 1, 12
+    params = {
+        key: value.astype(np.float64)
+        for key, value in init_params(rng, feats, hidden=hid, cfg=cfg).items()
+    }
+    if off_w_scale:
+        params["off_w"] = rng.standard_normal(params["off_w"].shape) * float(off_w_scale)
+    X = rng.standard_normal((batch, length, feats)).astype(np.float64)
+    y_dir = rng.integers(0, N_DIR, size=(batch, length)).astype(np.int64)
+    y_bnd = np.zeros((batch, length - 1), dtype=np.float64)
+    y_bnd[0, [2, 6, 9]] = 1.0
+    mask = np.ones((batch, length), dtype=np.float64)
+    return params, X, y_dir, y_bnd, mask
+
+
+def _grad_worst(cfg, *, eps=1e-5, off_w_scale=0.1, seed=31):
+    """回傳 ``(worst_rel, worst_key, loss)``；與 check_gradients 同一套取樣點。"""
+    params, X, y_dir, y_bnd, mask = _grad_problem(
+        cfg=cfg, seed=seed, off_w_scale=off_w_scale
+    )
+    loss, grads = loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=cfg)
+    assert np.isfinite(loss), f"loss 非有限：{loss}"
+    assert set(grads) == set(PARAM_KEYS), "grads key 與 params 不一致"
+    worst, worst_key = 0.0, ""
+    for key in PARAM_KEYS:
+        flat = params[key].reshape(-1)
+        n = flat.size
+        picks = sorted({0, n // 2, n - 1}) if n > 2 else list(range(n))
+        for j in picks:
+            old = float(flat[j])
+            flat[j] = old + eps
+            loss_plus, _ = loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=cfg)
+            flat[j] = old - eps
+            loss_minus, _ = loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=cfg)
+            flat[j] = old
+            numeric = (loss_plus - loss_minus) / (2.0 * eps)
+            analytic = float(grads[key].reshape(-1)[j])
+            rel = abs(numeric - analytic) / max(1e-8, abs(numeric) + abs(analytic))
+            if rel > worst:
+                worst, worst_key = rel, f"{key}[{j}]"
+    return worst, worst_key, loss
+
+
+@check("bnd_target_sigma=0（含 cfg 缺鍵）與舊行為逐位相同")
+def check_sigma_zero_noop():
+    params, X, y_dir, y_bnd, mask = _grad_problem(seed=41)
+    base, base_grads = loss_and_grads(params, X, y_dir, y_bnd, mask)
+    for cfg in (
+        {"model": {"bnd_target_sigma": 0.0}},
+        {"model": {"bnd_target_sigma": 0.0, "bnd_loss": "bce", "bnd_local_feats": False,
+                   "offset_aux_weight": 0.0, "offset_max": 10}},
+        {"model": {}, "train": {"epochs": 1}},  # 新鍵全部缺席
+    ):
+        loss, grads = loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=cfg)
+        assert abs(loss - base) < 1e-12, f"{cfg}：loss {loss!r} != {base!r}"
+        for key in PARAM_KEYS:
+            assert np.allclose(grads[key], base_grads[key], atol=1e-14), (
+                f"{cfg}：{key} 梯度與舊路徑不同"
+            )
+    # sigma<=0 的軟標籤函式必須是原樣複本
+    y = np.array([[0.0, 1.0, 0.0, 0.0]], dtype=np.float64)
+    for sigma in (0.0, -0.75):
+        out = soften_bnd_targets(y, sigma)
+        assert out.shape == y.shape and np.array_equal(out, y), (sigma, out)
+        assert out is not y, "應回複本，不是同一個物件"
+    # 非法的 bnd_loss 要擋下來，而不是靜默退回 bce
+    try:
+        loss_and_grads(
+            params, X, y_dir, y_bnd, mask, cfg={"model": {"bnd_loss": "focal"}}
+        )
+    except ValueError as exc:
+        assert "bnd_loss" in str(exc), str(exc)
+    else:
+        raise AssertionError("bnd_loss='focal' 應該丟 ValueError")
+
+
+@check("bnd_target_sigma>0：峰值 1.0、左右對稱、總和變大、無邊界樣本不動")
+def check_sigma_soft_labels():
+    y = np.zeros((2, 11), dtype=np.float64)
+    y[0, 5] = 1.0
+    soft = soften_bnd_targets(y, 0.75)
+    assert soft[0, 5] == 1.0, "峰值必須正規化成 1.0"
+    assert soft.sum() > y.sum(), f"軟標籤總和應 > 原標籤：{soft.sum()} vs {y.sum()}"
+    assert soft[0].sum() > 0.0 and soft[1].sum() == 0.0, "沒有金標的那一列必須保持 0"
+    for k in range(1, 11):
+        left = soft[0, 5 - k] if 5 - k >= 0 else 0.0
+        right = soft[0, 5 + k] if 5 + k < 11 else 0.0
+        assert abs(left - right) < 1e-12, f"k={k} 不對稱：{left!r} vs {right!r}"
+    wider = soften_bnd_targets(y, 1.0)
+    assert wider.sum() > soft.sum(), (wider.sum(), soft.sum())
+    assert np.all(wider >= y - 1e-12), "軟標籤不應小於原標籤"
+    # 多個邊界：各峰值仍是 1.0（取 max 正規化）
+    y2 = np.zeros((1, 9), dtype=np.float64)
+    y2[0, 2] = 1.0
+    y2[0, 6] = 1.0
+    soft2 = soften_bnd_targets(y2, 0.75)
+    assert soft2[0, 2] == 1.0 and soft2[0, 6] == 1.0, soft2
+    assert np.all(soft2 <= 1.0 + 1e-12), soft2.max()
+    print(f"      單峰軟標籤和 {soft.sum():.4f}；σ=1.0 時 {wider.sum():.4f}")
+
+
+@check("bnd_target_sigma>0 真的改變邊界損失（且方向損失不變）")
+def check_sigma_changes_loss():
+    params, X, y_dir, y_bnd, mask = _grad_problem(seed=43)
+    bce_only = {"model": {"bnd_weight": 0.3}}
+    soft_only = {"model": {"bnd_weight": 0.3, "bnd_target_sigma": 0.75}}
+    base, _ = loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=bce_only)
+    soft, _ = loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=soft_only)
+    assert np.isfinite(soft)
+    assert base != soft, f"σ=0.75 竟然沒改變 loss（{base!r}）"
+    # 方向頭的損失不該被 sigma 影響：bnd_weight=0 時兩者必須相同
+    d0, _ = loss_and_grads(
+        params, X, y_dir, y_bnd, mask, cfg={"model": {"bnd_weight": 0.0}}
+    )
+    d1, _ = loss_and_grads(
+        params, X, y_dir, y_bnd, mask,
+        cfg={"model": {"bnd_weight": 0.0, "bnd_target_sigma": 0.75}},
+    )
+    assert abs(d0 - d1) < 1e-12, (d0, d1)
+    print(f"      bnd 項：bce {base - d0:.6f} → 軟標籤 {soft - d1:.6f}")
+
+
+@check("tversky 梯度：中心差分相對誤差 < 1e-6")
+def check_tversky_gradients():
+    worst, worst_key, loss = _grad_worst(
+        {"model": {"bnd_loss": "tversky", "tversky_alpha": 0.3, "tversky_beta": 0.7}}
+    )
+    print(f"      tversky 最大相對誤差 {worst:.3e}（{worst_key}）")
+    assert worst < 1e-6, f"最大相對誤差 {worst:.3e}（{worst_key}）超過 1e-6"
+
+
+@check("tversky：β>α 讓漏切（FN）更痛，loss 落在 [0, bnd_weight]")
+def check_tversky_behaviour():
+    params, X, y_dir, y_bnd, mask = _grad_problem(seed=47, off_w_scale=0.0)
+    # bnd_b=-2 → sigmoid≈0.12，金標邊界幾乎全漏 → FN 主導
+    params["bnd_b"] = np.asarray([-2.0])
+    params["bnd_w"] = np.zeros_like(params["bnd_w"])
+    fn_heavy = dict(params)
+    hb = {"model": {"bnd_loss": "tversky", "bnd_weight": 1.0}}
+    loss_beta = loss_and_grads(
+        fn_heavy, X, y_dir, y_bnd, mask,
+        cfg={**hb, "model": {**hb["model"], "tversky_alpha": 0.3, "tversky_beta": 0.7}},
+    )[0]
+    loss_alpha = loss_and_grads(
+        fn_heavy, X, y_dir, y_bnd, mask,
+        cfg={**hb, "model": {**hb["model"], "tversky_alpha": 0.7, "tversky_beta": 0.3}},
+    )[0]
+    dir_only = loss_and_grads(
+        fn_heavy, X, y_dir, y_bnd, mask, cfg={"model": {"bnd_weight": 0.0}}
+    )[0]
+    tv_beta = loss_beta - dir_only
+    tv_alpha = loss_alpha - dir_only
+    assert 0.0 <= tv_beta <= 1.0 + 1e-9, f"tversky loss 超出 [0,1]：{tv_beta!r}"
+    assert tv_beta > tv_alpha, (
+        f"β=0.7 應該比 β=0.3 更痛（漏切懲罰更重）：{tv_beta!r} vs {tv_alpha!r}"
+    )
+    print(f"      漏切情境 tversky：β0.7={tv_beta:.4f} > β0.3={tv_alpha:.4f}")
+
+
+@check("bnd_local_feats：bnd_w 維度 2H+2F、forward/loss 形狀正確")
+def check_local_feats_shapes():
+    rng = np.random.default_rng(0)
+    feats, hid = 4, 6
+    plain = init_params(rng, feats, hidden=hid)
+    local_cfg = {"model": {"bnd_local_feats": True}}
+    local = init_params(rng, feats, hidden=hid, cfg=local_cfg)
+    assert plain["bnd_w"].shape == (2 * hid, 1), plain["bnd_w"].shape
+    assert local["bnd_w"].shape == (2 * hid + 2 * feats, 1), local["bnd_w"].shape
+    assert bnd_in_dim(hid, feats) == 2 * hid
+    assert bnd_in_dim(hid, feats, local_cfg) == 2 * hid + 2 * feats
+    assert set(local) == set(PARAM_KEYS)
+
+    X = rng.standard_normal((2, 9, feats)).astype(np.float32)
+    d_logits, b_logits = forward(local, X)
+    assert d_logits.shape == (2, 9, N_DIR), d_logits.shape
+    assert b_logits.shape == (2, 8), b_logits.shape
+    # T=1 也不能炸
+    assert forward(local, X[:, :1])[1].shape == (2, 0)
+    # loss / grads 形狀
+    y_dir = rng.integers(0, N_DIR, size=(2, 9)).astype(np.int64)
+    y_bnd = np.zeros((2, 8), dtype=np.float32)
+    y_bnd[:, 4] = 1.0
+    loss, grads = loss_and_grads(
+        local, X, y_dir, y_bnd, np.ones((2, 9), dtype=np.float32), cfg=local_cfg
+    )
+    assert np.isfinite(loss)
+    for key in PARAM_KEYS:
+        assert grads[key].shape == local[key].shape, key
+    print(f"      bnd_w：預設 {plain['bnd_w'].shape} → local {local['bnd_w'].shape}")
+
+
+@check("bnd_local_feats 梯度：中心差分相對誤差 < 1e-6")
+def check_local_feats_gradients():
+    cfg = {"model": {"bnd_local_feats": True}}
+    worst, worst_key, loss = _grad_worst(cfg)
+    print(f"      local feats 最大相對誤差 {worst:.3e}（{worst_key}）")
+    assert worst < 1e-6, f"最大相對誤差 {worst:.3e}（{worst_key}）超過 1e-6"
+
+
+@check("offset_targets：有號距離（前正後負）與越界遮罩正確")
+def check_offset_targets_semantics():
+    y = np.zeros((1, 9), dtype=np.float64)
+    y[0, 4] = 1.0
+    target, valid = offset_targets(y, 4)
+    assert np.array_equal(target[0], [4, 3, 2, 1, 0, -1, -2, -3, -4]), target
+    assert valid.all(), valid
+    target2, valid2 = offset_targets(y, 2)
+    assert np.array_equal(valid2[0], [False, False, True, True, True, True, True,
+                                     False, False]), valid2
+    assert np.all(target2[0][~valid2[0]] == 0.0), "無效 edge 的 target 必須是 0"
+    # 沒有金標的樣本：全部無效
+    none_t, none_v = offset_targets(np.zeros((1, 5)), 3)
+    assert not none_v.any() and np.all(none_t == 0.0)
+    # 兩個邊界：左右各取最近的
+    y2 = np.zeros((1, 6), dtype=np.float64)
+    y2[0, 1] = 1.0
+    y2[0, 4] = 1.0
+    t2, v2 = offset_targets(y2, 5)
+    assert np.array_equal(t2[0], [1, 0, -1, 1, 0, -1]), t2
+    assert v2.all()
+    print(f"      單邊界 target={target[0].tolist()}")
+
+
+@check("offset_aux 梯度：中心差分相對誤差 < 1e-6")
+def check_offset_aux_gradients():
+    worst, worst_key, loss = _grad_worst({"model": {"offset_aux_weight": 0.5}})
+    print(f"      offset aux 最大相對誤差 {worst:.3e}（{worst_key}）")
+    assert worst < 1e-6, f"最大相對誤差 {worst:.3e}（{worst_key}）超過 1e-6"
+
+
+@check("offset_aux_weight=0：loss 不變、off_* 梯度為 0；>0 時 loss 變大")
+def check_offset_aux_off_is_noop():
+    params, X, y_dir, y_bnd, mask = _grad_problem(seed=53)
+    base, base_grads = loss_and_grads(params, X, y_dir, y_bnd, mask)
+    zero, zero_grads = loss_and_grads(
+        params, X, y_dir, y_bnd, mask, cfg={"model": {"offset_aux_weight": 0.0}}
+    )
+    assert abs(base - zero) < 1e-12, (base, zero)
+    assert np.all(zero_grads["off_w"] == 0.0), "offset 關閉時 off_w 梯度必須是 0"
+    assert np.all(zero_grads["off_b"] == 0.0), "offset 關閉時 off_b 梯度必須是 0"
+    on, on_grads = loss_and_grads(
+        params, X, y_dir, y_bnd, mask, cfg={"model": {"offset_aux_weight": 0.5}}
+    )
+    assert on > base, f"開啟輔助頭後 loss 應變大：{base!r} → {on!r}"
+    assert np.any(on_grads["off_w"] != 0.0), "開啟輔助頭後 off_w 必須有梯度"
+    # offset_max 太小 → 全部 edge 被遮罩 → 輔助項為 0
+    tiny, tiny_grads = loss_and_grads(
+        params, X, y_dir, y_bnd, mask,
+        cfg={"model": {"offset_aux_weight": 0.5, "offset_max": 0}},
+    )
+    assert abs(tiny - base) < 1e-12, (tiny, base)
+    assert np.all(tiny_grads["off_w"] == 0.0), "offset_max=0 時 off_w 梯度必須是 0"
+    print(f"      loss：關閉 {base:.6f} → 開啟 {on:.6f}")
+
+
+@check("舊 npz 相容：沒有 off_w/off_b、沒有 meta_*，load_params 補 0 且能 forward")
+def check_legacy_npz_compat():
+    rng = np.random.default_rng(61)
+    feats, hid = 5, 7
+    params = init_params(rng, feats, hidden=hid)
+    legacy = {key: value for key, value in params.items() if not key.startswith("off_")}
+    assert "off_w" not in legacy and "off_b" not in legacy
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "legacy.npz"
+        np.savez_compressed(path, **{k: np.asarray(v) for k, v in legacy.items()})
+        loaded = load_params(path)
+    assert set(loaded) == set(PARAM_KEYS), sorted(set(loaded) ^ set(PARAM_KEYS))
+    assert loaded["off_w"].shape == (2 * hid, 1), loaded["off_w"].shape
+    assert loaded["off_b"].shape == (1,)
+    assert np.all(loaded["off_w"] == 0.0), "舊檔補的輔助頭應全為 0"
+    assert loaded["off_w"].dtype == np.float32
+    for key in PARAM_KEYS:
+        assert loaded[key].dtype == np.float32, key
+    X = rng.standard_normal((2, 16, feats)).astype(np.float32)
+    d_logits, b_logits = forward(loaded, X)
+    assert d_logits.shape == (2, 16, N_DIR) and b_logits.shape == (2, 15)
+    for key in ("bnd_w", "c1_w", "res_w"):
+        assert np.array_equal(loaded[key], legacy[key]), f"{key} 舊值被改了"
+    # 新檔存回來：帶 meta_*，但載入時被忽略
+    with tempfile.TemporaryDirectory() as tmp:
+        path = save_params(loaded, Path(tmp) / "roundtrip")
+        with np.load(path) as data:
+            names = set(data.files)
+        assert "meta_bnd_in_dim" in names and "meta_bnd_local_feats" in names, names
+        again = load_params(path)
+    assert set(again) == set(PARAM_KEYS), sorted(set(again) ^ set(PARAM_KEYS))
+    assert np.array_equal(again["bnd_w"], loaded["bnd_w"])
+    print(f"      舊檔載入：{len(loaded)} 個 key、off_w{loaded['off_w'].shape} 補 0")
+
+
+@check("train_loop 把新 cfg 傳到 init_params 與 loss（local feats + 軟標籤 + 輔助頭）")
+def check_train_loop_new_cfg_plumbing():
+    ds = _make_ds(n=6, t=20, f=8, seed=71)
+    tcfg = _cfg_train_cfg()  # hidden=8
+    cfg = {
+        "model": {
+            "bnd_local_feats": True,
+            "bnd_target_sigma": 0.75,
+            "offset_aux_weight": 0.1,
+            "bnd_weight": 0.1,
+        }
+    }
+    result = train_loop(ds, tcfg, allow_training=True, log=_quiet, max_steps=2, cfg=cfg)
+    assert result["n_steps"] == 2, result["n_steps"]
+    params = result["params"]
+    assert set(params) == set(PARAM_KEYS)
+    assert params["bnd_w"].shape == (2 * 8 + 2 * 8, 1), params["bnd_w"].shape
+    assert params["off_w"].shape == (2 * 8, 1), params["off_w"].shape
+    for key, arr in params.items():
+        assert np.all(np.isfinite(arr)), f"{key} 出現 NaN/Inf"
+        assert arr.dtype == np.float32, f"{key} dtype={arr.dtype}"
+    # 同一組資料、關掉全部新選項 → bnd_w 回到 2H（預設行為沒被改）
+    plain = train_loop(
+        ds, tcfg, allow_training=True, log=_quiet, max_steps=2, cfg={"model": {}}
+    )
+    assert plain["params"]["bnd_w"].shape == (2 * 8, 1), plain["params"]["bnd_w"].shape
+    print(
+        f"      local bnd_w={params['bnd_w'].shape}，預設 bnd_w="
+        f"{plain['params']['bnd_w'].shape}"
     )
 
 

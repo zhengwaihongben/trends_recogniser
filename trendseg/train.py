@@ -199,7 +199,11 @@ def train_loop(
         log: 記錄函式（預設 print；測試傳 no-op）。
         max_steps: 最多幾個 optimizer step（None=不做限制）。
         cfg: 設定 dict；往下傳給 loss，讓 ``[model].bnd_weight``／
-            ``[model].class_weight`` 真的生效（``None`` → 用模型內建預設）。
+            ``[model].class_weight`` 真的生效（``None`` → 用模型內建預設）；
+            同時傳給 ``init_params``，讓 ``[model].bnd_local_feats`` 決定
+            ``bnd_w`` 的寬度。其餘 ``[model].bnd_target_sigma``、
+            ``[model].bnd_loss``（tversky 與 α/β）、``[model].offset_aux_weight``
+            也都由 loss 讀取。
 
     Returns:
         ``{"history": [{"epoch","loss","steps"}, ...], "params": dict,
@@ -217,7 +221,7 @@ def train_loop(
         raise ValueError("資料集為空，無法訓練")
 
     rng = np.random.default_rng(int(tcfg.seed))
-    params = init_params(rng, feats, hidden=tcfg.hidden)
+    params = init_params(rng, feats, hidden=tcfg.hidden, cfg=cfg)
     optimizer = Adam(
         params,
         lr=tcfg.lr,
