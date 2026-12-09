@@ -771,5 +771,6 @@
    "config_default_boundary_weight": 0.15,
    "why": "bw 0.5→0.15：test 0.623→0.647、dev 0.642→0.682，段數比 0.69/0.74→0.89/0.87；test 最佳 0.15、dev 最佳 0.20。run_stage2.py 的 w1/w05 仍固定 1.0/0.5 以維持歷史可比。"
   }
- }
+ },
+ "superseded_note": "new_corpus 段的解碼重掃使用 σ=0 的 seed0 模型；σ=0.75 採用後 bw 0.15 的官方 test 為 0.676（三 seed 平均，見 docs/stage2_results.json）。"
 }

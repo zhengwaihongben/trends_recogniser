@@ -176,7 +176,7 @@ data/labelled/<fund>_<start>_<end>.csv   ← 人工標注（段：start, end, la
 | `hidden` | `64` | 三層卷積的隱藏寬度 `H`（同時決定 `bnd_w` 的輸入寬 `2H`）。2026-12-09 起預設改為與設定 D 一致。 |
 | `class_weight` | `[1.0, 1.0, 1.0]` | `up`/`down`/`range` 的交叉熵倍率（純倍率，不是類別頻率重加權）；除數仍是未加權有效日數。 |
 | `bnd_weight` | `0.1` | 邊界 BCE 相對方向 CE 的權重。2026-12-09 掃描 0.0–0.8 後由 0.3 改為 0.1（`docs/stage2_bnd_sweep.md`）。 |
-| `bnd_target_sigma` | `0.0` | >0 時把金標邊界換成高斯軟標籤（σ 以 edge 索引為單位；建議 0.75~1.0）。`0.0`＝現行硬標籤。實驗：σ=0.75 在 dev／test 兩個種子都 +0.010~0.015，但幅度貼近雜訊門檻，**尚未採用**（`docs/bnd_experiment.md`）。 |
+| `bnd_target_sigma` | `0.75` | >0 時把金標邊界換成高斯軟標籤（σ 以 edge 索引為單位）。**2026-12-09 起預設 0.75**：3 個官方種子重訓後 test w05 0.637→0.670、bw 0.15 0.654→0.676，train−test gap 0.19→0.15（`docs/bnd_experiment.md`）。`0.0` 可回到舊的硬標籤行為。 |
 | `bnd_loss` | `"bce"` | `"bce"`（預設）或 `"tversky"`；Tversky `= 1 - TP/(TP + α·FP + β·FN)`。實驗顯示 `α=0.3/β=0.7` 換到 recall +0.089，但 precision −0.08、F1 雜訊級、段數比 1.09（過切），**預設不用**。 |
 | `tversky_alpha`／`tversky_beta` | `0.3`／`0.7` | 只在 `bnd_loss="tversky"` 時有意義（FP／FN 權重；β>α 壓「該切沒切」）。 |
 | `bnd_local_feats` | `false` | `true` 時邊界頭多接 `X[t+1]-X[t]` 與 `X[t]-X[t-1]`（`bnd_w` 由 `2H` 變 `2H+2F`）。實驗：單用或配 σ0.75 都只有 +0.004，**預設關**。 |

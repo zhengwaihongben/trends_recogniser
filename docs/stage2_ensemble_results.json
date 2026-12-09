@@ -529,5 +529,6 @@
     }
    }
   }
- }
+ },
+ "superseded_note": "σ=0（bnd_target_sigma=0.0）時期的 3-seed 量測；σ=0.75 於 2026-12-09 採用後，官方數字見 docs/stage2_results.json 的 decode_015（test 0.676 / dev 0.654 / train 0.842）。"
 }
