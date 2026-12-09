@@ -66,6 +66,7 @@ _DEFAULT_RANGE_STAY_BONUS = 0.0
 _DEFAULT_BOUNDARY_WEIGHT = 1.0
 _DEFAULT_BOUNDARY_NORM = "none"
 _DEFAULT_REFINE_BAND = 0
+_DEFAULT_REFINE_SCORE = "norm"
 
 # 機率下限：log(0) 會變 -inf 把整條路徑毀掉，統一 clip 到這個值。
 _PROB_FLOOR = 1e-12
@@ -112,6 +113,22 @@ def _refine_band(cfg: dict | None) -> int:
     except (TypeError, ValueError):
         value = _DEFAULT_REFINE_BAND
     return max(0, value)
+
+
+def _refine_score(cfg: dict | None) -> str:
+    """refine 用哪個分數找峰值（`[decode].refine_score`；"norm" 或 "raw"）。
+
+    ``"norm"``（預設）＝ :func:`normalize_boundary_probs` 的輸出，行為與舊版
+    完全相同；``"raw"``＝未正規化的原始機率（只 clip 到 [0, 1]）。只影響
+    refine 的定位，DP 那一側永遠用正規化後的 ``bp``。
+    """
+    value = cfg_get(cfg, "decode", "refine_score", default=_DEFAULT_REFINE_SCORE)
+    mode = str(value if value is not None else _DEFAULT_REFINE_SCORE).strip().lower()
+    if mode in ("", "norm", "normalized"):
+        return "norm"
+    if mode in ("raw", "none", "off"):
+        return "raw"
+    raise ValueError(f"[decode].refine_score 只接受 'norm'/'raw'，收到 {mode!r}")
 
 
 def _boundary_norm(cfg: dict | None) -> str:
@@ -641,7 +658,10 @@ def decode_segments(
         `decode.switch_penalty`（預設 0.0）、`decode.range_stay_bonus`（預設 0.0）、
         `decode.boundary_weight`（預設 1.0）、`decode.boundary_norm`
         （預設 "none"；"percentile" 會先做逐窗分位數映射，見
-        :func:`normalize_boundary_probs`）。
+        :func:`normalize_boundary_probs`）、`decode.refine_band`
+        （預設 0＝關閉；>0 會在 DP 之後把切點移到 ±band 內的峰值）與
+        `decode.refine_score`（預設 "norm"＝用正規化後的機率找峰值；
+        "raw"＝用未正規化的原始機率，DP 不受影響）。
     boundary_probs
         可選 `(T-1,)`：每一天「是切點」的機率；給了就併入目標函式（見
         `_boundary_terms`）。權重 0 等於忽略。
@@ -673,7 +693,17 @@ def decode_segments(
             (pd.Timestamp(idx[i]), pd.Timestamp(idx[j]), LABEL_ORDER[lab])
             for i, j, lab in positions
         ]
-        return refine_boundaries(base, idx, bp, cfg, band=band)
+        if _refine_score(cfg) == "raw":
+            # DP 仍用正規化後的 bp（上面），只有 refine 換成原始機率。
+            # 為什麼：percentile 映射把最突出的 q_high 以上全壓成 1.0，窗內
+            # 同分時 refine 只能靠「離原切點最近」決勝，反而蓋掉真正的峰值
+            # 順序；原始機率保留窗內的細微高低，定位更準（診斷見 config.toml）。
+            refine_scores = np.clip(
+                np.asarray(boundary_probs, dtype=np.float64).ravel(), 0.0, 1.0
+            )
+        else:
+            refine_scores = bp
+        return refine_boundaries(base, idx, refine_scores, cfg, band=band)
 
     return [
         (pd.Timestamp(idx[i]), pd.Timestamp(idx[j]), LABEL_ORDER[lab])

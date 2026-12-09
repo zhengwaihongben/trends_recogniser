@@ -207,7 +207,8 @@ bp_norm = normalize_boundary_probs(boundary_probs, cfg)
 | `boundary_norm` | `"percentile"` | 邊界機率的正規化：`"none"`（原始值、舊行為）或 `"percentile"`（逐窗用 `boundary_norm_low`～`boundary_norm_high` 分位數線性映射到 0–1）。修好邊界頭後機率排序可信（test AUC 0.84）但絕對值偏小，這層讓 `boundary_weight` 真正影響切點。 |
 | `boundary_norm_low` / `boundary_norm_high` | `70` / `95` | `"percentile"` 的分位數上下界：只有最突出的 5% edge 吃滿 1、低於 70% 分位數的 edge 歸 0（避免過切）。 |
 | `boundary_norm_min_span` | `0.001` | `q_high - q_low` 小於此值時視為「這個窗口沒有可信峰值」，邊界項全關（防雜訊放大）。 |
-| `refine_band` | `4` | >0 時，DP 解出的切點會移到 ±`refine_band` 交易日內的 boundary 機率峰值（`postprocess.refine_boundaries`，在 `decode_segments` 內自動套用）；`0` 關閉。修好邊界頭後才有效：test 邊界 MAE 1.85、±1 日 66%（3 種子平均；參數掃描見 `docs/boundary_fix_results.md`）。 |
+| `refine_band` | `4` | >0 時，DP 解出的切點會移到 ±`refine_band` 交易日內的 boundary 機率峰值（`postprocess.refine_boundaries`，在 `decode_segments` 內自動套用）；`0` 關閉。修好邊界頭後才有效：test 邊界 MAE **1.73**、±1 日 **69.5%**（3 種子平均，`refine_score="raw"`；參數掃描見 `docs/boundary_fix_results.md`）。 |
+| `refine_score` | `"raw"` | refine 找峰時用哪一組機率：`"norm"`（DP 用的正規化值）或 `"raw"`（`boundary_probs` 原始值）。百分位正規化會壓縮峰值差異，raw 讓切點更貼極值；DP 的邊界項仍用正規化值（test 配對 MAE 1.847→1.726、±1 66%→69.5%）。 |
 
 > 補充：`decode.py` 另外會讀 `[decode].range_stay_bonus`（`range` 每多待一天的加分）。**已決議保留為未來旋鈕**（2026-12-06）：`config.toml` 現在有這個鍵，預設 `0.0`＝關閉；要調這個行為只改設定，程式不用動。
 
@@ -333,6 +334,7 @@ python -X utf8 tests/test_eval.py
 | 設定（seed0、percentile q70/q95 + bw 0.05） | test F1 | test MAE | test ±1 | dev F1 | dev MAE | dev ±1 |
 |---|---|---|---|---|---|---|
 | 無 refine | 0.666 | 2.22 | 49% | 0.621 | 2.51 | 43% |
-| refine band 3 | 0.656 | **1.78** | **66%** | 0.621 | **1.90** | **64%** |
+| refine band 3（正規化機率找峰） | 0.656 | 1.78 | 66% | 0.621 | 1.90 | 64% |
+| **refine band 4 + raw（現行）** | **0.651** | **1.73** | **69.5%** | **0.653** | **1.59** | **69.7%** |
 
-因此 **`refine_band=4` 已寫入 `config.toml` 並進推論路徑**（`decode_segments` 在有 `boundary_probs` 時自動套用）；`split_long_segments`、`temperature`、adaptive 沒有在修正後重測，維持不採用。三個修正後種子的正式分數：test F1 0.653 ± 0.008、邊界 MAE 1.85、±1 日 66%（`docs/boundary_fix_results.md`）。
+因此 **`refine_band=4`＋`refine_score="raw"` 已寫入 `config.toml` 並進推論路徑**（`decode_segments` 在有 `boundary_probs` 時自動套用；DP 仍用正規化機率，refine 在原始機率上找峰）；`split_long_segments`、`temperature`、adaptive 沒有在修正後重測，維持不採用。三個修正後種子的正式分數：test F1 0.651 ± 0.004、邊界 MAE 1.73、±1 日 69.5%，dev F1 0.653、MAE 1.59（`docs/boundary_fix_results.md`）。

@@ -537,6 +537,118 @@ def _refine_hook() -> None:
 
 
 # --------------------------------------------------------------------------- #
+# 19. [decode].refine_score：refine 改吃原始機率（DP 不受影響）
+# --------------------------------------------------------------------------- #
+def _refine_score_case():
+    """合成一個「norm 與 raw 會搬到不同切點」的窗口。
+
+    percentile 映射把 q95 以上全壓成 1.0，窗內兩個峰值同分時 refine 只能挑
+    「離原切點最近的」；原始機率則分得出 0.31 > 0.30，會挑真正較高的那個。
+    """
+    n = 200
+    idx = _index(n)
+    probs = np.zeros((n, 3), dtype=np.float64)
+    probs[:40, LABEL_ORDER.index("up")] = 1.0
+    probs[40:, LABEL_ORDER.index("down")] = 1.0
+    # 單調底噪（讓 q70/q95 落在離切點很遠的地方）＋兩個植入峰值：
+    # b=35（較高、離原切點 4 天）與 b=37（較低、離原切點 2 天）。
+    bp = np.linspace(0.001, 0.2, n - 1)
+    bp[35] = 0.31
+    bp[37] = 0.30
+    decode = {
+        "boundary_weight": 0.05,
+        "boundary_norm": "percentile",
+        "boundary_norm_low": 70,
+        "boundary_norm_high": 95,
+        "boundary_norm_min_span": 0.001,
+        "refine_band": 6,
+    }
+    base = {"scale": {"main": {"min_len": 10}}, "decode": decode}
+    return idx, probs, bp, base
+
+
+@check("refine_score_raw_differs_from_norm")
+def _refine_score_raw() -> None:
+    idx, probs, bp, base = _refine_score_case()
+    cfg_norm = {**base, "decode": {**base["decode"], "refine_score": "norm"}}
+    cfg_raw = {**base, "decode": {**base["decode"], "refine_score": "raw"}}
+
+    diff = decode_segments(probs, idx, cfg_raw, bp)
+    same = decode_segments(probs, idx, cfg_norm, bp)
+    assert diff != same, f"refine_score 沒有生效：兩者都是 {diff}"
+
+    starts_norm = [s for s, _e, _l in same]
+    starts_raw = [s for s, _e, _l in diff]
+    assert starts_raw[1] == idx[36], f"raw 應挑最高峰（新起點 36）：{starts_raw}"
+    assert starts_norm[1] == idx[38], f"norm 同分應挑最近（新起點 38）：{starts_norm}"
+
+    # norm 分支必須與「直接把正規化後的 bp 交給 refine_boundaries」等價
+    from trendseg.postprocess import refine_boundaries
+
+    plain = decode_segments(probs, idx, {**base, "decode": {**base["decode"],
+                                                            "refine_band": 0}}, bp)
+    bp_n = normalize_boundary_probs(bp, cfg_norm)
+    assert same == refine_boundaries(plain, idx, bp_n, cfg_norm, band=6)
+    # raw 分支則等於餵原始（clip 後）機率
+    assert diff == refine_boundaries(plain, idx, np.clip(bp, 0.0, 1.0), cfg_raw, band=6)
+
+    # 不合法的值要丟 ValueError（不要靜默退回預設）
+    try:
+        decode_segments(probs, idx, {**base, "decode": {**base["decode"],
+                                                        "refine_score": "zscore"}}, bp)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("refine_score 應只接受 norm/raw")
+
+
+@check("refine_score_default_is_norm")
+def _refine_score_default() -> None:
+    idx, probs, bp, base = _refine_score_case()
+    cfg_norm = {**base, "decode": {**base["decode"], "refine_score": "norm"}}
+    default = decode_segments(probs, idx, base, bp)  # 沒有 refine_score 鍵
+    assert default == decode_segments(probs, idx, cfg_norm, bp)
+    # 空 dict / None 也走預設（舊 config 相容）
+    assert decode_segments(probs, idx, {"decode": {}}, bp) == decode_segments(
+        probs, idx, {"decode": {"refine_score": "norm"}}, bp
+    )
+
+
+@check("refine_score_raw_keeps_dp_segment_count")
+def _refine_score_keeps_dp() -> None:
+    for seed in (3, 14, 25):
+        n = 120
+        idx = _index(n)
+        rng = np.random.default_rng(seed)
+        probs = rng.random((n, 3))
+        probs /= probs.sum(axis=1, keepdims=True)
+        bp = 0.001 + rng.random(n - 1) * 0.02
+        bp[rng.choice(n - 1, size=6, replace=False)] = 0.4
+        cfg_norm = {"scale": {"main": {"min_len": 10}},
+                    "decode": {"boundary_weight": 0.05,
+                               "boundary_norm": "percentile",
+                               "refine_band": 6, "refine_score": "norm"}}
+        cfg_raw = {**cfg_norm, "decode": {**cfg_norm["decode"],
+                                          "refine_score": "raw"}}
+        norm = decode_segments(probs, idx, cfg_norm, bp)
+        raw = decode_segments(probs, idx, cfg_raw, bp)
+        # refine 只搬切點：段數、標籤序列、覆蓋範圍都不變
+        assert len(raw) == len(norm), f"seed {seed} 段數被 refine_score 改變"
+        assert [s[2] for s in raw] == [s[2] for s in norm]
+        assert raw[0][0] == idx[0] and raw[-1][1] == idx[-1]
+        # refine_band=0 時 refine_score 完全不影響
+        off = {**cfg_raw, "decode": {**cfg_raw["decode"], "refine_band": 0}}
+        assert decode_segments(probs, idx, off, bp) == decode_segments(
+            probs, idx, {**cfg_norm, "decode": {**cfg_norm["decode"],
+                                                "refine_band": 0}}, bp
+        )
+        # boundary_probs=None 時照舊（走不到 refine）
+        assert decode_segments(probs, idx, cfg_raw) == decode_segments(
+            probs, idx, cfg_norm
+        )
+
+
+# --------------------------------------------------------------------------- #
 # 收集器
 # --------------------------------------------------------------------------- #
 def main() -> int:

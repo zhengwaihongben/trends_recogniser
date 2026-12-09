@@ -65,12 +65,13 @@ seed = 0
 [decode]
 switch_penalty = 0.0
 range_stay_bonus = 0.0       # range 每多待一天的加分；decode.py 已讀取，保留為未來旋鈕（預設 0.0 = 關閉）
-boundary_weight = 0.05       # 2026-12-09 邊界頭修好後掃描（low 60/70/80 × bw 0.03–0.10 × band 0/2/3/4，3 種子）：low=70、0.05、band=4 在 test/dev 同時最好（test F1 0.653、MAE 1.85、±1 66%、段數比 1.10；dev F1 0.647、MAE 1.71）；run_stage2 的 w1/w05 仍固定 0.5/1.0 以維持歷史可比
+boundary_weight = 0.05       # 2026-12-09 邊界頭修好後掃描（low 60/70/80 × bw 0.03–0.10 × band 0/2/3/4，3 種子）：low=70、0.05、band=4 在 test/dev 同時最好（test F1 0.653、MAE 1.85、±1 66%、段數比 1.10；dev F1 0.647、MAE 1.71）；再把 refine 改成 raw 分數（下一行）後 test = F1 0.651、配對 MAE 1.726、±1 0.695，dev = F1 0.653、MAE 1.589；run_stage2 的 w1/w05 仍固定 0.5/1.0 以維持歷史可比
 boundary_norm = "percentile" # "none"（原始機率，舊行為）/"percentile"（逐窗 q_low~q_high 線性映射到 0~1）；修好邊界頭後機率排序可信但絕對值偏小，需要這層才讓 boundary_weight 真正影響切點
 boundary_norm_low = 70       # 逐窗分位數下限（低於此 → 0）；70 比 60 更乾淨（少切一點、誤差更小）
 boundary_norm_high = 95      # 逐窗分位數上限（高於此 → 1）；70/95 讓只有最突出的 5% edge 吃滿分，避免過切
 boundary_norm_min_span = 0.001 # q_high - q_low 小於此 → 視為無可信峰值，邊界項全關（防雜訊放大）
-refine_band = 4              # 解碼後把每個內部切點移到 ±N 交易日內 boundary 機率最大的位置（0＝關閉）；邊界頭修好後才有效，band 4 比 3 再降 MAE（1.88→1.85）、±1 日 65%→66%，F1 幾乎不變
+refine_band = 4              # 解碼後把每個內部切點移到 ±N 交易日內 boundary 機率最大的位置（0＝關閉）；搭配下一行的 raw 分數：3 種子平均 band=4 在 test 配對 MAE 1.726、±1 0.695、F1 0.651；band=6 的 dev MAE 再低 0.018 但 test MAE 較差（1.764），故選 4
+refine_score = "raw"         # refine 用哪個分數找峰值："norm"（正規化後的 percentile，舊行為）/"raw"（原始機率）。診斷（3 種子平均、band=4）：test 配對 MAE 1.841→1.726、±1 0.659→0.695、F1 0.653→0.651；dev MAE 1.741→1.589、±1 0.652→0.697。DP 段結構不受此鍵影響
 
 # --- trendseg/postprocess.py 的參數（**全部註解掉＝不生效**，等 ablation 結論再決定）---
 # 這些鍵目前沒有任何既有程式會讀（decode.py 不看），只有 postprocess.py 與

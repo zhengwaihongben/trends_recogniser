@@ -27290,53 +27290,35 @@
     "boundary_norm_low": 70,
     "boundary_norm_high": 95,
     "boundary_weight": 0.05,
-    "refine_band": 4
+    "refine_band": 4,
+    "refine_score": "raw"
    },
    "seeds": [
     0,
     1,
     2
    ],
-   "summary": {
-    "test": {
-     "f1": {
-      "mean": 0.6526,
-      "std": 0.0078
-     },
-     "mae": {
-      "mean": 1.8468,
-      "std": 0.0285
-     },
-     "pm1": {
-      "mean": 0.6592,
-      "std": 0.0079
-     },
-     "count_ratio": {
-      "mean": 1.1049,
-      "std": 0.0496
-     }
-    },
-    "dev": {
-     "f1": {
-      "mean": 0.6473,
-      "std": 0.0222
-     },
-     "mae": {
-      "mean": 1.7097,
-      "std": 0.1312
-     },
-     "pm1": {
-      "mean": 0.6509,
-      "std": 0.018
-     },
-     "count_ratio": {
-      "mean": 1.1494,
-      "std": 0.0135
-     }
-    }
-   }
+   "test": {
+    "f1_mean": 0.6512,
+    "f1_std": 0.0035,
+    "mae_mean": 1.726,
+    "mae_std": 0.07,
+    "pm1_mean": 0.6947,
+    "honest_mae_mean": 4.775,
+    "count_ratio": 1.135
+   },
+   "dev": {
+    "f1_mean": 0.6526,
+    "f1_std": 0.0179,
+    "mae_mean": 1.589,
+    "mae_std": 0.219,
+    "pm1_mean": 0.697,
+    "honest_mae_mean": 4.844,
+    "count_ratio": 1.152
+   },
+   "note": "refine_score=raw＋band=4：相對前一版（norm、band4）test 配對 MAE 1.847→1.726、±1 0.659→0.695、F1 持平；dev F1 0.647→0.653、MAE 1.741→1.589。"
   },
-  "summary_note": "boundary_fix_results.json 的 summary 是「percentile + bw 0.06、無 refine」；final_deploy 才是目前 config.toml 的部署設定（再加 refine_band=3）。"
+  "summary_note": "部署解碼＝percentile(q70/q95) + bw 0.05 + refine_band 4 + refine_score raw；報告欄仍用 dir_boundary_w05（原始機率、bw 0.5）以維持與舊結果可比。"
  },
  "decode_015_superseded": {
   "note": "σ=0.75 但邊界頭尚未修正時的量測（boundary_norm 不存在、raw 邊界機率），保留作歷史對照。",
