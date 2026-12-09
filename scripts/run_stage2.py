@@ -14,6 +14,7 @@
     --hidden 32           # 隱藏維度（預設 32，覆寫 [model].hidden）
     --lr 0.001            # 學習率（預設照 config.toml [train].lr）
     --bnd-weight 0.3      # 邊界損失係數（預設照 config.toml [model].bnd_weight）
+--bnd-sigma 0.75      # 邊界目標高斯軟化 σ（預設照 [model].bnd_target_sigma）
     --weight-decay 0.0001 # weight decay（預設照 config.toml [train].weight_decay）
     --out docs/stage2_results.json
     --model-out artifacts/stage2_<mode>_seed<n>_params.npz
@@ -482,6 +483,12 @@ def main(argv=None) -> int:
         help="邊界損失係數；預設照 [model].bnd_weight",
     )
     parser.add_argument(
+        "--bnd-sigma",
+        type=float,
+        default=None,
+        help="邊界目標高斯軟化 σ；預設照 [model].bnd_target_sigma",
+    )
+    parser.add_argument(
         "--weight-decay",
         type=float,
         default=None,
@@ -500,6 +507,8 @@ def main(argv=None) -> int:
     cfg.setdefault("training", {})["zscore_mode"] = args.mode
     if args.bnd_weight is not None:
         cfg.setdefault("model", {})["bnd_weight"] = float(args.bnd_weight)
+    if args.bnd_sigma is not None:
+        cfg.setdefault("model", {})["bnd_target_sigma"] = float(args.bnd_sigma)
     if args.weight_decay is not None:
         cfg.setdefault("train", {})["weight_decay"] = float(args.weight_decay)
     mode, causal_lookback = zscore_settings(cfg)
@@ -515,11 +524,12 @@ def main(argv=None) -> int:
     tcfg.seed = int(args.seed)
     hidden = int(tcfg.hidden)
     bnd_weight = float(cfg_get(cfg, "model", "bnd_weight", default=0.3))
+    bnd_sigma = float(cfg_get(cfg, "model", "bnd_target_sigma", default=0.0))
 
     print(
         f"stage2 mode={mode} seed={tcfg.seed} epochs={tcfg.epochs} hidden={hidden} "
         f"lr={tcfg.lr} batch={tcfg.batch_size} wd={tcfg.weight_decay} "
-        f"bnd_weight={bnd_weight} patience={tcfg.patience} "
+        f"bnd_weight={bnd_weight} bnd_sigma={bnd_sigma} patience={tcfg.patience} "
         f"causal_lookback={causal_lookback}",
         flush=True,
     )

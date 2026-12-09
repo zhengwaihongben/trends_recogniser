@@ -445,6 +445,7 @@ def loss_and_grads(
     cfg=None,
     class_weight=None,
     bnd_weight=None,
+    bnd_mask=None,
 ) -> tuple[float, dict]:
     """計算損失與全部參數的解析梯度。
 
@@ -471,21 +472,29 @@ def loss_and_grads(
       **未加權的有效日數** ``sum(mask * valid)``。因為除數不含權重，
       ``class_weight`` 是純倍率：把某類權重加倍，該類對 loss 的貢獻就剛好加倍
       （不會被歸一化抵銷掉）。
-    * **bnd_bce**：逐日邊界 BCE（``y_bnd ∈ [0,1]``）。**固定選用「只算相鄰兩天
-      mask 平均 > 0 的位置」**，即 ``pair_mask = 0.5*(mask[t] + mask[t+1])``，
-      在 ``pair_mask > 0`` 的位置取未加權平均；全域都不合法時 bnd 項為 0。
-      （被 mask 掉的日子本身不貢獻方向損失，但仍參與相鄰邊界，因為邊界是
-      「兩天之間」的事件，需要隔壁那天的語境才成立。）
+    * **bnd_bce**：逐日邊界 BCE（``y_bnd ∈ [0,1]``）。有效性優先看 ``bnd_mask``
+      （逐 edge 的 0/1，來自 ``train_data.boundary_mask``：兩天都有標籤的
+      edge 才計 loss）；沒給 ``bnd_mask`` 時回退舊行為（相鄰兩天 mask 平均
+      > 0）。在有效 edge 上取未加權平均；全域都不合法時 bnd 項為 0。
+
+      **2026-12-09 修正**：舊版一律用 ``pair_mask = 0.5*(mask[t]+mask[t+1])``，
+      但 ``mask`` 的忽略帶（``[labeling].ignore_band_days``）把每個真邊界
+      兩側的日子都設成 0，於是所有正例 edge 都被排除，邊界頭只學到「永遠
+      不是邊界」（test AUC 0.466、機率塌到 2e-4）。傳 ``bnd_mask`` 才是正確
+      行為；不傳仍完全保留舊語意（給舊測試／外部呼叫相容）。
 
     Args:
         params: 參數 dict。
         X: (B,T,F)。
         y_dir: (B,T) int，0=up 1=down 2=range；負值代表忽略。
         y_bnd: (B,T-1) float，邊界機率標籤。
-        mask: (B,T) float，>0 才算有效日。
+        mask: (B,T) float，>0 才算有效日（方向 loss 用）。
         cfg: 設定 dict；讀 ``[model].class_weight``、``[model].bnd_weight``。
         class_weight: 長度 3 的權重；給了就蓋過 cfg。
         bnd_weight: 邊界損失係數；給了就蓋過 cfg。
+        bnd_mask: (B,T-1) float，>0 的 edge 才計邊界 loss；None=舊的
+            pair_mask 行為。訓練路徑（``train.batch_loss``）會傳資料集的
+            ``bnd_mask``。
 
     Returns:
         ``(loss: float, grads: dict)``；grads 的 key 與 params 完全一致、dtype 相同。
@@ -545,7 +554,15 @@ def loss_and_grads(
     # ---------------- 邊界頭：masked BCE 或 Tversky ----------------
     if length >= 2:
         pair_mask = 0.5 * (mask[:, :-1] + mask[:, 1:])
-        bvalid = pair_mask > 0
+        if bnd_mask is None:
+            bvalid = pair_mask > 0
+        else:
+            bm = np.asarray(bnd_mask, dtype=dtype)
+            if bm.shape != (batch, length - 1):
+                raise ValueError(
+                    f"bnd_mask 必須是 (B,T-1)={ (batch, length - 1) }，收到 {bm.shape}"
+                )
+            bvalid = bm > 0
         n_bnd = float(bvalid.sum())
     else:
         bvalid = np.zeros((batch, 0), dtype=bool)

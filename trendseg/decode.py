@@ -48,6 +48,7 @@ __all__ = [
     "decode_segments",
     "decode_labels",
     "segment_cost",
+    "normalize_boundary_probs",
 ]
 
 # 標籤順序是專案契約：0=up, 1=down, 2=range（機率矩陣的欄位順序也是這個）。
@@ -63,6 +64,8 @@ _DEFAULT_MIN_LEN = 10
 _DEFAULT_SWITCH_PENALTY = 0.0
 _DEFAULT_RANGE_STAY_BONUS = 0.0
 _DEFAULT_BOUNDARY_WEIGHT = 1.0
+_DEFAULT_BOUNDARY_NORM = "none"
+_DEFAULT_REFINE_BAND = 0
 
 # 機率下限：log(0) 會變 -inf 把整條路徑毀掉，統一 clip 到這個值。
 _PROB_FLOOR = 1e-12
@@ -100,6 +103,66 @@ def _range_stay_bonus(cfg: dict | None) -> float:
         )
     except (TypeError, ValueError):
         return _DEFAULT_RANGE_STAY_BONUS
+
+
+def _refine_band(cfg: dict | None) -> int:
+    """切點微調半徑（`[decode].refine_band`；0＝關閉＝純 DP）。"""
+    try:
+        value = int(cfg_get(cfg, "decode", "refine_band", default=_DEFAULT_REFINE_BAND))
+    except (TypeError, ValueError):
+        value = _DEFAULT_REFINE_BAND
+    return max(0, value)
+
+
+def _boundary_norm(cfg: dict | None) -> str:
+    """邊界機率的正規化方式（`[decode].boundary_norm`；"none" 或 "percentile"）。"""
+    value = cfg_get(cfg, "decode", "boundary_norm", default=_DEFAULT_BOUNDARY_NORM)
+    return str(value if value is not None else _DEFAULT_BOUNDARY_NORM).strip().lower()
+
+
+def normalize_boundary_probs(boundary_probs, cfg: dict | None = None):
+    """依 `[decode].boundary_norm` 轉換邊界機率（回傳 1D float64；None 原樣）。
+
+    ``"none"``（預設）：只 clip 到 [0, 1]，行為與舊版完全相同。
+    ``"percentile"``：用該窗口自己的分位數做線性映射
+    ``clip((p - q_low) / (q_high - q_low), 0, 1)``，分位數由
+    ``[decode].boundary_norm_low``／``boundary_norm_high`` 給（預設 50／90）；
+    ``q_high - q_low`` 小於 ``[decode].boundary_norm_min_span``（預設 1e-3）
+    時視為「這個窗口沒有可信峰值」，回全 0（避免把雜訊放大成切點）。
+
+    為什麼需要：修正邊界頭的 bug 之後，``boundary_probs`` 的**排序**很有用
+    （test AUC 0.84），但絕對值偏小（gold 邊界上平均只有 0.24），直接乘上
+    ``boundary_weight`` 等於每個切點都只有一點點加分，DP 幾乎不會因為它改
+    切點。逐窗分位數映射把「這個窗口裡相對突出的峰值」拉到 1，讓
+    ``boundary_weight`` 變成真正的「切點強度」旋鈕。全部同值（無可信峰值）
+    時回全 0，等於忽略邊界項。
+    """
+    if boundary_probs is None:
+        return None
+    arr = np.asarray(boundary_probs, dtype=np.float64).ravel()
+    arr = np.clip(arr, 0.0, 1.0)
+    mode = _boundary_norm(cfg)
+    if mode in ("", "none", "off", "raw"):
+        return arr
+    if mode != "percentile":
+        raise ValueError(
+            f"[decode].boundary_norm 只接受 'none'/'percentile'，收到 {mode!r}"
+        )
+    try:
+        low = float(cfg_get(cfg, "decode", "boundary_norm_low", default=50))
+        high = float(cfg_get(cfg, "decode", "boundary_norm_high", default=90))
+        min_span = float(cfg_get(cfg, "decode", "boundary_norm_min_span", default=1e-3))
+    except (TypeError, ValueError):
+        low, high, min_span = 50.0, 90.0, 1e-3
+    if not (0.0 <= low < high <= 100.0):
+        raise ValueError(
+            f"boundary_norm_low/high 必須 0 <= low < high <= 100，收到 {low}/{high}"
+        )
+    q_lo, q_hi = np.percentile(arr, [low, high])
+    span = float(q_hi - q_lo)
+    if not np.isfinite(span) or span <= 0.0 or span < min_span:
+        return np.zeros_like(arr)
+    return np.clip((arr - q_lo) / span, 0.0, 1.0)
 
 
 def _boundary_weight(cfg: dict | None) -> float:
@@ -576,7 +639,9 @@ def decode_segments(
     cfg
         config dict。讀 `scale.main.min_len`（預設 10）、
         `decode.switch_penalty`（預設 0.0）、`decode.range_stay_bonus`（預設 0.0）、
-        `decode.boundary_weight`（預設 1.0）。
+        `decode.boundary_weight`（預設 1.0）、`decode.boundary_norm`
+        （預設 "none"；"percentile" 會先做逐窗分位數映射，見
+        :func:`normalize_boundary_probs`）。
     boundary_probs
         可選 `(T-1,)`：每一天「是切點」的機率；給了就併入目標函式（見
         `_boundary_terms`）。權重 0 等於忽略。
@@ -595,8 +660,21 @@ def decode_segments(
     penalty = _switch_penalty(cfg)
     range_bonus = _range_stay_bonus(cfg)
     weight = _boundary_weight(cfg)
-    cum_b, aw, right_adj = _boundary_terms(boundary_probs, total, weight)
+    bp = normalize_boundary_probs(boundary_probs, cfg)
+    cum_b, aw, right_adj = _boundary_terms(bp, total, weight)
     positions = _solve_dp(logp, min_len, penalty, range_bonus, cum_b, aw, right_adj)
+
+    band = _refine_band(cfg)
+    if band > 0 and bp is not None and len(positions) > 1:
+        # 延遲 import：postprocess 反過來依賴 decode，模組層 import 會循環。
+        from .postprocess import refine_boundaries
+
+        base = [
+            (pd.Timestamp(idx[i]), pd.Timestamp(idx[j]), LABEL_ORDER[lab])
+            for i, j, lab in positions
+        ]
+        return refine_boundaries(base, idx, bp, cfg, band=band)
+
     return [
         (pd.Timestamp(idx[i]), pd.Timestamp(idx[j]), LABEL_ORDER[lab])
         for i, j, lab in positions
@@ -642,7 +720,8 @@ def segment_cost(
     penalty = _switch_penalty(cfg)
     range_bonus = _range_stay_bonus(cfg)
     weight = _boundary_weight(cfg)
-    cum_b, aw, right_adj = _boundary_terms(boundary_probs, total, weight)
+    bp = normalize_boundary_probs(boundary_probs, cfg)
+    cum_b, aw, right_adj = _boundary_terms(bp, total, weight)
 
     if not segs:
         return _NEG_INF

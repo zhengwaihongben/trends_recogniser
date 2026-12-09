@@ -75,6 +75,7 @@ data/labelled/<fund>_<start>_<end>.csv   ← 人工標注（段：start, end, la
 | `day_label_array(nav_index, labels_df: pd.DataFrame, scale: str = "main") -> np.ndarray` | 標注段 → `(T,)` int64 逐日標籤，含頭含尾、空隙為 `-1`；超出 NAV index 的段忽略。 |
 | `boundary_target(day_labels: np.ndarray) -> np.ndarray` | 逐日標籤 → `(max(T-1, 0),)` float32 邊界目標；兩天都有標籤且不同才為 `1.0`。 |
 | `direction_mask(day_labels: np.ndarray, min_len: int, band_days: int) -> np.ndarray` | `(T,)` float32 方向 loss 遮罩：剔除短於 `min_len` 的段與邊界 ±`band_days` 的日子。 |
+| `boundary_mask(day_labels: np.ndarray) -> np.ndarray` | `(T-1,)` float32 邊界 loss 遮罩：兩天都有標籤的 edge 為 1。**刻意不含**忽略帶與最短段限制——真邊界天生落在方向忽略帶內，沿用 `direction_mask` 會把所有正例濾掉（2026-12-09 修正的 bug）。 |
 | `build_window(fund: str, start, end, cfg: dict \| None = None, scale: str = "main") -> dict` | 單一標注窗口 → 逐日特徵與標籤（含 `nav_index`、`truncated` 旗標）；`build_dataset` 用它組樣本。 |
 | `build_dataset(windows=None, cfg=None, window=None, stride=None, scale="main") -> dict` | 全部窗口 → 上方契約的 `ds`；讀不到或天數不足的窗口進 `meta["skipped"]`。 |
 | `save_dataset(ds: dict, path) -> Path` | 存 `.npz`（自動補副檔名），回傳實際路徑。 |
@@ -90,7 +91,7 @@ data/labelled/<fund>_<start>_<end>.csv   ← 人工標注（段：start, end, la
 | `init_params(rng, in_features, hidden=48, cfg=None) -> dict` | 初始化 11 個參數陣列（3 層 dilated Conv1d＋殘差＋兩個線性頭），回傳 dict。 |
 | `forward(params, X) -> tuple[np.ndarray, np.ndarray]` | `X (B,T,F)` → `(dir_logits (B,T,3), bnd_logits (B,T-1))`；`T=1` 時第二個是 `(B,0)`。 |
 | `softmax(logits) -> np.ndarray` | 沿最後一軸的數值穩定 softmax。 |
-| `loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=None, class_weight=None, bnd_weight=None) -> tuple[float, dict]` | 方向 CE（只看 `mask>0`）＋ `bnd_weight`×邊界 BCE，並回傳全部梯度。`cfg` 會讀四項升級鍵（σ 軟標籤、Tversky、local feats、offset aux），全部預設關＝與舊行為逐位相同。 |
+| `loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=None, class_weight=None, bnd_weight=None, bnd_mask=None) -> tuple[float, dict]` | 方向 CE（只看 `mask>0`）＋ `bnd_weight`×邊界 BCE，並回傳全部梯度。`bnd_mask` 決定哪些 edge 算邊界 loss（`None` 時回退舊的 `pair_mask` 行為）。`cfg` 會讀四項升級鍵（σ 軟標籤、Tversky、local feats、offset aux），全部預設關＝與舊行為逐位相同。 |
 | `soften_boundary_targets(y_bnd, mask, sigma) -> np.ndarray` | 金標邊界換成高斯軟標籤（多邊界取 max 後正規化）；`sigma<=0` 原樣回傳。 |
 | `bnd_head_dim(in_features, hidden, cfg=None) -> int` | 邊界頭輸入寬：預設 `2H`，`bnd_local_feats=true` 時 `2H+2F`；train 端用它對齊參數維度。 |
 | `param_norm(params) -> float` | 所有參數的 L2 norm（測試／監控用）。 |
@@ -130,7 +131,10 @@ data/labelled/<fund>_<start>_<end>.csv   ← 人工標注（段：start, end, la
 
 ```
 Σ_段 [ Σ_t log p[t, label] + range_stay_bonus·(段長，僅 range)
-        + boundary_weight·Σ_b 邊界對數似然 ] − switch_penalty·(段數 − 1)
+        + boundary_weight·Σ_b 邊界對數似然(bp_norm[b]) ] − switch_penalty·(段數 − 1)
+
+bp_norm = normalize_boundary_probs(boundary_probs, cfg)
+        # [decode].boundary_norm="none"：原值；"percentile"：逐窗 q_low~q_high 映射到 0~1
 ```
 
 轉移限制：相鄰段標籤必須不同；`up`/`down` 段長 ≥ `min_len`（預設 10）；`range` 無下限。
@@ -176,7 +180,7 @@ data/labelled/<fund>_<start>_<end>.csv   ← 人工標注（段：start, end, la
 | `hidden` | `64` | 三層卷積的隱藏寬度 `H`（同時決定 `bnd_w` 的輸入寬 `2H`）。2026-12-09 起預設改為與設定 D 一致。 |
 | `class_weight` | `[1.0, 1.0, 1.0]` | `up`/`down`/`range` 的交叉熵倍率（純倍率，不是類別頻率重加權）；除數仍是未加權有效日數。 |
 | `bnd_weight` | `0.1` | 邊界 BCE 相對方向 CE 的權重。2026-12-09 掃描 0.0–0.8 後由 0.3 改為 0.1（`docs/stage2_bnd_sweep.md`）。 |
-| `bnd_target_sigma` | `0.75` | >0 時把金標邊界換成高斯軟標籤（σ 以 edge 索引為單位）。**2026-12-09 起預設 0.75**：3 個官方種子重訓後 test w05 0.637→0.670、bw 0.15 0.654→0.676，train−test gap 0.19→0.15（`docs/bnd_experiment.md`）。`0.0` 可回到舊的硬標籤行為。 |
+| `bnd_target_sigma` | `0.75` | >0 時把金標邊界換成高斯軟標籤（σ 以 edge 索引為單位）。**2026-12-09 起預設 0.75**：3 個官方種子重訓後 test w05 0.637→0.670、bw 0.15 0.654→0.676，train−test gap 0.19→0.15（`docs/bnd_experiment.md`）；**這些 F1 是邊界頭 mask bug 修正前量測的**，修正後重訓見 §7(d) 與 `docs/boundary_fix_results.md`（部署解碼 test 0.650、邊界 MAE 1.88）。`0.0` 可回到舊的硬標籤行為。 |
 | `bnd_loss` | `"bce"` | `"bce"`（預設）或 `"tversky"`；Tversky `= 1 - TP/(TP + α·FP + β·FN)`。實驗顯示 `α=0.3/β=0.7` 換到 recall +0.089，但 precision −0.08、F1 雜訊級、段數比 1.09（過切），**預設不用**。 |
 | `tversky_alpha`／`tversky_beta` | `0.3`／`0.7` | 只在 `bnd_loss="tversky"` 時有意義（FP／FN 權重；β>α 壓「該切沒切」）。 |
 | `bnd_local_feats` | `false` | `true` 時邊界頭多接 `X[t+1]-X[t]` 與 `X[t]-X[t-1]`（`bnd_w` 由 `2H` 變 `2H+2F`）。實驗：單用或配 σ0.75 都只有 +0.004，**預設關**。 |
@@ -199,7 +203,11 @@ data/labelled/<fund>_<start>_<end>.csv   ← 人工標注（段：start, end, la
 | 鍵 | 預設 | 意義 |
 |---|---|---|
 | `switch_penalty` | `0.0` | 每個額外段落的懲罰，越大越傾向少段。 |
-| `boundary_weight` | `0.15` | 邊界機率項在 DP 目標裡的權重（只有傳入 `boundary_probs` 時才有效果）。2026-12-08 重掃後預設由 1.0 改為 0.15。 |
+| `boundary_weight` | `0.06` | 邊界機率項在 DP 目標裡的權重（只有傳入 `boundary_probs` 時才有效果）。2026-12-09 邊界頭修好後重掃，預設由 0.15 改為 0.06（`boundary_norm="percentile"` 下 test/dev 兼顧 F1 與邊界誤差）。 |
+| `boundary_norm` | `"percentile"` | 邊界機率的正規化：`"none"`（原始值、舊行為）或 `"percentile"`（逐窗用 `boundary_norm_low`～`boundary_norm_high` 分位數線性映射到 0–1）。修好邊界頭後機率排序可信（test AUC 0.84）但絕對值偏小，這層讓 `boundary_weight` 真正影響切點。 |
+| `boundary_norm_low` / `boundary_norm_high` | `60` / `95` | `"percentile"` 的分位數上下界：只有最突出的 5% edge 吃滿 1、低於 60% 分位數的 edge 歸 0（避免過切）。 |
+| `boundary_norm_min_span` | `0.001` | `q_high - q_low` 小於此值時視為「這個窗口沒有可信峰值」，邊界項全關（防雜訊放大）。 |
+| `refine_band` | `3` | >0 時，DP 解出的切點會移到 ±`refine_band` 交易日內的 boundary 機率峰值（`postprocess.refine_boundaries`，在 `decode_segments` 內自動套用）；`0` 關閉。修好邊界頭後才有效：test 邊界 MAE 2.22→1.78、±1 日 49%→66%（`docs/boundary_fix_results.md`）。 |
 
 > 補充：`decode.py` 另外會讀 `[decode].range_stay_bonus`（`range` 每多待一天的加分）。**已決議保留為未來旋鈕**（2026-12-06）：`config.toml` 現在有這個鍵，預設 `0.0`＝關閉；要調這個行為只改設定，程式不用動。
 
@@ -273,6 +281,9 @@ python -X utf8 tests/test_eval.py
 **(c) 模型用純 numpy 手寫前後向，因為環境沒有 torch，且本階段只要架構。**
 `machine_learning` 環境只有 numpy／pandas／scipy／matplotlib／scikit-learn／akshare，沒有 `torch`。與其為此引入新依賴或半殘的 autograd，不如把 forward／backward 寫成可被數值梯度檢查驗證的顯式實作（最大相對誤差 6.4e-09），換來：零外部依賴、可完整單元測試、可精確控制 loss 語意（mask、class_weight、bnd_weight）。代價是沒有 GPU、沒有 dropout／optimizer 生態，模型規模必須維持很小——這在目前 2,097 個樣本的階段不是瓶頸。
 
+**(d) 邊界 loss 的有效性遮罩與方向 loss 的忽略帶必須分開。**
+2026-12-09 找到並修正一個沉默的 bug：`loss_and_grads` 舊版用 `0.5·(mask[:-1] + mask[1:])` 當邊界 loss 遮罩，而 `mask` 是 `direction_mask`（真邊界前後 `ignore_band_days=3` 天設 0）。真邊界 edge 的兩天都落在忽略帶內 → 遮罩全 0 → **所有正例被排除**，邊界頭只學到「永遠不是邊界」（實測 test AUC 0.466、預測機率均值 2.4e-4），解碼的邊界項因此形同虛設、邊界只能靠方向機率與視窗切分推出來。修法：`train_data.boundary_mask` 只要求兩天都有標籤，`model.loss_and_grads` 接受可選 `bnd_mask`（`None` 時保留舊行為以相容舊資料集）。修好後 test AUC 0.84、「切點平均機率 0.24 vs 非切點 0.07」。
+
 ---
 
 ## 8. 下一步（尚未開始，勿宣稱完成）
@@ -306,7 +317,7 @@ python -X utf8 tests/test_eval.py
 
 ## 10. 解碼後處理實驗（結論：不採用）
 
-`trendseg/postprocess.py`＋`scripts/tune_postprocess.py` 實作三個針對「邊界偏移」與「under-segmentation」的後處理，在 seed0 模型（`config` 預設 `boundary_weight=0.15`）上量測：
+`trendseg/postprocess.py`＋`scripts/tune_postprocess.py` 實作三個針對「邊界偏移」與「under-segmentation」的後處理，在 seed0 模型（當時 `config` 預設 `boundary_weight=0.15`；邊界頭 bug 修正前的模型）上量測：
 
 | 後處理 | dev micro F1 | test micro F1 | 結論 |
 |---|---|---|---|
@@ -316,3 +327,12 @@ python -X utf8 tests/test_eval.py
 | `adaptive_boundary_weight`（目標段密度 4.33 段/100 日） | 0.668 | 0.669（P 0.707／R 0.635、段數比 0.897、誤差 2.00、IoU 0.559） | 只 +0.006，且不如直接把 `boundary_weight` 降到 0.10（test 0.675） |
 
 根因：模型的 `boundary_probs` 平均只有 **1.84e-4**、p99 2.69e-3、最大 0.092——切點機率本身接近噪聲，後處理只是在噪聲上做啟發式。**因此不進 `config.toml` 預設、不進推論路徑**；模組保留為可重跑的實驗工具與負面證據（`docs/postprocess_results.json`／`.md`、`tests/test_postprocess.py` 43 checks）。
+
+**2026-12-09 補記（修正 mask bug 之後）**：上表的負面結論前提是邊界頭塌成常數。修好後 boundary 機率有排序資訊（test AUC 0.84），`refine_boundaries` 翻身：
+
+| 設定（seed0、percentile q60/q95 + bw 0.06） | test F1 | test MAE | test ±1 | dev F1 | dev MAE | dev ±1 |
+|---|---|---|---|---|---|---|
+| 無 refine | 0.666 | 2.22 | 49% | 0.621 | 2.51 | 43% |
+| refine band 3 | 0.656 | **1.78** | **66%** | 0.621 | **1.90** | **64%** |
+
+因此 **`refine_band=3` 已寫入 `config.toml` 並進推論路徑**（`decode_segments` 在有 `boundary_probs` 時自動套用）；`split_long_segments`、`temperature`、adaptive 沒有在修正後重測，維持不採用。三個修正後種子的正式分數：test F1 0.650 ± 0.007、邊界 MAE 1.88、±1 日 65%（`docs/boundary_fix_results.md`）。

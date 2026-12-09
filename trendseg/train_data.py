@@ -51,6 +51,7 @@ __all__ = [
     "zscore_settings",
     "day_label_array",
     "boundary_target",
+    "boundary_mask",
     "direction_mask",
     "build_window",
     "build_dataset",
@@ -86,7 +87,16 @@ _DEFAULT_ZSCORE_MODE = "slice"
 #: `[training].causal_lookback` 的保底值（= 一個訓練窗的長度）。
 _DEFAULT_CAUSAL_LOOKBACK = 250
 
-_NPZ_KEYS = ("X", "y_dir", "y_bnd", "mask", "fund", "window_key", "start_pos")
+_NPZ_KEYS = (
+    "X",
+    "y_dir",
+    "y_bnd",
+    "mask",
+    "bnd_mask",
+    "fund",
+    "window_key",
+    "start_pos",
+)
 
 
 # --------------------------------------------------------------------------- #
@@ -331,6 +341,26 @@ def boundary_target(day_labels: np.ndarray) -> np.ndarray:
     return change.astype(np.float32)
 
 
+def boundary_mask(day_labels: np.ndarray) -> np.ndarray:
+    """逐日標籤 → 邊界 loss 的有效 edge 遮罩，形狀 ``(max(T-1, 0),)``、float32。
+
+    位置 t 代表「第 t 天與第 t+1 天之間」：兩天都有標籤（``>= 0``）時為
+    1.0，否則 0.0。
+
+    **刻意不繼承 :func:`direction_mask` 的忽略帶／最短段限制**。那些是
+    「這一天的方向標籤可不可信」的規則；真正的段邊界恰好落在忽略帶內，
+    若拿方向遮罩當邊界 loss 的有效性，所有正例都會被濾掉，邊界頭只學到
+    「永遠不是邊界」。2026-12-09 就是這樣壞掉的：bnd loss 用
+    ``pair_mask = 0.5*(mask[t]+mask[t+1]) > 0``，而每個真邊界兩側的日子
+    都在忽略帶內（mask=0）→ 正例全滅，test AUC 0.466、機率塌到 2e-4。
+    """
+    y = np.asarray(day_labels, dtype=np.int64).ravel()
+    if y.shape[0] < 2:
+        return np.zeros(0, dtype=np.float32)
+    ok = (y[:-1] >= 0) & (y[1:] >= 0)
+    return ok.astype(np.float32)
+
+
 def direction_mask(day_labels: np.ndarray, min_len: int, band_days: int) -> np.ndarray:
     """逐日方向 loss 遮罩，形狀 ``(T,)``、dtype float32（1.0 可信／0.0 不計 loss）。
 
@@ -437,6 +467,7 @@ def build_window(
         "X": features(nav_df),
         "y_dir": y_dir,
         "y_bnd": boundary_target(y_dir),
+        "bnd_mask": boundary_mask(y_dir),
         "mask": direction_mask(y_dir, _min_len(cfg, scale), _band_days(cfg)),
         "truncated": bool(truncated),
     }
@@ -510,6 +541,7 @@ def build_dataset(
     xs: list[np.ndarray] = []
     y_dirs: list[np.ndarray] = []
     y_bnds: list[np.ndarray] = []
+    bnd_masks: list[np.ndarray] = []
     masks: list[np.ndarray] = []
     funds: list[str] = []
     keys: list[str] = []
@@ -541,6 +573,7 @@ def build_dataset(
             x_win = causal_zscore(x_win, causal_lookback)
         y_dir = win["y_dir"]
         y_bnd = win["y_bnd"]
+        bnd_mask = win["bnd_mask"]
         mask = win["mask"]
         fund_code = win["fund"]
 
@@ -556,6 +589,7 @@ def build_dataset(
                 xs.append(sl.astype(np.float32))
             y_dirs.append(np.ascontiguousarray(y_dir[a:b]))
             y_bnds.append(np.ascontiguousarray(y_bnd[a : b - 1]))
+            bnd_masks.append(np.ascontiguousarray(bnd_mask[a : b - 1]))
             masks.append(np.ascontiguousarray(mask[a:b]))
             funds.append(fund_code)
             keys.append(key)
@@ -576,6 +610,11 @@ def build_dataset(
         ),
         "y_bnd": (
             np.stack(y_bnds).astype(np.float32, copy=False)
+            if n
+            else np.zeros((0, max(w - 1, 0)), dtype=np.float32)
+        ),
+        "bnd_mask": (
+            np.stack(bnd_masks).astype(np.float32, copy=False)
             if n
             else np.zeros((0, max(w - 1, 0)), dtype=np.float32)
         ),

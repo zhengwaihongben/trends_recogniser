@@ -400,10 +400,12 @@ def _():
         raises(ValueError, lambda bad=bad: L.validate_boundary_weight(bad), "boundary_weight")
 
 
-@check("default_boundary_weight：讀 config 的 0.15")
+@check("default_boundary_weight：讀 config；空 cfg 回內建預設 0.06")
 def _():
-    assert L.default_boundary_weight(load_config()) == 0.15
-    assert L.default_boundary_weight({}) == 0.15
+    cfg = load_config()
+    expected = float(cfg["decode"]["boundary_weight"])
+    assert L.default_boundary_weight(cfg) == expected
+    assert L.default_boundary_weight({}) == 0.06
 
 
 @check("金標存在時：方向一致率是 0–1 的有限數")

@@ -29,6 +29,7 @@ from trendseg.decode import (
     decode_segments,
     labels_from_segments,
     min_len_violations,
+    normalize_boundary_probs,
     segment_cost,
     segments_from_labels,
 )
@@ -410,6 +411,129 @@ def _labels_match() -> None:
     labels = decode_labels(probs, idx, CFG)
     np.testing.assert_array_equal(labels, labels_from_segments(segs, idx))
     assert segments_from_labels(labels, idx) == segs
+
+
+
+# --------------------------------------------------------------------------- #
+# 16. boundary_norm：none 與 percentile 的機率轉換
+# --------------------------------------------------------------------------- #
+@check("boundary_norm_none_is_identity_clip")
+def _norm_none() -> None:
+    bp = np.array([0.0, 0.1, -0.5, 0.9, 1.4], dtype=np.float64)
+    out = normalize_boundary_probs(bp, {"decode": {"boundary_norm": "none"}})
+    np.testing.assert_allclose(out, [0.0, 0.1, 0.0, 0.9, 1.0])
+    # 沒給 cfg 時預設也是 none（舊行為）
+    np.testing.assert_allclose(normalize_boundary_probs(bp), [0.0, 0.1, 0.0, 0.9, 1.0])
+    # None 原樣傳回
+    assert normalize_boundary_probs(None) is None
+
+
+@check("boundary_norm_percentile_maps_quantiles")
+def _norm_percentile() -> None:
+    rng = np.random.default_rng(7)
+    bp = rng.random(200) * 0.05  # 全部很小的機率
+    cfg = {"decode": {"boundary_norm": "percentile",
+                      "boundary_norm_low": 50, "boundary_norm_high": 90}}
+    out = normalize_boundary_probs(bp, cfg)
+    assert out.shape == bp.shape
+    assert out.min() >= 0.0 and out.max() <= 1.0
+    q50, q90 = np.percentile(bp, [50, 90])
+    # 中位數以下 → 0、q90 以上 → 1
+    assert np.all(out[bp <= q50] == 0.0)
+    assert np.all(out[bp >= q90] >= 1.0 - 1e-12)
+    # 映射是單調的
+    order = np.argsort(bp)
+    assert np.all(np.diff(out[order]) >= -1e-12)
+    # 峰值仍是最突出者
+    assert out[np.argmax(bp)] == 1.0
+
+
+@check("boundary_norm_percentile_flat_window_is_zero")
+def _norm_flat() -> None:
+    flat = np.full(50, 0.0042)
+    cfg = {"decode": {"boundary_norm": "percentile"}}
+    out = normalize_boundary_probs(flat, cfg)
+    assert np.all(out == 0.0)
+    # 幾乎全同值（span 小於 min_span）也不該放大雜訊
+    tiny = np.array([0.001, 0.0010001, 0.0010002, 0.0010003])
+    out2 = normalize_boundary_probs(
+        tiny, {"decode": {"boundary_norm": "percentile", "boundary_norm_min_span": 1e-3}}
+    )
+    assert np.all(out2 == 0.0)
+
+
+@check("boundary_norm_rejects_unknown_mode_and_bad_quantiles")
+def _norm_errors() -> None:
+    bp = np.linspace(0.0, 0.2, 20)
+    for cfg in (
+        {"decode": {"boundary_norm": "zscore"}},
+        {"decode": {"boundary_norm": "percentile", "boundary_norm_low": 95,
+                    "boundary_norm_high": 50}},
+        {"decode": {"boundary_norm": "percentile", "boundary_norm_high": 101}},
+    ):
+        try:
+            normalize_boundary_probs(bp, cfg)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"應該丟 ValueError：{cfg}")
+
+
+# --------------------------------------------------------------------------- #
+# 17. segment_cost 與 decode_segments 用同一套正規化
+# --------------------------------------------------------------------------- #
+@check("segment_cost_matches_decode_under_percentile")
+def _norm_cost() -> None:
+    n = 60
+    idx = _index(n)
+    rng = np.random.default_rng(11)
+    probs = rng.random((n, 3))
+    probs /= probs.sum(axis=1, keepdims=True)
+    bp = 0.001 + rng.random(n - 1) * 0.02
+    bp[29] = 0.5
+    cfg = {"scale": {"main": {"min_len": 10}},
+           "decode": {"boundary_weight": 0.5, "boundary_norm": "percentile"}}
+    segs = decode_segments(probs, idx, cfg, bp)
+    best = segment_cost(probs, segs, idx, cfg, bp)
+    alt = segment_cost(probs, segs[:-1], idx, cfg, bp)
+    assert best >= alt, f"解碼結果不是最佳分段：{best} < {alt}"
+    # 正規化前後算出的分數必須不同（證明 segment_cost 真的有走同一條轉換）
+    cfg_raw = {"scale": {"main": {"min_len": 10}},
+               "decode": {"boundary_weight": 0.5, "boundary_norm": "none"}}
+    assert abs(segment_cost(probs, segs, idx, cfg, bp)
+               - segment_cost(probs, segs, idx, cfg_raw, bp)) > 1e-9
+
+
+# --------------------------------------------------------------------------- #
+# 18. [decode].refine_band：切點微調的掛鉤（與 postprocess 直接呼叫等價）
+# --------------------------------------------------------------------------- #
+@check("refine_band_hook_matches_postprocess")
+def _refine_hook() -> None:
+    from trendseg.postprocess import refine_boundaries
+
+    n = 80
+    idx = _index(n)
+    rng = np.random.default_rng(21)
+    probs = rng.random((n, 3))
+    probs /= probs.sum(axis=1, keepdims=True)
+    bp = 0.001 + rng.random(n - 1) * 0.02
+    bp[[19, 38, 57]] = [0.35, 0.5, 0.8]
+    base_cfg = {"scale": {"main": {"min_len": 10}},
+                "decode": {"boundary_weight": 0.06, "boundary_norm": "percentile",
+                           "boundary_norm_low": 60, "boundary_norm_high": 95}}
+    refine_cfg = {**base_cfg, "decode": {**base_cfg["decode"], "refine_band": 3}}
+
+    plain = decode_segments(probs, idx, base_cfg, bp)
+    hooked = decode_segments(probs, idx, refine_cfg, bp)
+    bp_n = normalize_boundary_probs(bp, refine_cfg)
+    expected = refine_boundaries(plain, idx, bp_n, refine_cfg, band=3)
+    assert hooked == expected, f"掛鉤結果不同：{hooked} vs {expected}"
+    # 掛鉤後仍是合法分段
+    assert not min_len_violations(hooked, refine_cfg)
+
+    # refine_band=0（或沒有這個鍵）＝完全等於純 DP
+    off_cfg = {**refine_cfg, "decode": {**refine_cfg["decode"], "refine_band": 0}}
+    assert decode_segments(probs, idx, off_cfg, bp) == plain
 
 
 # --------------------------------------------------------------------------- #

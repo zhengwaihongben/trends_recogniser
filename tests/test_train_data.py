@@ -314,6 +314,28 @@ def _():
     assert boundary_target(np.zeros(0, dtype=np.int64)).shape == (0,)
 
 
+@check("boundary_mask: 兩天都有標籤才有效，且保留忽略帶內的真邊界")
+def _():
+    from trendseg.train_data import boundary_mask, direction_mask
+
+    # 長段 0…0 → 1…1，邊界在 index 9/10
+    y = np.array([0] * 10 + [1] * 10, dtype=np.int64)
+    m = boundary_mask(y)
+    assert m.shape == (19,), m.shape
+    assert m.dtype == np.float32
+    assert m.tolist() == [1.0] * 19, "全段有標籤 → 每個 edge 都有效"
+
+    # 舊版 bug：方向遮罩的忽略帶把真邊界兩側都設 0，pair_mask 會濾掉正例。
+    dirm = direction_mask(y, min_len=5, band_days=3)
+    pair = 0.5 * (dirm[:-1] + dirm[1:])
+    assert m[9] == 1.0 and pair[9] == 0.0, f"真邊界 edge 9：mask={m[9]} pair={pair[9]}"
+
+    # -1 缺口：任一天沒標籤的 edge 無效
+    y2 = np.array([-1, 0, 0, -1, 2, 2], dtype=np.int64)
+    assert boundary_mask(y2).tolist() == [0.0, 1.0, 0.0, 0.0, 1.0]
+    assert boundary_mask(np.array([0], dtype=np.int64)).shape == (0,)
+
+
 # --------------------------------------------------------------------------- #
 # 5. direction_mask
 # --------------------------------------------------------------------------- #

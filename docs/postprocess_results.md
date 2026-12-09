@@ -107,3 +107,27 @@ prior_segments_per_100 = 4.33   # adaptive 的目標段密度（train gold 實�
 `adaptive` 不是 config 鍵而是一個呼叫方式：`decode_with_postprocess(..., adaptive=True)` 會在 0.05–0.50 的 grid 上每窗重解碼 10 次（實測 decode 本身是毫秒級，相對 `rs2.window_probs` 的推論成本可忽略）。
 
 執行時間：推論 1.1s、ablation 3.7s、合計 9.6s
+
+
+---
+
+## 6) 2026-12-09 補記：邊界頭 bug 修正後，refine 翻身
+
+這份文件的負面結論有一個前提：當時的邊界頭因為 mask bug **完全沒有學到邊界**
+（`boundary_probs` 均值 1.84e-4、test AUC 0.466），所以在噪聲上做 refine 當然
+變差。修正 mask bug 之後（見 `docs/boundary_fix_results.md`），同一個 refine
+在 seed0 模型上重測（`percentile(q60/q95)` + `boundary_weight=0.06`）：
+
+| 設定 | test F1 | test 邊界 MAE | test ±1 日 | dev F1 | dev MAE | dev ±1 |
+|---|---|---|---|---|---|---|
+| 無 refine | 0.666 | 2.22 | 49% | 0.621 | 2.51 | 43% |
+| refine band 1 | 0.662 | 2.02 | 60% | 0.609 | 2.24 | 51% |
+| refine band 2 | 0.652 | 1.88 | 63% | 0.609 | 2.11 | 60% |
+| **refine band 3** | 0.656 | **1.78** | **66%** | **0.621** | **1.90** | **64%** |
+
+三個種子平均（band 3）：test F1 0.650、MAE 1.88、±1 65%；dev F1 0.639、MAE 1.80、±1 64%。
+
+**結論改為：`refine_band=3` 已寫入 `config.toml` 並進推論路徑**
+（`trendseg.decode.decode_segments` 在有 `boundary_probs` 時自動套用）。
+`split` 與 `temperature`/`adaptive` 沒有重測，維持不採用；`refine` 有效的前提是
+`boundary_probs` 有資訊量，對舊的塌陷模型仍然無效。

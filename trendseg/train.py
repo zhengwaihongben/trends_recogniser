@@ -181,7 +181,10 @@ def batch_loss(params, ds, idx, cfg=None) -> tuple[float, dict]:
     y_dir = np.asarray(ds["y_dir"])[idx]
     y_bnd = np.asarray(ds["y_bnd"])[idx]
     mask = np.asarray(ds["mask"])[idx]
-    return loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=cfg)
+    bnd_mask = np.asarray(ds["bnd_mask"])[idx] if "bnd_mask" in ds else None
+    return loss_and_grads(
+        params, X, y_dir, y_bnd, mask, cfg=cfg, bnd_mask=bnd_mask
+    )
 
 
 # --------------------------------------------------------------------------- #

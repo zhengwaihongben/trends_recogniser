@@ -178,12 +178,12 @@ def _find_column(columns, aliases: tuple[str, ...]):
 
 
 def default_boundary_weight(cfg: dict | None = None) -> float:
-    """`cfg["decode"]["boundary_weight"]`；缺鍵或壞值時回 config 目前的預設 0.15。"""
+    """`cfg["decode"]["boundary_weight"]`；缺鍵或壞值時回 `0.06`（2026-12-09 起的部署預設）。"""
     try:
-        value = float(((cfg or {}).get("decode") or {}).get("boundary_weight", 0.15))
+        value = float(((cfg or {}).get("decode") or {}).get("boundary_weight", 0.06))
     except (TypeError, ValueError, AttributeError):
-        return 0.15
-    return value if math.isfinite(value) else 0.15
+        return 0.06
+    return value if math.isfinite(value) else 0.06
 
 
 def validate_boundary_weight(value) -> float:

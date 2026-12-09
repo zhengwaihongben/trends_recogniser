@@ -212,6 +212,61 @@ def check_mask_invariance():
 
 
 # --------------------------------------------------------------------------- #
+# 4b. bnd_mask：真邊界正例不得被方向忽略帶濾掉
+# --------------------------------------------------------------------------- #
+@check("bnd_mask：方向 mask 全關時，真邊界仍能計入邊界 loss")
+def check_bnd_mask_keeps_positives():
+    params, X, y_dir, _, _ = _small_problem(seed=57)
+    batch, length = y_dir.shape
+    mask = np.zeros((batch, length), dtype=np.float64)  # 舊 pair_mask 全關
+    y_bnd = np.zeros((batch, length - 1), dtype=np.float64)
+    y_bnd[:, 4] = 1.0  # 真邊界：第 4 與第 5 天之間（忽略帶內）
+
+    def bnd_term(**kw):
+        total, _ = loss_and_grads(params, X, y_dir, y_bnd, mask, bnd_weight=0.5, **kw)
+        base, _ = loss_and_grads(params, X, y_dir, y_bnd, mask, bnd_weight=0.0, **kw)
+        return total - base
+
+    only_edge = np.zeros_like(y_bnd)
+    only_edge[:, 4] = 1.0
+    old = bnd_term()  # 舊行為：pair_mask 把這條正例濾掉 → 0
+    new = bnd_term(bnd_mask=only_edge)
+    assert abs(old) <= 1e-12, f"舊 pair_mask 路徑應該完全濾掉正例，實際 {old:.3e}"
+    assert new > 1e-3, f"bnd_mask 沒把正例算進來：{new:.6f}"
+
+    zeros = bnd_term(bnd_mask=np.zeros_like(y_bnd))
+    assert abs(zeros) <= 1e-12, f"bnd_mask 全 0 時邊界項應為 0，實際 {zeros:.3e}"
+
+
+@check("batch_loss：會把資料集的 bnd_mask 傳進 loss")
+def check_batch_loss_passes_bnd_mask():
+    from trendseg.train import batch_loss
+
+    params, X, y_dir, _, _ = _small_problem(seed=59)
+    batch, length = y_dir.shape
+    ds = {
+        "X": X,
+        "y_dir": y_dir,
+        "y_bnd": np.zeros((batch, length - 1)),
+        "mask": np.ones((batch, length)),
+        "bnd_mask": np.zeros((batch, length - 1)),
+    }
+    ds["y_bnd"][:, 4] = 1.0
+    idx = np.arange(batch)
+    loss_off, _ = batch_loss(params, ds, idx, cfg={"model": {"bnd_weight": 0.5}})
+    ds["bnd_mask"][:, 4] = 1.0
+    loss_on, _ = batch_loss(params, ds, idx, cfg={"model": {"bnd_weight": 0.5}})
+    assert abs(loss_on - loss_off) > 1e-4, (
+        f"batch_loss 沒接 bnd_mask：全 0 {loss_off:.6f} vs 打開 {loss_on:.6f}"
+    )
+
+    # 舊資料集（沒有 bnd_mask 鍵）仍可跑，走 pair_mask 回退
+    del ds["bnd_mask"]
+    loss_fallback, _ = batch_loss(params, ds, idx, cfg={"model": {"bnd_weight": 0.5}})
+    assert np.isfinite(loss_fallback)
+
+
+# --------------------------------------------------------------------------- #
 # 5. class_weight
 # --------------------------------------------------------------------------- #
 @check("class_weight 改變 loss，且比例正確")
