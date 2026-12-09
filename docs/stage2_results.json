@@ -27595,5 +27595,79 @@
    }
   }
  },
- "decode_min_len_note": "本檔的 decode_015／deployment 數字是在 [scale.main].min_len=10 的解碼下限下量測；2026-12-09 起 config 改為 min_len=5，同三個模型的部署解碼分數改為 test 0.6647±0.0081、dev 0.6809±0.0131（docs/min_len5_decode_results.json）；Stage 2 訓練分數（dir_boundary_w05）不受影響。"
+ "decode_min_len_note": "本檔的 decode_015／deployment 數字是在 [scale.main].min_len=10 的解碼下限下量測；2026-12-09 起 config 改為 min_len=5，同三個模型的部署解碼分數改為 test 0.6647±0.0081、dev 0.6809±0.0131（docs/min_len5_decode_results.json）；Stage 2 訓練分數（dir_boundary_w05）不受影響。",
+ "mixed_corpus_20261210": {
+  "note": "2026-12-10 使用者補標 5 個窗口後重訓三個官方種子；官方 artifacts 即此版本。同語料、同部署解碼下與舊 σ 三種子對照見 docs/mixed_corpus_3seed.json。",
+  "corpus": {
+   "n_windows": 140,
+   "n_funds": 62
+  },
+  "decoded_with": {
+   "boundary_weight": 0.05,
+   "boundary_norm": "percentile",
+   "refine_band": 4,
+   "refine_score": "raw",
+   "merge_short_span": 5
+  },
+  "min_len": 5,
+  "summary": {
+   "current|test": {
+    "n_seeds": 3,
+    "f1_mean": 0.6306433273464916,
+    "f1_std": 0.007901724186935157,
+    "short_recall_mean": 0.3914378796501075,
+    "short_precision_mean": 0.4619737750172533
+   },
+   "current|dev": {
+    "n_seeds": 3,
+    "f1_mean": 0.6759104694396693,
+    "f1_std": 0.020271534526445173,
+    "short_recall_mean": 0.42289682539682544,
+    "short_precision_mean": 0.47690917107583775
+   },
+   "mixed|test": {
+    "n_seeds": 3,
+    "f1_mean": 0.6360175726546536,
+    "f1_std": 0.0045346852380562,
+    "short_recall_mean": 0.38711801725566125,
+    "short_precision_mean": 0.5230482882656795
+   },
+   "mixed|dev": {
+    "n_seeds": 3,
+    "f1_mean": 0.6798790669758411,
+    "f1_std": 0.01751936515593038,
+    "short_recall_mean": 0.4874206349206349,
+    "short_precision_mean": 0.518576505798728
+   }
+  },
+  "artifacts": [
+   "artifacts/stage2_slice_seed0_params.npz",
+   "artifacts/stage2_slice_seed1_params.npz",
+   "artifacts/stage2_slice_seed2_params.npz"
+  ]
+ },
+ "official_artifacts": {
+  "models": [
+   "artifacts/stage2_slice_seed0_params.npz",
+   "artifacts/stage2_slice_seed1_params.npz",
+   "artifacts/stage2_slice_seed2_params.npz"
+  ],
+  "corpus": "140 windows / 62 instruments / 3,384 segments（含 2026-12-10 補標 5 窗）",
+  "decode": {
+   "boundary_weight": 0.05,
+   "boundary_norm": "percentile",
+   "refine_band": 4,
+   "refine_score": "raw",
+   "merge_short_span": 5
+  },
+  "min_len": 5,
+  "scores": {
+   "test_f1_mean": 0.6360175726546536,
+   "test_f1_std": 0.0045346852380562,
+   "dev_f1_mean": 0.6798790669758411,
+   "test_short_precision": 0.5230482882656795,
+   "test_short_recall": 0.38711801725566125
+  },
+  "doc": "docs/mixed_corpus_3seed.json"
+ }
 }
