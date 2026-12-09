@@ -29,6 +29,18 @@ count 筆」，不是最前面。所以抓全歷史要用「往回翻頁」：
 `INDEX_NAMES`     專案代碼 → 中文名（UI / 列印用）
 `fetch_index_daily()`  回傳可直接寫檔的 3 欄表
 `normalize_key()`       `"sh000001"` / `"SH000001"` → `"SH000001"`
+`normalize_stock_key()` `"600519"` / `"sh600519"` → `"SH600519"`
+`stock_symbol()`        `"SH600519"` → `"sh600519"`
+`fetch_stock_daily()`   個股日線（**預設後復權 hfq**）
+
+個股與復權（重要）
+------------------
+同一支 `fqkline` 端點也給個股，但**復權方式不能亂用**：前復權 `qfq` 對高配息股
+會算出負價（實測 `sh600519` 2010-01-04 qfq 收盤 = −187.347），負價不能取對數；
+後復權 `hfq` 恆正（同一天 748.972）。所以個股一律預設 `hfq`，且任何 `NAV <= 0`
+都直接丟 `FetchError`，不寫半個檔。
+
+指數沒有分紅，`qfq` 就等於原始價，`fetch_index_daily()` 的預設行為維持不變。
 
 與 `trendseg/fetch.py` 的相容性
 ------------------------------
@@ -66,6 +78,13 @@ HEADERS = {
 MAX_COUNT = 640
 KLINE_TYPE = "day"
 ADJUST = "qfq"
+# 端點支援的復權方式；指數一律 qfq，個股預設 hfq（qfq 對高配息股會變負價）。
+ADJUSTS = ("qfq", "hfq")
+# 依復權方式決定回應要優先讀哪個欄位（`day` 是未復權，當 fallback）。
+_ADJUST_KEYS = {
+    "qfq": ("qfqday", "day"),
+    "hfq": ("hfqday", "day"),
+}
 # 翻頁之間的禮貌間隔（秒）
 PAGE_SLEEP_SECONDS = 0.3
 
@@ -103,12 +122,16 @@ __all__ = [
     "MAX_COUNT",
     "KLINE_TYPE",
     "ADJUST",
+    "ADJUSTS",
     "PAGE_SLEEP_SECONDS",
     "COLUMNS",
     "INDEXES",
     "INDEX_NAMES",
     "normalize_key",
+    "normalize_stock_key",
+    "stock_symbol",
     "fetch_index_daily",
+    "fetch_stock_daily",
 ]
 
 
@@ -125,6 +148,71 @@ def normalize_key(key: str) -> str:
             f"不支援的指數 {key!r}（可用：{' / '.join(INDEXES)}）"
         )
     return text
+
+
+def _check_adjust(adjust: str) -> str:
+    """正規化復權方式（去空白、轉小寫）；不合法丟 `FetchError`。"""
+    mode = str(adjust).strip().lower()
+    if mode not in ADJUSTS:
+        raise FetchError(
+            f"不支援的復權方式 {adjust!r}（可用 {' / '.join(ADJUSTS)}）"
+        )
+    return mode
+
+
+# 專案代碼的兩碼市場前綴；後面的位數長度固定，長度不對就當格式錯誤。
+_PREFIX_LENGTHS = {"SH": 6, "SZ": 6, "HK": 5}
+# 純 6 位數字代碼的第一碼決定市場（6/9 滬、0/2/3 深；其餘如上交所 B 股等不支援）。
+_DIGIT6_MARKET = {"6": "SH", "9": "SH", "0": "SZ", "2": "SZ", "3": "SZ"}
+
+
+def normalize_stock_key(code: str) -> str:
+    """把個股代碼正規化成大寫專案代碼：`"600519"` → `"SH600519"`。
+
+    可接受的寫法（大小寫不拘、允許前後空白）：
+
+    - 帶市場前綴：`"sh600519"` / `"SH600519"` / `"sz000001"` / `"hk00700"`
+    - 純 6 位數字（A 股）：開頭 6/9 → `SH`，開頭 0/2/3 → `SZ`
+    - 純 5 位數字（港股）：`HK`
+
+    其他格式（長度不對、未知前綴、非數字）丟 `FetchError`，訊息列出可接受格式。
+    """
+    text = str(code).strip().upper()
+    if not text:
+        raise FetchError("股票代碼不可為空")
+
+    for prefix, digits in _PREFIX_LENGTHS.items():
+        if not text.startswith(prefix) or len(text) == len(prefix):
+            continue
+        body = text[len(prefix):]
+        if body.isdigit() and len(body) == digits:
+            return f"{prefix}{body}"
+        raise FetchError(
+            f"股票代碼格式錯誤：{code!r}（{prefix} 需接 {digits} 位數字，"
+            f"例如 {'SH600519' if prefix == 'SH' else prefix + '0' * digits}）"
+        )
+
+    if text.isdigit():
+        if len(text) == 5:
+            return f"HK{text}"
+        if len(text) == 6:
+            market = _DIGIT6_MARKET.get(text[0])
+            if market is not None:
+                return f"{market}{text}"
+        raise FetchError(
+            f"股票代碼格式錯誤：{code!r}（6 位數字請以 6/9 開頭代表滬市、"
+            "0/2/3 開頭代表深市；5 位數字代表港股）"
+        )
+
+    raise FetchError(
+        f"股票代碼格式錯誤：{code!r}（可接受 600519 / sh600519 / SZ000001 / "
+        "000001 / 00700 / hk00700）"
+    )
+
+
+def stock_symbol(code: str) -> str:
+    """大寫專案代碼 → 騰訊 symbol：`"SH600519"` → `"sh600519"`。"""
+    return normalize_stock_key(code).lower()
 
 
 def _http_bytes(url: str, timeout: float = 20.0) -> bytes:
@@ -158,11 +246,13 @@ def _fmt_span(floor: date | None, ceiling: date | None) -> str:
     return f"{lo}..{hi}"
 
 
-def _build_url(symbol: str, floor: date | None, ceiling: date | None) -> str:
+def _build_url(
+    symbol: str, floor: date | None, ceiling: date | None, adjust: str = ADJUST
+) -> str:
     """組出一次請求的 URL（日期為空字串表示該端不限）。"""
     start_text = floor.isoformat() if floor is not None else ""
     end_text = ceiling.isoformat() if ceiling is not None else ""
-    param = f"{symbol},{KLINE_TYPE},{start_text},{end_text},{MAX_COUNT},{ADJUST}"
+    param = f"{symbol},{KLINE_TYPE},{start_text},{end_text},{MAX_COUNT},{adjust}"
     return f"{TENCENT_KLINE_URL}?{urllib.parse.urlencode({'param': param})}"
 
 
@@ -193,9 +283,15 @@ def _parse_day(text) -> date | None:
     return None
 
 
-def _extract_rows(payload: object, symbol: str, label: str) -> list[tuple[date, float]]:
+def _extract_rows(
+    payload: object,
+    symbol: str,
+    label: str,
+    keys: tuple[str, ...] = _ADJUST_KEYS[ADJUST],
+) -> list[tuple[date, float]]:
     """從一次回應抽出 `[(日期, 收盤價)]`（已按回傳順序）。
 
+    `keys` 是依序嘗試的欄位名（復權序列優先、未復權 `day` 當 fallback）。
     參數錯誤（`data:[]`、`msg:"param error"`）與查無資料都丟 `FetchError`；
     合法但「這一頁沒有資料」回空 list，由呼叫端決定是否停止翻頁。
     """
@@ -215,9 +311,16 @@ def _extract_rows(payload: object, symbol: str, label: str) -> list[tuple[date, 
         raise FetchError(
             f"{label}：回應裡沒有 {symbol} 的日線（msg={msg or '無'}）"
         )
-    raw_rows = entry.get("qfqday") or entry.get("day")
+    raw_rows = None
+    for key in keys:
+        candidate = entry.get(key)
+        if candidate is not None:
+            raw_rows = candidate
+            break
     if raw_rows is None:
-        raise FetchError(f"{label}：{symbol} 的回應缺少 day/qfqday 欄位")
+        raise FetchError(
+            f"{label}：{symbol} 的回應缺少 {'/'.join(keys)} 欄位"
+        )
     if not isinstance(raw_rows, list):
         raise FetchError(
             f"{label}：{symbol} 的日線不是陣列（實際 {type(raw_rows).__name__}）"
@@ -240,20 +343,29 @@ def _extract_rows(payload: object, symbol: str, label: str) -> list[tuple[date, 
     return out
 
 
-def _collect_pages(
-    key: str, floor: date | None, ceiling: date, timeout: float
+def _collect_series(
+    symbol: str,
+    label: str,
+    floor: date | None,
+    ceiling: date,
+    timeout: float,
+    *,
+    adjust: str = ADJUST,
+    keys: tuple[str, ...] = _ADJUST_KEYS[ADJUST],
 ) -> dict[date, float]:
-    """往回翻頁抓 `[floor, ceiling]` 的全部收盤價（同日取最後一筆）。"""
-    symbol, name = INDEXES[key]
-    label = f"指數 {key}（{name}）{_fmt_span(floor, ceiling)}"
+    """往回翻頁抓 `[floor, ceiling]` 的全部收盤價（同日取最後一筆）。
+
+    指數與個股共用；差異只在 `symbol`、訊息前綴（`label`）、復權方式與要讀的
+    欄位（`keys`）。
+    """
     collected: dict[date, float] = {}
     cursor_end = ceiling
     pages = 0
 
     while True:
-        url = _build_url(symbol, floor, cursor_end)
+        url = _build_url(symbol, floor, cursor_end, adjust)
         payload = _get_json(url, timeout, label)
-        rows = _extract_rows(payload, symbol, label)
+        rows = _extract_rows(payload, symbol, label, keys)
         if not rows:
             if pages == 0:
                 raise FetchError(f"{label}：查無日線資料")
@@ -277,7 +389,7 @@ def _collect_pages(
         if floor is not None and earliest <= floor:
             break  # 已摸到請求起日
         if len(rows) < MAX_COUNT:
-            break  # 回不滿一頁 → 已到該指數的資料起點
+            break  # 回不滿一頁 → 已到該代碼的資料起點
         next_end = earliest - timedelta(days=1)
         if next_end >= cursor_end:
             break  # 沒有進展，避免無限迴圈
@@ -289,40 +401,24 @@ def _collect_pages(
     return collected
 
 
-def fetch_index_daily(
-    key: str, start=None, end=None, *, timeout: float = 20.0
-) -> pd.DataFrame:
-    """抓指數 `[start, end]`（兩端含）的日線，回傳可直接寫檔的 3 欄表。
+def _collect_pages(
+    key: str,
+    floor: date | None,
+    ceiling: date,
+    timeout: float,
+    adjust: str = ADJUST,
+) -> dict[date, float]:
+    """往回翻頁抓指數 `[floor, ceiling]` 的全部收盤價（同日取最後一筆）。"""
+    symbol, name = INDEXES[key]
+    label = f"指數 {key}（{name}）{_fmt_span(floor, ceiling)}"
+    return _collect_series(
+        symbol, label, floor, ceiling, timeout,
+        adjust=adjust, keys=_ADJUST_KEYS[adjust],
+    )
 
-    Parameters
-    ----------
-    key
-        `INDEXES` 的 key，大小寫不拘（`"SH000001"` / `"sh000001"`）。
-    start, end
-        `YYYY-MM-DD` 或 `YYYYMMDD`；`None` 表示該端不限（`end=None` 到今天）。
-    timeout
-        單次 HTTP 逾時秒數。
 
-    Returns
-    -------
-    pd.DataFrame
-        columns: `Date`（`YYYY-MM-DD` 字串，與 `fetch_range()` 相同慣例）、
-        `NAV`（收盤價，4 位小數）、`DailyReturn`（`pct_change()*100` 四捨五入
-        4 位，第一列空字串）。日期升冪、同日去重（keep last）。
-
-    Raises
-    ------
-    FetchError
-        代碼不支援、日期格式錯 / start > end、參數錯誤（`data:[]`）、
-        查無資料、網路或 JSON 解析失敗。
-    """
-    code = normalize_key(key)
-    floor = _as_date(start, "開始日期")
-    ceiling = _as_date(end, "結束日期") or date.today()
-    if floor is not None and floor > ceiling:
-        raise FetchError(f"指數 {code}：開始日期 {floor} 晚於結束日期 {ceiling}")
-
-    collected = _collect_pages(code, floor, ceiling, timeout)
+def _nav_frame(collected: dict[date, float]) -> pd.DataFrame:
+    """`{日期: 收盤}` → 可直接寫檔的 3 欄表（日期升冪、NAV 4 位小數）。"""
     days = sorted(collected)
     na_v = pd.Series([float(collected[day]) for day in days], dtype="float")
     returns = (na_v.pct_change() * 100.0).round(4)
@@ -337,3 +433,112 @@ def fetch_index_daily(
             "DailyReturn": ret_values.to_numpy(),
         }
     )[list(COLUMNS)]
+
+
+def fetch_index_daily(
+    key: str, start=None, end=None, *, adjust: str = ADJUST, timeout: float = 20.0
+) -> pd.DataFrame:
+    """抓指數 `[start, end]`（兩端含）的日線，回傳可直接寫檔的 3 欄表。
+
+    Parameters
+    ----------
+    key
+        `INDEXES` 的 key，大小寫不拘（`"SH000001"` / `"sh000001"`）。
+    start, end
+        `YYYY-MM-DD` 或 `YYYYMMDD`；`None` 表示該端不限（`end=None` 到今天）。
+    adjust
+        `"qfq"`（預設，指數等同原始價）或 `"hfq"`；其他值丟 `FetchError`。
+    timeout
+        單次 HTTP 逾時秒數。
+
+    Returns
+    -------
+    pd.DataFrame
+        columns: `Date`（`YYYY-MM-DD` 字串，與 `fetch_range()` 相同慣例）、
+        `NAV`（收盤價，4 位小數）、`DailyReturn`（`pct_change()*100` 四捨五入
+        4 位，第一列空字串）。日期升冪、同日去重（keep last）。
+
+    Raises
+    ------
+    FetchError
+        代碼不支援、復權方式不合法、日期格式錯 / start > end、參數錯誤
+        （`data:[]`）、查無資料、網路或 JSON 解析失敗。
+    """
+    code = normalize_key(key)
+    mode = _check_adjust(adjust)
+    floor = _as_date(start, "開始日期")
+    ceiling = _as_date(end, "結束日期") or date.today()
+    if floor is not None and floor > ceiling:
+        raise FetchError(f"指數 {code}：開始日期 {floor} 晚於結束日期 {ceiling}")
+
+    collected = _collect_pages(code, floor, ceiling, timeout, mode)
+    return _nav_frame(collected)
+
+
+def fetch_stock_daily(
+    code: str,
+    *,
+    start: date | str | None = None,
+    end: date | str | None = None,
+    adjust: str = "hfq",
+    timeout: float = 20.0,
+) -> pd.DataFrame:
+    """抓 A 股／港股個股 `[start, end]`（兩端含）的日線（3 欄表）。
+
+    Parameters
+    ----------
+    code
+        任意可接受的寫法：`"600519"` / `"sh600519"` / `"000001"` / `"00700"`。
+    start, end
+        `YYYY-MM-DD` / `YYYYMMDD` / `date`；`None` 表示該端不限。
+    adjust
+        **預設 `"hfq"`（後復權）**。`qfq`（前復權）對高配息股會算出負價
+        （`sh600519` 2010-01-04 = −187.347），只在前復權真的合理時才用。
+    timeout
+        單次 HTTP 逾時秒數。
+
+    Returns
+    -------
+    pd.DataFrame
+        columns: `Date`（`YYYY-MM-DD` 字串）、`NAV`（收盤價，4 位小數）、
+        `DailyReturn`（`pct_change()*100` 四捨五入 4 位，第一列空字串）。
+        日期升冪、同日去重（keep last）。
+
+    Raises
+    ------
+    FetchError
+        代碼 / 復權方式 / 日期不合法、任何收盤價 `<= 0`（訊息點出 qfq 負價、
+        建議改 hfq）、資料不足 2 筆（訊息附實際取得的區間）、網路或解析失敗。
+    """
+    mode = _check_adjust(adjust)
+    key = normalize_stock_key(code)
+    symbol = key.lower()
+    floor = _as_date(start, "開始日期")
+    ceiling = _as_date(end, "結束日期") or date.today()
+    if floor is not None and floor > ceiling:
+        raise FetchError(f"股票 {key}：開始日期 {floor} 晚於結束日期 {ceiling}")
+
+    label = f"股票 {key}（{mode}）{_fmt_span(floor, ceiling)}"
+    collected = _collect_series(
+        symbol, label, floor, ceiling, timeout,
+        adjust=mode, keys=_ADJUST_KEYS[mode],
+    )
+
+    days = sorted(collected)
+    bad = [(day, collected[day]) for day in days if not collected[day] > 0]
+    if bad:
+        preview = "、".join(f"{day}={value:.4f}" for day, value in bad[:3])
+        raise FetchError(
+            f"{label}：有 {len(bad)} 筆收盤價 <= 0（{preview}…）。"
+            "前復權 qfq 對高配息股會出現負價、不能取對數；請改用 --adjust hfq（後復權）"
+        )
+    if len(days) < 2:
+        if days:
+            span = f"{days[0]}..{days[-1]}"
+        else:
+            span = "無資料"
+        raise FetchError(
+            f"{label}：只取得 {len(days)} 筆（{span}），不足 2 筆無法計算日報酬"
+        )
+
+    return _nav_frame(collected)

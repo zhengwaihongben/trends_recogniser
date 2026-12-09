@@ -1,0 +1,27 @@
+﻿code,name,adjust,start,end,rows,first_date,last_date,source,file,fetched_at
+SH600519,贵州茅台,hfq,2010-01-04,2012-12-31,723,2010-01-04,2012-12-31,tencent,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\600519_20100104_20121231.csv,2026-12-08T17:56:57+00:00
+US.AAPL,Apple Inc.,hfq,2010-01-04,2012-12-31,754,2010-01-04,2012-12-31,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\AAPL_20100104_20121231.csv,2026-12-08T18:14:44+00:00
+US.MSFT,Microsoft Corporation,hfq,2015-01-02,2017-12-29,755,2015-01-02,2017-12-29,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\MSFT_20150102_20171229.csv,2026-12-08T18:14:51+00:00
+US.SPY,State Street SPDR S&P 500 ETF Trust,hfq,2020-01-02,2022-12-30,756,2020-01-02,2022-12-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\SPY_20200102_20221230.csv,2026-12-08T18:15:01+00:00
+US.AAPL,Apple Inc.,hfq,2014-01-02,2015-12-31,504,2014-01-02,2015-12-31,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\AAPL_20140102_20151231.csv,2026-12-08T18:12:42+00:00
+US.MSFT,Microsoft Corporation,hfq,2010-01-04,2012-12-31,754,2010-01-04,2012-12-31,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\MSFT_20100104_20121231.csv,2026-12-08T18:14:45+00:00
+US.AMZN,"Amazon.com, Inc.",hfq,2010-01-04,2012-12-31,754,2010-01-04,2012-12-31,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\AMZN_20100104_20121231.csv,2026-12-08T18:14:45+00:00
+US.NVDA,NVIDIA Corporation,hfq,2010-01-04,2012-12-31,754,2010-01-04,2012-12-31,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\NVDA_20100104_20121231.csv,2026-12-08T18:14:46+00:00
+US.GOOGL,Alphabet Inc.,hfq,2010-01-04,2012-12-31,754,2010-01-04,2012-12-31,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\GOOGL_20100104_20121231.csv,2026-12-08T18:14:47+00:00
+US.TSLA,"Tesla, Inc.",hfq,2010-06-29,2012-12-31,632,2010-06-29,2012-12-31,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\TSLA_20100629_20121231.csv,2026-12-08T18:14:47+00:00
+US.SPY,State Street SPDR S&P 500 ETF Trust,hfq,2010-01-04,2012-12-31,754,2010-01-04,2012-12-31,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\SPY_20100104_20121231.csv,2026-12-08T18:14:48+00:00
+US.QQQ,Invesco QQQ Trust,hfq,2010-01-04,2012-12-31,754,2010-01-04,2012-12-31,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\QQQ_20100104_20121231.csv,2026-12-08T18:14:49+00:00
+US.AAPL,Apple Inc.,hfq,2015-01-02,2017-12-29,755,2015-01-02,2017-12-29,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\AAPL_20150102_20171229.csv,2026-12-08T18:14:51+00:00
+US.AMZN,"Amazon.com, Inc.",hfq,2015-01-02,2017-12-29,755,2015-01-02,2017-12-29,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\AMZN_20150102_20171229.csv,2026-12-08T18:14:52+00:00
+US.NVDA,NVIDIA Corporation,hfq,2015-01-02,2017-12-29,755,2015-01-02,2017-12-29,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\NVDA_20150102_20171229.csv,2026-12-08T18:14:52+00:00
+US.GOOGL,Alphabet Inc.,hfq,2015-01-02,2017-12-29,755,2015-01-02,2017-12-29,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\GOOGL_20150102_20171229.csv,2026-12-08T18:14:53+00:00
+US.TSLA,"Tesla, Inc.",hfq,2015-01-02,2017-12-29,755,2015-01-02,2017-12-29,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\TSLA_20150102_20171229.csv,2026-12-08T18:14:54+00:00
+US.SPY,State Street SPDR S&P 500 ETF Trust,hfq,2015-01-02,2017-12-29,755,2015-01-02,2017-12-29,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\SPY_20150102_20171229.csv,2026-12-08T18:14:54+00:00
+US.QQQ,Invesco QQQ Trust,hfq,2015-01-02,2017-12-29,755,2015-01-02,2017-12-29,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\QQQ_20150102_20171229.csv,2026-12-08T18:14:55+00:00
+US.AAPL,Apple Inc.,hfq,2020-01-02,2022-12-30,756,2020-01-02,2022-12-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\AAPL_20200102_20221230.csv,2026-12-08T18:14:57+00:00
+US.MSFT,Microsoft Corporation,hfq,2020-01-02,2022-12-30,756,2020-01-02,2022-12-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\MSFT_20200102_20221230.csv,2026-12-08T18:14:58+00:00
+US.AMZN,"Amazon.com, Inc.",hfq,2020-01-02,2022-12-30,756,2020-01-02,2022-12-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\AMZN_20200102_20221230.csv,2026-12-08T18:14:58+00:00
+US.NVDA,NVIDIA Corporation,hfq,2020-01-02,2022-12-30,756,2020-01-02,2022-12-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\NVDA_20200102_20221230.csv,2026-12-08T18:14:59+00:00
+US.GOOGL,Alphabet Inc.,hfq,2020-01-02,2022-12-30,756,2020-01-02,2022-12-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\GOOGL_20200102_20221230.csv,2026-12-08T18:14:59+00:00
+US.TSLA,"Tesla, Inc.",hfq,2020-01-02,2022-12-30,756,2020-01-02,2022-12-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\TSLA_20200102_20221230.csv,2026-12-08T18:15:00+00:00
+US.QQQ,Invesco QQQ Trust,hfq,2020-01-02,2022-12-30,756,2020-01-02,2022-12-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\QQQ_20200102_20221230.csv,2026-12-08T18:15:01+00:00
