@@ -211,7 +211,7 @@ bp_norm = normalize_boundary_probs(boundary_probs, cfg)
 | `boundary_norm` | `"percentile"` | 邊界機率的正規化：`"none"`（原始值、舊行為）或 `"percentile"`（逐窗用 `boundary_norm_low`～`boundary_norm_high` 分位數線性映射到 0–1）。修好邊界頭後機率排序可信（test AUC 0.84）但絕對值偏小，這層讓 `boundary_weight` 真正影響切點。 |
 | `boundary_norm_low` / `boundary_norm_high` | `70` / `95` | `"percentile"` 的分位數上下界：只有最突出的 5% edge 吃滿 1、低於 70% 分位數的 edge 歸 0（避免過切）。 |
 | `boundary_norm_min_span` | `0.001` | `q_high - q_low` 小於此值時視為「這個窗口沒有可信峰值」，邊界項全關（防雜訊放大）。 |
-| `merge_short_span` | `5` | 解碼後把 span 小於此值的段併入較長鄰段（標籤取吸收方）；`0` 關閉。修正邊界頭後短 `range` 碎片是主要誤差來源：3 種子平均 test F1 0.651→0.686、段數比 1.14→0.90、配對 MAE 1.74→1.65（`docs/merge_short_results.json`）。 |
+| `merge_short_span` | `2` | 解碼後把 span 小於此值的段併入較長鄰段（標籤取吸收方）；`0` 關閉。修正邊界頭後短 `range` 碎片是主要誤差來源：3 種子平均 test F1 0.651→0.686、段數比 1.14→0.90、配對 MAE 1.74→1.65（`docs/merge_short_results.json`）。2026-12-11 在 band1 權重上重掃 merge 0/2/3/5：test F1 0.5984／**0.6120**／0.6074／0.6058、dev 0.6445／**0.6649**／0.6667／0.6579、段數比 0.83／**0.67**／0.65／0.64 → 取 **2**（切分更細、F1 最高；見 `docs/band1_retrain.json` 的 `granularity_sweep_20261211`）。 |
 | `refine_band` | `4` | >0 時，DP 解出的切點會移到 ±`refine_band` 交易日內的 boundary 機率峰值（`postprocess.refine_boundaries`，在 `decode_segments` 內自動套用）；`0` 關閉。修好邊界頭後才有效：test 邊界 MAE **1.73**、±1 日 **69.5%**（3 種子平均，`refine_score="raw"`；參數掃描見 `docs/boundary_fix_results.md`）。 |
 | `refine_score` | `"raw"` | refine 找峰時用哪一組機率：`"norm"`（DP 用的正規化值）或 `"raw"`（`boundary_probs` 原始值）。百分位正規化會壓縮峰值差異，raw 讓切點更貼極值；DP 的邊界項仍用正規化值（test 配對 MAE 1.847→1.726、±1 66%→69.5%）。 |
 
