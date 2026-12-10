@@ -1,0 +1,32 @@
+{
+ "date": "2026-12-10",
+ "protocol": "seed0, hidden 64, 80 epochs, same dev/test (4/8 funds); train funds subset by md5 order; evaluated with deployed decode chain (bw 0.05, percentile q70/q95, refine band 4 raw, merge_short_span 5, min_len 5)",
+ "note": "single-seed measurements; per-window noise ~+-0.02, but test F1 is monotone in train funds (0.609 / 0.619 / 0.650), so data volume is still the binding constraint",
+ "points": [
+  {
+   "train_funds": 26,
+   "train_samples": 1003,
+   "test_f1": 0.6089,
+   "test_mae": 2.1478,
+   "test_pm1": 0.5318,
+   "dev_f1": 0.6069
+  },
+  {
+   "train_funds": 39,
+   "train_samples": 1441,
+   "test_f1": 0.6188,
+   "test_mae": 2.4817,
+   "test_pm1": 0.448,
+   "dev_f1": 0.6316
+  },
+  {
+   "train_funds": 52,
+   "train_samples": 1922,
+   "test_f1": 0.6497,
+   "test_mae": 1.73,
+   "test_pm1": 0.675,
+   "dev_f1": 0.6958
+  }
+ ],
+ "conclusion": "+33% train funds -> roughly +0.01..0.03 test F1; the steepest step is the last one, i.e. more labelled funds/windows still pay off. Priority remains coverage of 2018-2026 short (5-9 day) trends, which the corpus currently lacks entirely."
+}
