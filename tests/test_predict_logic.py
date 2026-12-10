@@ -843,6 +843,70 @@ def _():
     assert result["model_name"] == "one.npz"
 
 
+# --------------------------------------------------------------------------- #
+# 粒度模式（balanced / fine）
+# --------------------------------------------------------------------------- #
+@check("validate_granularity：只收 balanced / fine，預設 balanced")
+def _():
+    assert L.validate_granularity("fine") == L.GRANULARITY_FINE
+    assert L.validate_granularity(" BALANCED ") == L.GRANULARITY_BALANCED
+    assert L.validate_granularity(None) == L.GRANULARITY_BALANCED
+    raises(ValueError, lambda: L.validate_granularity("coarse"), contains="granularity")
+
+
+@check("predict_with_model(fine)：關掉短段合併、邊界權重至少 0.08，summary 有記錄")
+def _():
+    cfg = make_cfg()
+    cfg["decode"]["boundary_weight"] = 0.02
+    frame = make_df(n=120)
+    params = fake_stage2()
+    balanced = L.predict_with_model(frame, L.ENGINE_STAGE2, params, cfg, boundary_weight=0.02)
+    fine = L.predict_with_model(
+        frame, L.ENGINE_STAGE2, params, cfg, boundary_weight=0.02, granularity="fine"
+    )
+    assert balanced["summary"]["granularity"] == L.GRANULARITY_BALANCED
+    assert fine["summary"]["granularity"] == L.GRANULARITY_FINE
+    assert fine["summary"]["granularity_text"] == "細分"
+    assert fine["boundary_weight"] == 0.08
+    assert fine["summary"]["boundary_weight"] == 0.08
+    assert fine["summary"]["merge_short_span"] == 0
+    assert len(fine["segments"]) >= len(balanced["segments"])
+    # 同樣的機率、fine 的解碼 cfg 應該逐段一致（確認真的有套進去）
+    from trendseg.decode import decode_segments
+
+    decode_cfg = L._inference_cfg(cfg, 0.08, L.GRANULARITY_FINE)
+    expected = decode_segments(
+        balanced["dir_probs"], balanced["index"], decode_cfg,
+        boundary_probs=balanced["bnd_probs"],
+    )
+    assert [tuple(s) for s in expected] == [tuple(s) for s in fine["segments"]]
+
+
+@check("redecode(granularity=fine)：用同一份機率換粒度，段數不減")
+def _():
+    cfg = make_cfg()
+    frame = make_df(n=140)
+    params = fake_stage2()
+    base = L.predict_with_model(frame, L.ENGINE_STAGE2, params, cfg, boundary_weight=0.05)
+    fine = L.redecode(base, 0.05, granularity="fine")
+    assert fine["summary"]["granularity"] == L.GRANULARITY_FINE
+    assert fine["boundary_weight"] == 0.08
+    assert len(fine["segments"]) >= len(base["segments"])
+    back = L.redecode(fine, 0.05)
+    assert back["summary"]["granularity"] == L.GRANULARITY_BALANCED
+
+
+@check("fine 模式：使用者把權重調更高時不被壓回 0.08")
+def _():
+    cfg = make_cfg()
+    frame = make_df(n=90)
+    params = fake_stage2()
+    fine = L.predict_with_model(
+        frame, L.ENGINE_STAGE2, params, cfg, boundary_weight=0.30, granularity="fine"
+    )
+    assert fine["boundary_weight"] == 0.30
+
+
 if FAILED:
     print(f"\nFAILED ({len(FAILED)}/{TOTAL}): " + ", ".join(FAILED))
     sys.exit(1)

@@ -162,6 +162,18 @@ bp_norm = normalize_boundary_probs(boundary_probs, cfg)
 
 ## 3. `config.toml` 相關設定
 
+### 推論粒度：balanced / fine
+
+`merge_short_span` 與 `boundary_weight` 這兩個解碼參數決定「切得多細」。預設（`balanced`）把 span < 2 交易日的碎片段併掉，得到比較乾淨的段數；需要更細時 `tools/predict_logic.py` 提供 `granularity="fine"`：
+
+| 項目 | `balanced`（預設） | `fine` |
+| --- | --- | --- |
+| `merge_short_span` | 照 `config.toml`（2） | 強制 0（不合併短段） |
+| `boundary_weight` | 照使用者輸入／config（0.05） | `max(輸入, 0.08)` |
+| 段數（005223 / 001092） | 41 / 34 | 47 / 40 |
+
+入口：`predict_logic.infer(..., granularity="fine")`、`predict_logic.redecode(result, weight, granularity="fine")`、`scripts/predict_stage2.py --fine`、GUI「03 解碼」的勾選框。回傳的 `summary` 會帶 `granularity`／`granularity_text`／`merge_short_span`，GUI 的摘要行在 fine 時追加「細分模式」。`config.toml` 不變——細分只是單次推論的選擇，不會改動預設部署。
+
 ### `[training]`
 
 | 鍵 | 預設 | 意義 |

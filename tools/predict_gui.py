@@ -772,7 +772,7 @@ class PredictApp:
             bordercolor=LINE,
             lightcolor=LINE,
             darkcolor=LINE,
-            padding=(7, 5),
+            padding=(7, 4),
         )
         style.map(
             "TCombobox",
@@ -819,7 +819,7 @@ class PredictApp:
             lightcolor=LINE,
             darkcolor=LINE,
             arrowcolor=MUTED,
-            padding=(4, 4),
+            padding=(4, 3),
         )
         style.map("TSpinbox", bordercolor=[("focus", ACCENT)])
         style.configure(
@@ -907,6 +907,7 @@ class PredictApp:
         self.source_var = tk.StringVar(value=SOURCE_FUND)
         self.fetch_var = tk.BooleanVar(value=True)
         self.ensemble_var = tk.BooleanVar(value=False)
+        self.granularity_var = tk.BooleanVar(value=False)
         self.fund_var = tk.StringVar(value="001092")
         self.start_var = tk.StringVar(value="2019-12-01")
         self.end_var = tk.StringVar(value="2022-03-31")
@@ -1129,7 +1130,7 @@ class PredictApp:
         # 主要動作固定在底部；上方欄位放進可捲動的畫布，小視窗也不會把
         # 「開始推論」擠出畫面。footer 用 grid row 1 保留固定高度。
         footer = tk.Frame(sidebar, bg=PANEL)
-        footer.grid(row=1, column=0, sticky="ew", padx=20, pady=(5, 8))
+        footer.grid(row=1, column=0, sticky="ew", padx=20, pady=(3, 6))
         self.footer = footer
         self.infer_button = tk.Button(
             footer,
@@ -1184,7 +1185,7 @@ class PredictApp:
         self.export_button.configure(state="disabled", cursor="arrow")
 
         scroll_host = tk.Frame(sidebar, bg=PANEL)
-        scroll_host.grid(row=0, column=0, sticky="nsew", padx=(20, 8), pady=(5, 0))
+        scroll_host.grid(row=0, column=0, sticky="nsew", padx=(20, 8), pady=(2, 0))
         scroll_host.grid_rowconfigure(0, weight=1)
         scroll_host.grid_columnconfigure(0, weight=1)
         self.sidebar_canvas = tk.Canvas(
@@ -1234,7 +1235,7 @@ class PredictApp:
             variable=self.fetch_var,
             style="Source.TCheckbutton",
         )
-        self.fetch_check.pack(fill="x", pady=(3, 0))
+        self.fetch_check.pack(fill="x", pady=(2, 0))
         self._sync_fetch_check()
 
         self.source_holder = tk.Frame(content, bg=PANEL)
@@ -1301,7 +1302,7 @@ class PredictApp:
         ).pack(fill="x", pady=(3, 0))
 
         # ---- 02 模型 ---------------------------------------------------- #
-        tk.Frame(content, bg=LINE, height=1).pack(fill="x", pady=(4, 4))
+        tk.Frame(content, bg=LINE, height=1).pack(fill="x", pady=(2, 2))
         self._section_heading(content, "02", "推論模型")
         self.engine_combo = ttk.Combobox(
             content,
@@ -1317,7 +1318,7 @@ class PredictApp:
         # 3 種子平均只屬於 Stage 2：勾選後官方三個種子取代權重檔（見 `_request()`）。
         # 它和「權重檔」共用同一行標題，側欄高度不變，勾選時才把下面那列灰掉。
         weight_head = tk.Frame(content, bg=PANEL)
-        weight_head.pack(fill="x", pady=(5, 2))
+        weight_head.pack(fill="x", pady=(3, 2))
         tk.Label(
             weight_head,
             text="權重檔",
@@ -1356,15 +1357,24 @@ class PredictApp:
             justify="left",
             wraplength=190,
         )
-        self.model_path_label.pack(fill="x", padx=8, pady=7)
+        self.model_path_label.pack(fill="x", padx=8, pady=4)
         self.browse_button = self._small_button(path_row, "瀏覽", self._browse_model)
         # 勾選 3 種子平均時跟著權重欄一起灰掉，避免只灰一半。
         self.browse_button.configure(disabledforeground="#A8A29A")
         self.browse_button.grid(row=0, column=1, padx=(6, 0))
 
         # ---- 03 解碼 ---------------------------------------------------- #
-        tk.Frame(content, bg=LINE, height=1).pack(fill="x", pady=(4, 4))
+        tk.Frame(content, bg=LINE, height=1).pack(fill="x", pady=(3, 3))
         self._section_heading(content, "03", "解碼")
+        # 粒度模式：細分＝不併短段、邊界權重至少 0.08，段數更多。
+        # 放在權重列上方一行；側欄本來就可捲動，既有高度預算不動。
+        self.granularity_check = ttk.Checkbutton(
+            content,
+            text="細分模式（更多切點，短趨勢更敏感）",
+            variable=self.granularity_var,
+            style="Source.TCheckbutton",
+        )
+        self.granularity_check.pack(fill="x", pady=(0, 2))
         weight_row = tk.Frame(content, bg=PANEL)
         weight_row.pack(fill="x")
         tk.Label(
@@ -1389,7 +1399,7 @@ class PredictApp:
         self.redecode_button = self._small_button(
             content, "重新解碼（不重跑模型）", self._redecode
         )
-        self.redecode_button.pack(fill="x", pady=(3, 0), ipady=1)
+        self.redecode_button.pack(fill="x", pady=(2, 0))
         self._sync_ensemble_check()
         self._bind_sidebar_wheel(content)
 
@@ -1422,6 +1432,14 @@ class PredictApp:
         steps = -1 if event.delta > 0 else 1
         self.sidebar_canvas.yview_scroll(steps, "units")
         return "break"
+
+    def _on_meta_row_configure(self, event) -> None:
+        """meta 文字比可用寬度長時換行，避免尾端的權重／粒度被切掉。"""
+        width = max(200, int(event.width))
+        if width == self._meta_wrap_width:
+            return
+        self._meta_wrap_width = width
+        self.meta_label.configure(wraplength=width)
 
     # ------------------------------------------------------------------ #
     # 右側：摘要 / 圖 / 表
@@ -1511,7 +1529,8 @@ class PredictApp:
         meta_row = tk.Frame(workspace, bg=BG)
         meta_row.grid(row=2, column=0, sticky="ew", pady=(5, 6))
         meta_row.grid_columnconfigure(0, weight=1)
-        tk.Label(
+        self.meta_row = meta_row
+        self.meta_label = tk.Label(
             meta_row,
             textvariable=self.meta_var,
             bg=BG,
@@ -1519,7 +1538,11 @@ class PredictApp:
             font=(self.ui_font, 8),
             anchor="w",
             justify="left",
-        ).grid(row=0, column=0, sticky="w")
+        )
+        self.meta_label.grid(row=0, column=0, sticky="w")
+        # 窄視窗時 meta 會換行而不是被右緣切掉（細分模式會多一段註記）。
+        self._meta_wrap_width = 0
+        meta_row.bind("<Configure>", self._on_meta_row_configure, add="+")
 
         warning = tk.Label(
             workspace,
@@ -1833,6 +1856,14 @@ class PredictApp:
         """
         return bool(self.ensemble_var.get()) and self._selected_engine() == L.ENGINE_STAGE2
 
+    def _granularity_value(self) -> str:
+        """勾選「細分模式」→ fine；否則 balanced。全部推論入口都走這裡。"""
+        return (
+            L.GRANULARITY_FINE
+            if self.granularity_var.get()
+            else L.GRANULARITY_BALANCED
+        )
+
     def _on_ensemble_change(self) -> None:
         self._sync_ensemble_check()
 
@@ -1947,6 +1978,7 @@ class PredictApp:
         if not model_path and not ensemble:
             raise ValueError("請指定模型權重檔，或按「瀏覽」選擇。")
         weight = L.validate_boundary_weight(self.boundary_var.get())
+        granularity = self._granularity_value()
 
         if self.source_var.get() == SOURCE_FUND:
             fund = self.fund_var.get().strip()
@@ -1962,6 +1994,7 @@ class PredictApp:
                 "model_path": model_path,
                 "ensemble": ensemble,
                 "boundary_weight": weight,
+                "granularity": granularity,
                 "allow_fetch": bool(self.fetch_var.get()),
             }
 
@@ -1975,6 +2008,7 @@ class PredictApp:
             "model_path": model_path,
             "ensemble": ensemble,
             "boundary_weight": weight,
+            "granularity": granularity,
             "allow_fetch": bool(self.fetch_var.get()),
         }
 
@@ -2031,6 +2065,7 @@ class PredictApp:
                 gold_df=gold_df,
                 gold_note=gold_note,
                 ensemble=bool(request.get("ensemble", False)),
+                granularity=request.get("granularity", L.GRANULARITY_BALANCED),
             )
             result["fetch_info"] = fetch_info
             self._worker_queue.put(("ok", result))
@@ -2078,8 +2113,11 @@ class PredictApp:
             return
         try:
             weight = L.validate_boundary_weight(self.boundary_var.get())
+            granularity = self._granularity_value()
             self.root.update_idletasks()
-            result = L.redecode(self._current_result, weight, self.cfg)
+            result = L.redecode(
+                self._current_result, weight, self.cfg, granularity=granularity
+            )
         except Exception as exc:  # noqa: BLE001
             self._set_status("重新解碼失敗", "error")
             messagebox.showerror("重新解碼失敗", str(exc), parent=self.root)
@@ -2089,9 +2127,11 @@ class PredictApp:
         result["fetch_info"] = self._last_fetch_info
         self._absorb_result(result)
         self._apply_result(result)
+        summary = result["summary"]
+        fine_note = " · 細分模式" if granularity == L.GRANULARITY_FINE else ""
         self._set_status(
-            f"已重新解碼 · boundary_weight={weight:.2f} · "
-            f"{result['summary']['n_segments']} 段"
+            f"已重新解碼 · boundary_weight={summary['boundary_weight']:.2f} · "
+            f"{summary['n_segments']} 段{fine_note}"
             f"{_fetch_status_note(result.get('fetch_info'))}",
             "done",
         )
@@ -2119,9 +2159,17 @@ class PredictApp:
         period = (
             f"{start:%Y-%m-%d} → {end:%Y-%m-%d}" if start is not None and end is not None else "—"
         )
+        # 細分模式只在 meta 尾端加一段註記；平衡模式維持原樣。
+        granularity_note = (
+            " · 細分模式"
+            if (summary.get("granularity") or L.GRANULARITY_BALANCED)
+            == L.GRANULARITY_FINE
+            else ""
+        )
         self.meta_var.set(
             f"{period}　·　{summary['n_days']} 交易日　·　"
             f"{summary['model_name']}　·　boundary_weight {summary['boundary_weight']:.2f}"
+            f"{granularity_note}"
         )
         self.table_count_var.set(f"{summary['n_segments']} 段")
         self.result_badge_var.set(
@@ -2196,6 +2244,8 @@ class PredictApp:
         state = "disabled" if busy else "normal"
         self.infer_button.configure(state=state, cursor="arrow" if busy else "hand2")
         self.redecode_button.configure(state=state)
+        if hasattr(self, "granularity_check"):
+            self.granularity_check.configure(state=state)
         self.csv_pick_button.configure(state=state)
         self.engine_combo.configure(state="disabled" if busy else "readonly")
         self._sync_fetch_check()
@@ -2612,6 +2662,97 @@ class PredictApp:
             self._current_result = result
             self._absorb_result(result)
             self._apply_result(result)
+            # ---- 粒度模式：細分（更多切點、短趨勢更敏感） -------------- #
+            gran_check = getattr(self, "granularity_check", None)
+            check(gran_check is not None, "細分模式 checkbox 存在")
+            check(
+                gran_check is not None
+                and "細分模式" in str(gran_check.cget("text")),
+                "細分模式 checkbox 文字含「細分模式」",
+            )
+            check(self.granularity_var.get() is False, "細分模式預設未勾選")
+            check(
+                str(gran_check.cget("state")) == "normal",
+                "細分模式 checkbox 可用",
+            )
+            check(
+                self._request().get("granularity") == L.GRANULARITY_BALANCED,
+                "_request() 未勾選時帶 granularity=balanced",
+            )
+            self.granularity_var.set(True)
+            settle()
+            check(
+                self._request().get("granularity") == L.GRANULARITY_FINE,
+                "_request() 勾選時帶 granularity=fine",
+            )
+            # 低權重 + 細分：生效權重抬到 FINE_DECODE 的 0.08，
+            # 但輸入框保留使用者填的 0.05（不自動改寫）。
+            self.boundary_var.set("0.05")
+            fine_weight = L.validate_boundary_weight("0.05")
+            fine_result = L.infer(
+                nav_df,
+                L.ENGINE_STAGE2,
+                self.model_path_vars[L.ENGINE_STAGE2].get(),
+                self.cfg,
+                boundary_weight=fine_weight,
+                gold_df=gold_df,
+                gold_note=gold_note,
+                granularity=self._granularity_value(),
+            )
+            self._current_result = fine_result
+            self._absorb_result(fine_result)
+            self._apply_result(fine_result)
+            settle()
+            fine_summary = fine_result["summary"]
+            check(
+                fine_summary.get("granularity") == L.GRANULARITY_FINE,
+                "細分推論 summary 標記 granularity=fine",
+            )
+            check(
+                fine_summary["n_segments"] >= result["summary"]["n_segments"],
+                f"細分段數 {fine_summary['n_segments']} ≥ 平衡段數 "
+                f"{result['summary']['n_segments']}",
+            )
+            check(
+                "細分模式" in self.meta_var.get(),
+                "細分推論後 meta 顯示「細分模式」",
+            )
+            check(
+                abs(
+                    float(fine_summary["boundary_weight"])
+                    - float(L.FINE_DECODE["boundary_weight"])
+                )
+                < 1e-9,
+                "細分推論的生效權重是 0.08",
+            )
+            check(
+                "boundary_weight 0.08" in self.meta_var.get(),
+                "細分推論 meta 顯示實際生效權重 0.08",
+            )
+            check(
+                self.boundary_var.get() == "0.05",
+                "細分模式不改寫邊界權重輸入值",
+            )
+            # 重新解碼也要吃 granularity（同一份機率，不重跑模型）。
+            self._redecode()
+            settle()
+            check(
+                self._current_result["summary"].get("granularity")
+                == L.GRANULARITY_FINE
+                and "細分模式" in self.meta_var.get(),
+                "重新解碼沿用細分模式",
+            )
+            # 還原平衡模式，後面的匯出／版面檢查仍以平衡結果為準。
+            self.granularity_var.set(False)
+            self.boundary_var.set(f"{weight:.2f}")
+            self._current_result = result
+            self._absorb_result(result)
+            self._apply_result(result)
+            settle()
+            check(
+                "細分模式" not in self.meta_var.get(),
+                "平衡模式 meta 不加「細分模式」",
+            )
             # ---- 勾選狀態跨「重新解碼」保留（redecode 不重跑模型） ------ #
             self.ensemble_var.set(True)
             self._on_ensemble_change()

@@ -59,6 +59,11 @@ __all__ = [
     "parse_date_range",
     "default_boundary_weight",
     "validate_boundary_weight",
+    "GRANULARITY_BALANCED",
+    "GRANULARITY_FINE",
+    "GRANULARITY_LABELS",
+    "FINE_DECODE",
+    "validate_granularity",
     "normalize_nav_dataframe",
     "read_nav_csv",
     "load_window",
@@ -103,6 +108,18 @@ DEFAULT_MODEL_PATHS = {
 #: 量測（143 窗語料、部署解碼、2026-12-10）：單 seed 平均 test F1 0.639、
 #: ensemble 0.648，邊界 MAE 1.71 → 1.57 日、±1 日 0.675 → 0.706。
 ENSEMBLE_SEEDS = (0, 1, 2)
+
+#: 切分粒度模式。`balanced` = 部署預設（config.toml 的 `[decode]` 原值）；
+#: `fine` = 細分模式，覆寫兩個解碼旋鈕——段結構不併短段（`merge_short_span=0`）
+#: 並提高邊界權重到 0.08，讓短趨勢與長趨勢中間的平台都切得出來。
+#: 量測（178 窗語料、3 種子 ensemble、2026-12-11）：fine 的 test F1 0.598（balanced 0.612），
+#: 但段數比 0.669 → 0.828、短段召回 0.428 → 0.473、短段精確 0.630 → 0.779；
+#: 005223（707 交易日）41 → 47 段、001092 34 → 40 段。→ 只在使用者要求更細時開。
+GRANULARITY_BALANCED = "balanced"
+GRANULARITY_FINE = "fine"
+GRANULARITY_LABELS = {GRANULARITY_BALANCED: "平衡", GRANULARITY_FINE: "細分"}
+#: `fine` 模式的解碼覆寫值（寫進 summary，GUI/CLI 會顯示）。
+FINE_DECODE = {"merge_short_span": 0, "boundary_weight": 0.08}
 
 #: 與 `decode.LABEL_ORDER` / 標注器相同的三色；GUI 的圖例與表格都用這組。
 LABEL_ORDER = ("up", "down", "range")
@@ -203,6 +220,16 @@ def validate_boundary_weight(value) -> float:
     if not math.isfinite(out) or not 0.0 <= out <= 1.0:
         raise ValueError(f"boundary_weight 必須介於 0.0–1.0（收到 {out:g}）")
     return out
+
+
+def validate_granularity(value) -> str:
+    """粒度模式只接受 `balanced` / `fine`（GUI 與測試共用）。"""
+    text = str(value or GRANULARITY_BALANCED).strip().lower()
+    if text not in GRANULARITY_LABELS:
+        raise ValueError(
+            f"granularity 必須是 {GRANULARITY_BALANCED!r} 或 {GRANULARITY_FINE!r}（收到 {value!r}）"
+        )
+    return text
 
 
 def normalize_nav_dataframe(df: pd.DataFrame) -> pd.DataFrame:
@@ -708,9 +735,21 @@ def window_probs(engine: str, models, nav_df: pd.DataFrame, cfg: dict):
 # --------------------------------------------------------------------------- #
 # 推論 / 解碼
 # --------------------------------------------------------------------------- #
-def _inference_cfg(base_cfg: dict, boundary_weight: float) -> dict:
+def _effective_weight(boundary_weight: float, granularity: str) -> float:
+    """細分模式至少用 `FINE_DECODE["boundary_weight"]`（使用者調更高時照使用者）。"""
+    if granularity == GRANULARITY_FINE:
+        return max(float(boundary_weight), float(FINE_DECODE["boundary_weight"]))
+    return float(boundary_weight)
+
+
+def _inference_cfg(
+    base_cfg: dict, boundary_weight: float, granularity: str = GRANULARITY_BALANCED
+) -> dict:
+    """解碼用 cfg：套上這次推論的 `boundary_weight`，`fine` 再覆寫粒度旋鈕。"""
     out = copy.deepcopy(base_cfg)
     out.setdefault("decode", {})["boundary_weight"] = float(boundary_weight)
+    if granularity == GRANULARITY_FINE:
+        out["decode"]["merge_short_span"] = int(FINE_DECODE["merge_short_span"])
     return out
 
 
@@ -750,6 +789,8 @@ def _make_summary(
     boundary_weight: float,
     direction_rate: float | None,
     gold_note: str | None,
+    granularity: str = GRANULARITY_BALANCED,
+    merge_short_span: int | None = None,
 ) -> dict:
     counts = Counter(label for _start, _end, label in segments)
     n_days = len(index)
@@ -763,6 +804,13 @@ def _make_summary(
         "engine_text": engine_label(engine),
         "model_name": model_name,
         "boundary_weight": float(boundary_weight),
+        "granularity": granularity,
+        "granularity_text": GRANULARITY_LABELS.get(granularity, granularity),
+        "merge_short_span": (
+            int(FINE_DECODE["merge_short_span"])
+            if granularity == GRANULARITY_FINE
+            else (None if merge_short_span is None else int(merge_short_span))
+        ),
         "direction_rate": direction_rate,
         "gold_note": gold_note,
         "warning": _length_warning(n_days),
@@ -782,6 +830,8 @@ def _finish_result(
     boundary_weight: float,
     gold_df: pd.DataFrame | None,
     gold_note: str | None,
+    granularity: str = GRANULARITY_BALANCED,
+    merge_short_span: int | None = None,
 ) -> dict:
     rate, rate_note = _direction_rate(index, segments, gold_df, cfg)
     summary = _make_summary(
@@ -792,6 +842,8 @@ def _finish_result(
         boundary_weight=boundary_weight,
         direction_rate=rate,
         gold_note=rate_note or gold_note,
+        granularity=granularity,
+        merge_short_span=merge_short_span,
     )
     return {
         "nav_df": nav_df,
@@ -803,6 +855,7 @@ def _finish_result(
         "engine": engine,
         "model_name": model_name,
         "boundary_weight": float(boundary_weight),
+        "granularity": granularity,
         "gold_df": gold_df,
         "summary": summary,
     }
@@ -818,6 +871,7 @@ def predict_with_model(
     gold_df: pd.DataFrame | None = None,
     model_name: str | None = None,
     gold_note: str | None = None,
+    granularity: str = GRANULARITY_BALANCED,
 ) -> dict:
     """用已載入的模型跑完整推論＋解碼；測試可直接注入假模型。"""
     if engine not in DEFAULT_MODEL_PATHS:
@@ -826,11 +880,13 @@ def predict_with_model(
     if frame.empty:
         raise ValueError("沒有可推論的交易日")
 
+    granularity = validate_granularity(granularity)
     weight = validate_boundary_weight(
         default_boundary_weight(cfg) if boundary_weight is None else boundary_weight
     )
+    weight = _effective_weight(weight, granularity)
     dir_probs, bnd_probs = window_probs(engine, models, frame, cfg)
-    decode_cfg = _inference_cfg(cfg, weight)
+    decode_cfg = _inference_cfg(cfg, weight, granularity)
     segments = decode_segments(
         dir_probs, frame.index, decode_cfg, boundary_probs=bnd_probs
     )
@@ -846,6 +902,8 @@ def predict_with_model(
         boundary_weight=weight,
         gold_df=gold_df,
         gold_note=gold_note,
+        granularity=granularity,
+        merge_short_span=(decode_cfg.get("decode") or {}).get("merge_short_span"),
     )
 
 
@@ -859,11 +917,13 @@ def infer(
     gold_df: pd.DataFrame | None = None,
     gold_note: str | None = None,
     ensemble: bool = False,
+    granularity: str = GRANULARITY_BALANCED,
 ) -> dict:
     """載入模型後推論；GUI 背景執行緒用的就是這一個入口。
 
     ``ensemble=True`` 時忽略 ``model_path``，改載入官方 3 個種子並平均機率
-    （Stage 2 專用；Stage 1 沒有多種子）。
+    （Stage 2 專用；Stage 1 沒有多種子）。``granularity="fine"`` 會把解碼切成
+    細分模式（不併短段、邊界權重至少 0.08），段數更多、短趨勢更敏感。
     """
     if ensemble:
         if engine != ENGINE_STAGE2:
@@ -884,14 +944,21 @@ def infer(
         gold_df=gold_df,
         model_name=name,
         gold_note=gold_note,
+        granularity=granularity,
     )
 
 
-def redecode(result: dict, boundary_weight, cfg: dict | None = None) -> dict:
+def redecode(
+    result: dict,
+    boundary_weight,
+    cfg: dict | None = None,
+    granularity: str = GRANULARITY_BALANCED,
+) -> dict:
     """同一份已算好的機率重新解碼（不重讀資料、不重跑模型）。"""
-    weight = validate_boundary_weight(boundary_weight)
+    granularity = validate_granularity(granularity)
+    weight = _effective_weight(validate_boundary_weight(boundary_weight), granularity)
     base_cfg = cfg if cfg is not None else result.get("cfg") or dataio.load_config()
-    decode_cfg = _inference_cfg(base_cfg, weight)
+    decode_cfg = _inference_cfg(base_cfg, weight, granularity)
     segments = decode_segments(
         result["dir_probs"],
         result["index"],
@@ -910,6 +977,8 @@ def redecode(result: dict, boundary_weight, cfg: dict | None = None) -> dict:
         boundary_weight=weight,
         gold_df=result.get("gold_df"),
         gold_note=(result.get("summary") or {}).get("gold_note"),
+        granularity=granularity,
+        merge_short_span=(decode_cfg.get("decode") or {}).get("merge_short_span"),
     )
 
 

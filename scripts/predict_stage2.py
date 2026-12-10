@@ -77,6 +77,7 @@ def inference_cfg(
     base: dict,
     mode: str | None = None,
     boundary_weight=None,
+    fine: bool = False,
 ) -> dict:
     """複製 config 並選擇性覆寫切片模式／解碼邊界權重（不動原 dict）。
 
@@ -88,12 +89,18 @@ def inference_cfg(
         ``"slice"`` / ``"causal"``；``None`` 代表照 config。
     boundary_weight
         覆寫 ``decode.boundary_weight``；``None`` 代表照 config。
+    fine
+        ``True`` = 細分模式：不併短段（``merge_short_span=0``）、邊界權重至少 0.08。
     """
     out = copy.deepcopy(base)
     if mode is not None:
         if mode not in MODES:
             raise ValueError(f"未知的切片模式：{mode!r}（可用 {list(MODES)}）")
         out.setdefault("training", {})["zscore_mode"] = mode
+    if fine:
+        out.setdefault("decode", {})["merge_short_span"] = 0
+        current = float((out.get("decode") or {}).get("boundary_weight", 0.05) or 0.0)
+        out["decode"]["boundary_weight"] = max(current, 0.08)
     if boundary_weight is not None:
         out.setdefault("decode", {})["boundary_weight"] = float(boundary_weight)
     return out
@@ -185,6 +192,11 @@ def main(argv=None) -> int:
         "--ensemble",
         action="store_true",
         help="用官方 3 個種子（seed0/1/2）平均機率推論（預設關閉；需 artifacts 內三個 npz）",
+    )
+    parser.add_argument(
+        "--fine",
+        action="store_true",
+        help="細分模式：不併短段（merge_short_span=0）且 boundary_weight 至少 0.08，段數更多",
     )
     parser.add_argument(
         "--mode",
@@ -300,7 +312,7 @@ def main(argv=None) -> int:
 
     base_cfg = load_config()
     try:
-        cfg = inference_cfg(base_cfg, args.mode, args.boundary_weight)
+        cfg = inference_cfg(base_cfg, args.mode, args.boundary_weight, fine=args.fine)
     except ValueError as exc:
         print(f"參數錯誤：{exc}", file=sys.stderr)
         return 2
@@ -310,6 +322,11 @@ def main(argv=None) -> int:
         print(f"模型：ensemble seed0+seed1+seed2（mode={args.mode}）")
     else:
         print(f"模型：{model_path}（mode={args.mode}）")
+    if args.fine:
+        print(
+            "  ! 細分模式：merge_short_span=0、"
+            f"boundary_weight={cfg_get(cfg, 'decode', 'boundary_weight', default='?')}"
+        )
     if args.boundary_weight is not None:
         print(f"  ! boundary_weight 被覆寫為 {args.boundary_weight:g}")
     print(
