@@ -25,8 +25,11 @@ if str(ROOT) not in sys.path:
 import numpy as np  # noqa: E402
 
 from trendseg.model import (  # noqa: E402
+    COARSE_KEYS,
     N_DIR,
     PARAM_KEYS,
+    _dilations,
+    _multiscale_span,
     bnd_in_dim,
     forward,
     init_params,
@@ -883,6 +886,289 @@ def check_train_loop_new_cfg_plumbing():
         f"      local bnd_w={params['bnd_w'].shape}，預設 bnd_w="
         f"{plain['params']['bnd_w'].shape}"
     )
+
+
+# --------------------------------------------------------------------------- #
+# 17~ [model].dilations：卷積膨脹率可由 cfg 覆寫
+# --------------------------------------------------------------------------- #
+@check("[model].dilations：預設 (1,2,4)、cfg 覆寫生效、非法值 raise ValueError")
+def check_dilations_parse():
+    from trendseg.model import DILATIONS
+
+    # (a) 缺 cfg / 缺鍵 / None → 模組常數
+    assert DILATIONS == (1, 2, 4), DILATIONS
+    assert _dilations(None) == (1, 2, 4), _dilations(None)
+    assert _dilations({}) == (1, 2, 4)
+    assert _dilations({"model": {}}) == (1, 2, 4)
+    assert _dilations({"model": {"dilations": None}}) == (1, 2, 4)
+
+    # (b) 覆寫生效，且回傳純 int tuple（list / tuple / ndarray 都吃）
+    assert _dilations({"model": {"dilations": [1, 1, 1]}}) == (1, 1, 1)
+    assert _dilations({"model": {"dilations": (2, 3, 5)}}) == (2, 3, 5)
+    assert _dilations({"model": {"dilations": np.asarray([1, 3, 9])}}) == (1, 3, 9)
+    got = _dilations({"model": {"dilations": np.asarray([2, 2, 2], dtype=np.int64)}})
+    assert got == (2, 2, 2) and all(type(v) is int for v in got), got
+
+    # (c) 非法值一律 ValueError，訊息要提到 [model].dilations
+    bad = [
+        [1, 2],  # 長度不足
+        [1, 2, 4, 8],  # 長度過多
+        [],  # 空
+        [[1, 2], [4, 5]],  # 2D
+        "1,2,4",  # 字串不做解析
+        [1, 2, 0],  # 0
+        [1, -2, 4],  # 負數
+        [1.5, 2, 4],  # 非整數
+        [1.0, 2.0, 4.0],  # 浮點（即使值剛好整數）也不收
+        [True, 2, 4],  # bool 不算整數
+    ]
+    for value in bad:
+        try:
+            _dilations({"model": {"dilations": value}})
+        except ValueError as exc:
+            assert "[model].dilations" in str(exc), f"{value!r}：訊息不清楚 {exc}"
+        else:
+            raise AssertionError(f"dilations={value!r} 應該丟 ValueError")
+    print(f"      預設 {DILATIONS}；覆寫 {_dilations({'model': {'dilations': [1, 1, 1]}})}；"
+          f"擋下 {len(bad)} 種非法值")
+
+
+@check("[model].dilations 串接：forward 形狀/有限、loss 改變、梯度與 (1,1,1) 排程一致")
+def check_dilations_plumbing():
+    override = {"model": {"dilations": [1, 1, 1]}}
+    params, X, y_dir, y_bnd, mask = _grad_problem(seed=73)
+
+    # (d) forward 換排程後形狀不變、值有限
+    d_def, b_def = forward(params, X)
+    d_new, b_new = forward(params, X, cfg=override)
+    assert d_new.shape == d_def.shape == (X.shape[0], X.shape[1], N_DIR), d_new.shape
+    assert b_new.shape == b_def.shape == (X.shape[0], X.shape[1] - 1), b_new.shape
+    assert np.all(np.isfinite(d_new)) and np.all(np.isfinite(b_new)), "覆寫後出現非有限值"
+
+    # (f) 舊式呼叫 forward(params, X) 必須與明確給 (1,2,4) 逐位相同
+    d_expl, b_expl = forward(params, X, cfg={"model": {"dilations": [1, 2, 4]}})
+    assert np.array_equal(d_expl, d_def), "舊式呼叫與明確 (1,2,4) 的前向不同"
+    assert np.array_equal(b_expl, b_def), "舊式呼叫與明確 (1,2,4) 的邊界前向不同"
+
+    # (e) loss 與梯度：有限、與預設排程數值不同
+    loss_def, grads_def = loss_and_grads(params, X, y_dir, y_bnd, mask)
+    loss_new, grads_new = loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=override)
+    assert np.isfinite(loss_new), loss_new
+    assert set(grads_new) == set(PARAM_KEYS), "grads key 與 params 不一致"
+    for key in PARAM_KEYS:
+        assert grads_new[key].shape == params[key].shape, f"{key} 形狀不符"
+        assert np.all(np.isfinite(grads_new[key])), f"{key} 梯度非有限"
+    assert loss_new != loss_def, f"改膨脹率竟然沒改變 loss（{loss_def!r}）"
+    assert any(
+        not np.allclose(grads_new[key], grads_def[key], atol=1e-12) for key in PARAM_KEYS
+    ), "改膨脹率竟然沒改變任何梯度"
+
+    # backward 用的排程必須與 forward 一致：中心差分對得上才可能發生
+    worst, worst_key, _ = _grad_worst(override, seed=73)
+    print(f"      loss：預設 {loss_def:.6f} → [1,1,1] {loss_new:.6f}；"
+          f"(1,1,1) 最大相對誤差 {worst:.3e}（{worst_key}）")
+    assert worst < 1e-6, f"最大相對誤差 {worst:.3e}（{worst_key}）超過 1e-6"
+
+    # cfg 裡多餘的鍵不影響結果（train.py 傳的是整份 cfg）
+    noisy = {"model": {"dilations": [1, 1, 1], "bnd_weight": 0.3}, "train": {"epochs": 1}}
+    loss_noisy, _ = loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=noisy)
+    assert abs(loss_noisy - loss_new) < 1e-12, (loss_noisy, loss_new)
+
+
+# --------------------------------------------------------------------------- #
+# 18~ [model].multiscale_span：可選粗解析度支路（預設 0＝關閉）
+# --------------------------------------------------------------------------- #
+def _coarse_cfg(span=5) -> dict:
+    """粗解析度支路用的 cfg。"""
+    return {"model": {"multiscale_span": span}}
+
+
+def _coarse_problem(span=5, hidden=4, feats=3, batch=1, length=20, seed=101):
+    """數值梯度用的粗支路小問題（float64；T=20、span=5 → T_c=4 剛好整除）。"""
+    rng = np.random.default_rng(seed)
+    params = {
+        key: value.astype(np.float64)
+        for key, value in init_params(
+            rng, feats, hidden=hidden, cfg=_coarse_cfg(span)
+        ).items()
+    }
+    X = rng.standard_normal((batch, length, feats)).astype(np.float64)
+    y_dir = rng.integers(0, N_DIR, size=(batch, length)).astype(np.int64)
+    y_bnd = rng.uniform(0.15, 0.85, size=(batch, length - 1)).astype(np.float64)
+    mask = np.ones((batch, length), dtype=np.float64)
+    return params, X, y_dir, y_bnd, mask
+
+
+@check("multiscale_span=0 不產生粗支路 key；span=5 五個 key 形狀/初始化正確")
+def check_multiscale_keys():
+    rng = np.random.default_rng(0)
+    feats = 4
+    plain = init_params(rng, feats, hidden=8)
+    assert set(plain) == set(PARAM_KEYS), sorted(set(plain) ^ set(PARAM_KEYS))
+    assert not (set(COARSE_KEYS) & set(plain)), "span=0 竟出現粗支路 key"
+
+    for hid in (6, 48):
+        # 同一個 seed：主幹參數必須與不開粗支路時逐位相同（粗支路的抽樣排在最後）
+        base = init_params(np.random.default_rng(0), feats, hidden=hid)
+        span_params = init_params(
+            np.random.default_rng(0), feats, hidden=hid, cfg=_coarse_cfg(5)
+        )
+        assert set(span_params) == set(PARAM_KEYS) | set(COARSE_KEYS), sorted(
+            set(span_params) ^ (set(PARAM_KEYS) | set(COARSE_KEYS))
+        )
+        hc = max(8, hid // 2)
+        expected = {
+            "cc1_w": (hc, feats, 5),
+            "cc1_b": (hc,),
+            "cc2_w": (hc, hc, 5),
+            "cc2_b": (hc,),
+            "mix_w": (hc, hid),
+        }
+        for key, shape in expected.items():
+            arr = span_params[key]
+            assert arr.shape == shape, f"hidden={hid} {key}: {arr.shape} != {shape}"
+            assert arr.dtype == np.float32, f"{key} dtype={arr.dtype}"
+            assert np.all(np.isfinite(arr)), f"{key} 初始化出現非有限值"
+        assert np.all(span_params["cc1_b"] == 0.0) and np.all(span_params["cc2_b"] == 0.0)
+        for key in PARAM_KEYS:
+            assert np.array_equal(span_params[key], base[key]), (
+                f"hidden={hid}：{key} 被粗支路改變"
+            )
+        print(f"      hidden={hid} → Hc={hc}，mix_w {span_params['mix_w'].shape}")
+
+
+@check("multiscale_span 非法值（1/負數/非整數/>60）raise ValueError")
+def check_multiscale_invalid():
+    # 合法值：缺鍵 / None / 0 都是關閉；2..60 是開啟
+    assert _multiscale_span(None) == 0
+    assert _multiscale_span({}) == 0
+    assert _multiscale_span({"model": {}}) == 0
+    assert _multiscale_span({"model": {"multiscale_span": None}}) == 0
+    assert _multiscale_span({"model": {"multiscale_span": 0}}) == 0
+    assert _multiscale_span({"model": {"multiscale_span": 2}}) == 2
+    assert _multiscale_span({"model": {"multiscale_span": 60}}) == 60
+    assert _multiscale_span({"model": {"multiscale_span": np.int64(7)}}) == 7
+
+    bad = [1, -1, -7, 61, 100, 1.5, 5.0, "5", True, [5], (5,), np.asarray([5])]
+    for value in bad:
+        try:
+            _multiscale_span({"model": {"multiscale_span": value}})
+        except ValueError as exc:
+            assert "[model].multiscale_span" in str(exc), f"{value!r}：訊息不清楚 {exc}"
+        else:
+            raise AssertionError(f"multiscale_span={value!r} 應該丟 ValueError")
+    print(f"      合法：0/2/60；擋下 {len(bad)} 種非法值")
+
+
+@check("multiscale_span=5：forward 形狀與 span=0 相同、全有限，T 不整除也能跑")
+def check_multiscale_forward_shapes():
+    feats, hid = 4, 8
+    rng = np.random.default_rng(1)
+    plain = init_params(rng, feats, hidden=hid)
+    coarse = init_params(rng, feats, hidden=hid, cfg=_coarse_cfg(5))
+
+    X = rng.standard_normal((2, 97, feats)).astype(np.float32)  # 97 % 5 = 2（尾端忽略）
+    d0, b0 = forward(plain, X)
+    d5, b5 = forward(coarse, X, cfg=_coarse_cfg(5))
+    assert d5.shape == d0.shape == (2, 97, N_DIR), d5.shape
+    assert b5.shape == b0.shape == (2, 96), b5.shape
+    assert d5.dtype == np.float32 and b5.dtype == np.float32
+    assert np.all(np.isfinite(d5)) and np.all(np.isfinite(b5)), "粗支路出現非有限值"
+    assert not np.array_equal(d5, d0), "span=5 的輸出與 span=0 完全相同，粗支路沒生效"
+
+    # 尾端不足一個 block 的日子不能被粗支路動到：只改尾端 X 的值，
+    # 前 T_c*span 天的 hidden 不受影響（用輸出穩定性間接驗證 T_c*span=95）。
+    # T < span → T_c=0，視同關閉，仍要能 forward。
+    short = X[:, :3, :]
+    d_s, b_s = forward(coarse, short, cfg=_coarse_cfg(5))
+    assert d_s.shape == (2, 3, N_DIR) and b_s.shape == (2, 2), (d_s.shape, b_s.shape)
+    assert np.all(np.isfinite(d_s)) and np.all(np.isfinite(b_s))
+    print(f"      T=97 → T_c={97 // 5}×5=95 天走粗支路；T=3（<span）正常關閉")
+
+
+@check("multiscale_span>=2 但 params 缺粗支路 key → ValueError（要求重新訓練）")
+def check_multiscale_missing_keys():
+    rng = np.random.default_rng(2)
+    feats, hid = 4, 8
+    plain = init_params(rng, feats, hidden=hid)  # span=0 訓練出的 artifact
+    X = rng.standard_normal((1, 12, feats)).astype(np.float32)
+    for fn in (
+        lambda: forward(plain, X, cfg=_coarse_cfg(5)),
+        lambda: loss_and_grads(
+            plain, X,
+            np.zeros((1, 12), dtype=np.int64),
+            np.zeros((1, 11), dtype=np.float32),
+            np.ones((1, 12), dtype=np.float32),
+            cfg=_coarse_cfg(5),
+        ),
+    ):
+        try:
+            fn()
+        except ValueError as exc:
+            msg = str(exc)
+            assert "multiscale_span" in msg, f"訊息沒提到開關：{msg}"
+            assert "重新訓練" in msg, f"訊息沒叫人重新訓練：{msg}"
+        else:
+            raise AssertionError("span>=2 但缺 cc*/mix_w 竟然沒有 raise")
+    print("      缺 key 時 forward 與 loss 都 raise（訊息含 multiscale_span／重新訓練）")
+
+
+@check("粗支路數值梯度：中心差分相對誤差 < 1e-6（cc1/cc2/mix_w/cc1_b/cc2_b）")
+def check_multiscale_gradients():
+    cfg = _coarse_cfg(5)
+    params, X, y_dir, y_bnd, mask = _coarse_problem()
+    eps = 1e-5
+    loss, grads = loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=cfg)
+    assert np.isfinite(loss), f"loss 非有限：{loss}"
+    for key in COARSE_KEYS:
+        assert key in grads, f"grads 缺 {key}"
+        assert grads[key].shape == params[key].shape, f"{key} 形狀不符"
+        assert np.all(np.isfinite(grads[key])), f"{key} 梯度非有限"
+
+    worst, worst_key = 0.0, ""
+    for key in COARSE_KEYS:
+        flat = params[key].reshape(-1)
+        n = flat.size
+        picks = sorted({0, n // 4, n // 2, (3 * n) // 4, n - 1})
+        for j in picks:
+            old = float(flat[j])
+            flat[j] = old + eps
+            loss_plus, _ = loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=cfg)
+            flat[j] = old - eps
+            loss_minus, _ = loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=cfg)
+            flat[j] = old
+            numeric = (loss_plus - loss_minus) / (2.0 * eps)
+            analytic = float(grads[key].reshape(-1)[j])
+            rel = abs(numeric - analytic) / max(1e-8, abs(numeric) + abs(analytic))
+            if rel > worst:
+                worst, worst_key = rel, f"{key}[{j}]"
+    print(f"      multiscale 最大相對誤差 {worst:.3e}（{worst_key}）")
+    assert worst < 1e-6, f"最大相對誤差 {worst:.3e}（{worst_key}）超過 1e-6"
+
+
+@check("multiscale_span=0：forward/loss/梯度與改動前逐位相同（DILATIONS 預設路徑）")
+def check_multiscale_off_identical():
+    from trendseg.model import DILATIONS
+
+    params, X, y_dir, y_bnd, mask = _grad_problem(seed=79)
+    assert not (set(COARSE_KEYS) & set(params)), "span=0 的 params 不該有粗支路 key"
+
+    d_ref, b_ref = forward(params, X)
+    loss_ref, grads_ref = loss_and_grads(params, X, y_dir, y_bnd, mask)
+    for cfg in (
+        {"model": {"multiscale_span": 0}},
+        {"model": {"multiscale_span": 0, "dilations": list(DILATIONS)}},
+        {"model": {}, "train": {"epochs": 1}},  # 新鍵全部缺席
+    ):
+        d, b = forward(params, X, cfg=cfg)
+        assert np.array_equal(d, d_ref), f"{cfg}：forward 輸出不同"
+        assert np.array_equal(b, b_ref), f"{cfg}：邊界 forward 輸出不同"
+        loss, grads = loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=cfg)
+        assert loss == loss_ref, f"{cfg}：loss {loss!r} != {loss_ref!r}"
+        assert set(grads) == set(PARAM_KEYS), f"{cfg}：grads key 多了/少了"
+        for key in PARAM_KEYS:
+            assert np.array_equal(grads[key], grads_ref[key]), f"{cfg}：{key} 梯度不同"
+    print(f"      span=0 的 loss={loss_ref:.12f}，{len(PARAM_KEYS)} 個梯度逐位相同")
 
 
 # --------------------------------------------------------------------------- #

@@ -48,6 +48,15 @@ offset_aux_weight``，預設 0.0 = 完全不影響損失與解碼）。它永遠
   舊 npz 照樣載得進來。
 * ``[model] offset_aux_weight``（預設 0.0）：輔助回歸頭（smooth-L1），只幫表徵
   學習，**不**進入解碼。
+* ``[model] multiscale_span``（預設 0 = 關閉）：>=2 時在 hidden 上加一條
+  「粗解析度」殘差支路——對 X 沿時間做 block-mean 池化（每 ``span`` 天一格，
+  從第 0 天起、不足一格的最後 ``T % span`` 天不進粗支路），跑兩層 kernel=5、
+  dilation=1 的粗卷積（``Hc = max(8, hidden//2)`` 通道）後用 ``mix_w`` 投影
+  回 ``hidden`` 寬度，再**最近鄰上採樣**回每一天、加進 hidden 的前
+  ``T_c*span`` 天。粗支路參數 key 為
+  ``cc1_w cc1_b cc2_w cc2_b mix_w``，**只有** span>=2 時才會出現在
+  :func:`init_params` 的回傳 dict 裡；span=0 時 key 集合與舊版完全相同，因此
+  既有 npz 照樣載得進來、行為逐位不變（要改用粗支路必須重新訓練）。
 """
 
 from __future__ import annotations
@@ -58,6 +67,7 @@ import numpy as np
 
 __all__ = [
     "PARAM_KEYS",
+    "COARSE_KEYS",
     "init_params",
     "forward",
     "softmax",
@@ -87,6 +97,10 @@ PARAM_KEYS: tuple[str, ...] = (
     "off_b",
 )
 
+#: 可選粗解析度（multi-scale）支路的參數 key；只有 ``[model].multiscale_span>=2``
+#: 時才會存在，順序即 grads 的附加順序。
+COARSE_KEYS: tuple[str, ...] = ("cc1_w", "cc1_b", "cc2_w", "cc2_b", "mix_w")
+
 KERNEL = 5
 DILATIONS = (1, 2, 4)
 N_DIR = 3  # 0=up, 1=down, 2=range
@@ -103,6 +117,92 @@ def _cfg_val(cfg, *keys, default=None):
             return default
         node = node[key]
     return node
+
+
+def _dilations(cfg=None) -> tuple[int, int, int]:
+    """讀 ``[model].dilations``：三層卷積各自的膨脹率。
+
+    缺鍵 / ``None`` 時回模組常數 ``DILATIONS``（＝舊行為 ``(1, 2, 4)``）。
+    只接受長度 3 的 list/tuple/ndarray，元素必須是 >=1 的整數；**不做字串
+    解析**（``"1,2,4"`` 會被擋下），長度不對、非整數、<1 一律 ``ValueError``。
+
+    膨脹率只決定卷積「取哪幾個位置」，不改變任何參數形狀（``c*_w`` 仍是
+    ``(out, in, KERNEL)``），所以換排程後舊 npz 照樣載得進來、可以直接
+    forward／繼續訓練。
+    """
+    raw = _cfg_val(cfg, "model", "dilations", default=None)
+    if raw is None:
+        return DILATIONS
+    if isinstance(raw, (str, bytes)):
+        raise ValueError(
+            f"[model].dilations 必須是 3 個 >=1 的整數（不要用字串），收到 {raw!r}"
+        )
+    if isinstance(raw, np.ndarray):
+        if raw.ndim != 1 or raw.size != 3:
+            raise ValueError(
+                f"[model].dilations 必須剛好 3 個元素（三層卷積），收到 shape={raw.shape}"
+            )
+        if raw.dtype.kind not in ("i", "u"):
+            raise ValueError(
+                f"[model].dilations 的元素必須是整數，收到 dtype={raw.dtype}"
+            )
+        values = [int(v) for v in raw.tolist()]
+    elif isinstance(raw, (list, tuple)):
+        if len(raw) != 3:
+            raise ValueError(
+                f"[model].dilations 必須剛好 3 個元素（三層卷積），"
+                f"收到 {len(raw)} 個：{raw!r}"
+            )
+        values = []
+        for pos, value in enumerate(raw):
+            if isinstance(value, (bool, np.bool_)) or not isinstance(
+                value, (int, np.integer)
+            ):
+                raise ValueError(
+                    f"[model].dilations[{pos}] 必須是整數，收到 {value!r}"
+                    f"（{type(value).__name__}）"
+                )
+            values.append(int(value))
+    else:
+        raise ValueError(
+            f"[model].dilations 必須是 3 個整數的 list/tuple/ndarray，"
+            f"收到 {type(raw).__name__}：{raw!r}"
+        )
+    for pos, value in enumerate(values):
+        if value < 1:
+            raise ValueError(f"[model].dilations[{pos}] 必須 >= 1，收到 {value}")
+    return (values[0], values[1], values[2])
+
+
+def _multiscale_span(cfg=None) -> int:
+    """讀 ``[model].multiscale_span``：粗解析度支路的 block 大小（天）。
+
+    缺鍵 / ``None`` → 0（關閉，與舊行為完全相同）。合法的非零值是 ``2..60``；
+    ``1``、負數、非整數（含 bool、float、字串）與 ``>60`` 一律 ``ValueError``，
+    訊息一定提到 ``[model].multiscale_span``。
+
+    這個值只決定「粗支路怎麼算」，不改變主幹任何參數形狀；但 span>=2 時
+    :func:`init_params` 會多產生 ``cc*_w/cc*_b/mix_w`` 五個 key，因此舊 npz
+    （span=0 訓練出來的）只能在 span=0 下載入。
+    """
+    raw = _cfg_val(cfg, "model", "multiscale_span", default=0)
+    if raw is None:
+        return 0
+    if isinstance(raw, (bool, np.bool_)) or not isinstance(raw, (int, np.integer)):
+        raise ValueError(
+            f"[model].multiscale_span 必須是整數（0=關閉，>=2=粗解析度天數），"
+            f"收到 {raw!r}（{type(raw).__name__}）"
+        )
+    span = int(raw)
+    if span == 1:
+        raise ValueError(
+            "[model].multiscale_span 不接受 1：只能是 0（關閉）或 >= 2（粗解析度天數）"
+        )
+    if span < 0:
+        raise ValueError(f"[model].multiscale_span 必須 >= 0，收到 {span}")
+    if span > 60:
+        raise ValueError(f"[model].multiscale_span 必須 <= 60，收到 {span}")
+    return span
 
 
 def _as_float_array(value, size, default):
@@ -232,11 +332,17 @@ def init_params(rng, in_features, hidden=48, cfg=None) -> dict:
         rng: ``np.random.Generator``（固定 seed 可重現）。
         in_features: 輸入特徵數 F。
         hidden: 隱藏維度 H；明確參數優先於 cfg。
-        cfg: 設定 dict；本版只讀 ``[model].bnd_local_feats``（決定 ``bnd_w``
-            的寬度 2H 或 2H+2F）。其餘鍵（dropout 等）不影響初始化。
+        cfg: 設定 dict；本版讀 ``[model].bnd_local_feats``（決定 ``bnd_w``
+            的寬度 2H 或 2H+2F）與 ``[model].multiscale_span``（>=2 時額外
+            產生粗解析度支路的 ``cc1_w cc1_b cc2_w cc2_b mix_w``）。其餘鍵
+            （dropout 等）不影響初始化。
 
     Returns:
-        dict[str, np.ndarray]，key 見 :data:`PARAM_KEYS`，全部 float32。
+        dict[str, np.ndarray]，key 見 :data:`PARAM_KEYS`（＋ span>=2 時的
+        :data:`COARSE_KEYS`），全部 float32。
+
+    ``[model].multiscale_span`` 預設 0 = 完全不產生粗支路參數，此時 key 集合
+    與舊版完全相同，舊 npz 仍可載入且行為逐位不變。
     """
     feats = int(in_features)
     hid = int(hidden)
@@ -267,6 +373,17 @@ def init_params(rng, in_features, hidden=48, cfg=None) -> dict:
         "off_w": np.zeros((2 * hid, 1), dtype=np.float32),
         "off_b": np.zeros(1, dtype=np.float32),
     }
+
+    # 可選粗解析度支路：只有 span>=2 才產生，span=0 時 key 集合與舊版相同。
+    span = _multiscale_span(cfg)
+    if span >= 2:
+        hc = max(8, hid // 2)
+        params["cc1_w"] = _he(rng, feats * k, (hc, feats, k))
+        params["cc1_b"] = np.zeros(hc, dtype=np.float32)
+        params["cc2_w"] = _he(rng, hc * k, (hc, hc, k))
+        params["cc2_b"] = np.zeros(hc, dtype=np.float32)
+        # 1x1 mix 刻意縮小 0.1：新模型一開始的行為要接近單解析度版本。
+        params["mix_w"] = (_xavier(rng, hc, hid, (hc, hid)) * 0.1).astype(np.float32)
     return params
 
 
@@ -330,29 +447,87 @@ def _conv_backward(dout, cols, w, pad, dilation):
 # --------------------------------------------------------------------------- #
 # 前向
 # --------------------------------------------------------------------------- #
-def _forward_cache(params, X):
-    """前向並保留 backward 需要的所有中間量。"""
+def _forward_cache(params, X, cfg=None):
+    """前向並保留 backward 需要的所有中間量。
+
+    三層卷積的膨脹率來自 ``[model].dilations``（:func:`_dilations`），預設
+    ``(1, 2, 4)``；實際用的值存進 ``cache["dils"]``，backward 必須沿用它而
+    不是模組常數，否則前後向會用不同排程。膨脹率不影響參數形狀，舊 npz
+    （以 (1,2,4) 訓練）在任何排程下都能載入並 forward。
+
+    ``[model].multiscale_span``（預設 0）>=2 且 params 有
+    :data:`COARSE_KEYS` 時，額外跑一條粗解析度殘差支路並加進 ``hidden``：
+    block-mean 池化（每 span 天一格，忽略最後 ``T % span`` 天）→ 兩層
+    kernel=5/dilation=1 粗卷積 + ReLU → ``mix_w`` 投影回 H → 最近鄰上採樣
+    加回前 ``T_c*span`` 天。``T_c == T//span == 0`` 時視同關閉（不報錯）。
+
+    span>=2 但 params 缺粗支路 key（＝artifact 是用 span=0 訓練的）會 raise
+    ``ValueError`` 要求重新訓練，**不**靜默跳過，否則等於拿錯的模型配置
+    跑出一組看似正常的預測。span=0 時完全走舊路徑，行為逐位不變、舊 npz
+    照樣載得進來。
+    """
+    dils = _dilations(cfg)
+    span = _multiscale_span(cfg)
+    if span >= 2:
+        missing = [key for key in COARSE_KEYS if key not in params]
+        if missing:
+            raise ValueError(
+                "params 缺少 multi-scale 支路的參數 "
+                f"{missing}：這個 artifact 是以 [model].multiscale_span=0 訓練的，"
+                "必須用 multiscale_span>=2 重新訓練（或把 span 設回 0 載入）"
+            )
     x = np.asarray(X)
     dtype = params["c1_w"].dtype
     x = x.astype(dtype, copy=False)
     if x.ndim != 3:
         raise ValueError(f"X 必須是 (B,T,F)，收到 shape={x.shape}")
 
-    a1, cols1, p1 = _conv_forward(x, params["c1_w"], params["c1_b"], DILATIONS[0])
+    a1, cols1, p1 = _conv_forward(x, params["c1_w"], params["c1_b"], dils[0])
     m1 = a1 > 0
     h1 = a1 * m1
 
-    a2, cols2, p2 = _conv_forward(h1, params["c2_w"], params["c2_b"], DILATIONS[1])
+    a2, cols2, p2 = _conv_forward(h1, params["c2_w"], params["c2_b"], dils[1])
     m2 = a2 > 0
     h2 = a2 * m2
 
-    a3, cols3, p3 = _conv_forward(h2, params["c3_w"], params["c3_b"], DILATIONS[2])
+    a3, cols3, p3 = _conv_forward(h2, params["c3_w"], params["c3_b"], dils[2])
     m3 = a3 > 0
     h3 = a3 * m3
 
     hidden = h3 + x @ params["res_w"]  # 殘差：初始資訊不被稀釋
 
     batch, length, hid = hidden.shape
+
+    # ---------------- 可選粗解析度支路（span>=2；預設關閉）----------------
+    coarse = False
+    cols_c1 = cols_c2 = mc1 = mc2 = hc2 = None
+    pc1 = pc2 = None
+    span_days = 0
+    n_coarse = 0
+    if span >= 2:
+        n_coarse = length // span
+        if n_coarse >= 1:
+            span_days = n_coarse * span
+            feats_in = x.shape[-1]
+            # block-mean 池化：從第 0 天起每 span 天一格，尾端不足一格忽略。
+            x_c = x[:, :span_days, :].reshape(batch, n_coarse, span, feats_in).mean(axis=2)
+            ac1, cols_c1, pc1 = _conv_forward(
+                x_c, params["cc1_w"], params["cc1_b"], 1
+            )
+            mc1 = ac1 > 0
+            hc1 = ac1 * mc1
+            ac2, cols_c2, pc2 = _conv_forward(
+                hc1, params["cc2_w"], params["cc2_b"], 1
+            )
+            mc2 = ac2 > 0
+            hc2 = ac2 * mc2
+            mixed = hc2 @ params["mix_w"]  # (B,T_c,H)
+            # 最近鄰上採樣：每個粗步複製 span 天，加回 hidden 的前 span_days 天。
+            hidden[:, :span_days, :] = (
+                hidden[:, :span_days, :] + np.repeat(mixed, span, axis=1)
+            )
+            coarse = True
+
     dir_logits = hidden @ params["dir_w"] + params["dir_b"]  # (B,T,3)
 
     # 邊界頭的輸入佈局由 bnd_w 的形狀決定（舊 npz 沒有 flag，形狀是唯一依據）。
@@ -380,6 +555,7 @@ def _forward_cache(params, X):
 
     cache = {
         "x": x,
+        "dils": dils,
         "cols1": cols1,
         "cols2": cols2,
         "cols3": cols3,
@@ -393,22 +569,38 @@ def _forward_cache(params, X):
         "p1": p1,
         "p2": p2,
         "p3": p3,
+        # 粗解析度支路（coarse=False 時全部是 None）
+        "coarse": coarse,
+        "span": span,
+        "span_days": span_days,
+        "n_coarse": n_coarse,
+        "cols_c1": cols_c1,
+        "cols_c2": cols_c2,
+        "mc1": mc1,
+        "mc2": mc2,
+        "hc2": hc2,
+        "pc1": pc1,
+        "pc2": pc2,
     }
     return dir_logits, bnd_logits, off_logits, cache
 
 
-def forward(params, X) -> tuple[np.ndarray, np.ndarray]:
+def forward(params, X, cfg=None) -> tuple[np.ndarray, np.ndarray]:
     """前向。
 
     Args:
         params: :func:`init_params` 回傳的 dict（也接受舊 npz 載入的 dict）。
         X: (B, T, F) float32。
+        cfg: 設定 dict；讀 ``[model].dilations``（三層卷積膨脹率，預設
+            ``(1, 2, 4)``）與 ``[model].multiscale_span``（預設 0 = 關閉；
+            >=2 時套用粗解析度支路，params 需有對應的 ``cc*`` 參數）。
+            省略時行為與舊版完全相同。
 
     Returns:
         (direction_logits (B,T,3), boundary_logits (B,T-1))，dtype 跟隨參數。
         T=1 時 boundary_logits 形狀為 (B, 0)。
     """
-    dir_logits, bnd_logits, _, _ = _forward_cache(params, X)
+    dir_logits, bnd_logits, _, _ = _forward_cache(params, X, cfg)
     return dir_logits, bnd_logits
 
 
@@ -489,7 +681,12 @@ def loss_and_grads(
         y_dir: (B,T) int，0=up 1=down 2=range；負值代表忽略。
         y_bnd: (B,T-1) float，邊界機率標籤。
         mask: (B,T) float，>0 才算有效日（方向 loss 用）。
-        cfg: 設定 dict；讀 ``[model].class_weight``、``[model].bnd_weight``。
+        cfg: 設定 dict；讀 ``[model].class_weight``、``[model].bnd_weight``、
+            ``[model].dilations``（三層卷積膨脹率，預設 ``(1, 2, 4)``；只影響
+            取樣位置，**參數形狀與它無關**，所以舊 npz 在任何排程下都載得進來）
+            與 ``[model].multiscale_span``（預設 0 = 關閉；>=2 且 params 有
+            ``cc1_w/cc1_b/cc2_w/cc2_b/mix_w`` 時，梯度也會包含這五個 key；
+            span>=2 但 params 缺這些 key 會 raise ``ValueError`` 要求重新訓練）。
         class_weight: 長度 3 的權重；給了就蓋過 cfg。
         bnd_weight: 邊界損失係數；給了就蓋過 cfg。
         bnd_mask: (B,T-1) float，>0 的 edge 才計邊界 loss；None=舊的
@@ -499,7 +696,8 @@ def loss_and_grads(
     Returns:
         ``(loss: float, grads: dict)``；grads 的 key 與 params 完全一致、dtype 相同。
     """
-    dir_logits, bnd_logits, off_logits, cache = _forward_cache(params, X)
+    dir_logits, bnd_logits, off_logits, cache = _forward_cache(params, X, cfg)
+    dils = cache["dils"]  # 前向實際用的膨脹率；backward 必須沿用它
     dtype = dir_logits.dtype
     batch, length, _ = dir_logits.shape
 
@@ -653,21 +851,57 @@ def loss_and_grads(
     feats = cache["x"].shape[-1]
     grads["res_w"] = cache["x"].reshape(-1, feats).T @ dh.reshape(-1, hid)
 
+    # ---------------- 粗解析度支路 backward（span>=2 且實際套用時）--------
+    # hidden 的前 span_days 天 = 主幹值 + 上採樣粗值，加法反向是恆等映射：
+    # 主幹那幾天照收 dh，粗支路收 dh[:, :span_days, :]（尾端天數只走主幹）。
+    if cache["coarse"]:
+        span_days = int(cache["span_days"])
+        span = int(cache["span"])
+        n_coarse = int(cache["n_coarse"])
+        hc2 = cache["hc2"]
+        hc = int(params["mix_w"].shape[0])
+        d_up = dh[:, :span_days, :]  # (B, span_days, H)
+        # 最近鄰上採樣的 backward：同一粗步的 span 天梯度相加。
+        d_mixed = d_up.reshape(batch, n_coarse, span, hid).sum(axis=2)  # (B,T_c,H)
+        grads["mix_w"] = hc2.reshape(-1, hc).T @ d_mixed.reshape(-1, hid)
+        d_hc2 = d_mixed @ params["mix_w"].T
+        d_ac2 = d_hc2 * cache["mc2"]
+        d_xc2, grads["cc2_w"], grads["cc2_b"] = _conv_backward(
+            d_ac2, cache["cols_c2"], params["cc2_w"], cache["pc2"], 1
+        )
+        d_ac1 = d_xc2 * cache["mc1"]
+        d_xc1, grads["cc1_w"], grads["cc1_b"] = _conv_backward(
+            d_ac1, cache["cols_c1"], params["cc1_w"], cache["pc1"], 1
+        )
+        # block-mean 池化的 backward：梯度平均分回該格的 span 天（每格 1/span）。
+        # X 是輸入、上游沒有任何參數，因此這個 dX 不需要再往回流。
+        _dx_c = np.repeat(d_xc1, span, axis=1) / span  # noqa: F841 (形狀示範/除錯用)
+
     # ---------------- 卷積堆疊 backward ----------------
     da3 = dh * cache["m3"]
     dx3, grads["c3_w"], grads["c3_b"] = _conv_backward(
-        da3, cache["cols3"], params["c3_w"], cache["p3"], DILATIONS[2]
+        da3, cache["cols3"], params["c3_w"], cache["p3"], dils[2]
     )
     da2 = dx3 * cache["m2"]
     dx2, grads["c2_w"], grads["c2_b"] = _conv_backward(
-        da2, cache["cols2"], params["c2_w"], cache["p2"], DILATIONS[1]
+        da2, cache["cols2"], params["c2_w"], cache["p2"], dils[1]
     )
     da1 = dx2 * cache["m1"]
     _, grads["c1_w"], grads["c1_b"] = _conv_backward(
-        da1, cache["cols1"], params["c1_w"], cache["p1"], DILATIONS[0]
+        da1, cache["cols1"], params["c1_w"], cache["p1"], dils[0]
     )
 
-    grads = {key: grads[key].astype(dtype, copy=False) for key in PARAM_KEYS}
+    # span>=2 但這一批的 T 太短（T_c==0）時粗支路沒被套用：補 0 梯度，
+    # 讓 grads 的 key 與 params 完全一致（Adam 才不會 KeyError）。
+    coarse_keys = [key for key in COARSE_KEYS if key in params]
+    if not cache["coarse"]:
+        for key in coarse_keys:
+            grads[key] = np.zeros_like(params[key])
+
+    grads = {
+        key: grads[key].astype(dtype, copy=False)
+        for key in (*PARAM_KEYS, *coarse_keys)
+    }
     return float(dir_loss + bnd_loss + offset_loss), grads
 
 

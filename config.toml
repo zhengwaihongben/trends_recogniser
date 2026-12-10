@@ -19,7 +19,7 @@ warn_len = 20         # 次段建議長度（同上；range 一律不看長度�
 [labeling]
 range_tol_log = 0.05        # |log(NAV_end/NAV_start)| <= 此值 視為 range（僅警告）
 boundary_tolerance_days = 5 # 評估時邊界容差
-ignore_band_days = 3        # 訓練時邊界兩側忽略帶（逐日標籤設為忽略）
+ignore_band_days = 1        # 訓練時邊界兩側忽略帶（2026-12-11 由 3 降為 1：min_len=5 後 5-6 日段在 band=3 下完全沒有方向監督）
 max_segments_per_year = 12  # 超過視為定義漂移（警告）
 
 [prelabel]
@@ -42,6 +42,8 @@ causal_lookback = 250       # 僅 zscore_mode="causal" 時生效：每列回看�
 # ---------------------------------------------------------------------------
 [model]
 hidden = 64
+dilations = [1, 2, 4]       # 三層卷積的膨脹率（感受野）；1,1,1 只有 13 日、1,2,4 約 29 日
+multiscale_span = 0          # 0 = 關閉；>=2 = 以該天數做粗解析度支路（block-mean 池化→2 層粗卷積→最近鄰上採樣加回 hidden）
 class_weight = [1.0, 1.0, 1.0]
 bnd_weight = 0.1             # 2026-12-09 掃描（六權重、decode 0.15）：0.1 在 test/train 最好（test 0.663 vs 0.3 的 0.647；seed1 亦 0.691 vs 0.672），見 docs/stage2_bnd_sweep.md
 dropout = 0.0                # 目前未實作（純 numpy 模型沒有 dropout）；保留為未來旋鈕

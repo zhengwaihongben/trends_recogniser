@@ -27653,22 +27653,33 @@
       "artifacts/stage2_slice_seed2_params.npz"
     ],
     "corpus": {
-      "windows": 143,
-      "segments": 3604,
-      "instruments": 64,
-      "trained_windows": 142,
-      "samples": 2306
+      "windows": 173,
+      "segments": 4741,
+      "instruments": 78,
+      "trained_windows": 172,
+      "samples": 2435
     },
     "decode": "deployment chain: boundary_weight 0.05, percentile q70/q95, refine band 4 raw, merge_short 5",
     "min_len": 5,
+    "ignore_band_days": 1,
     "scores": {
-      "test_f1_mean": 0.6392,
-      "test_f1_std": 0.0091,
-      "dev_f1_mean": 0.6884,
-      "dev_f1_std": 0.0217
+      "test_f1": 0.6058,
+      "test_f1_per_seed": [
+        0.5994,
+        0.5872,
+        0.6044
+      ],
+      "test_mae_days": 1.428,
+      "dev_f1": 0.6579,
+      "dev_f1_per_seed": [
+        0.6457,
+        0.6396,
+        0.6472
+      ],
+      "dev_mae_days": 1.522
     },
-    "doc": "docs/mixed_corpus_3seed.json",
-    "updated": "2026-12-10"
+    "doc": "docs/band1_retrain.json",
+    "updated": "2026-12-11"
   },
   "mixed_corpus_20261210_v2": {
     "date": "2026-12-10",
@@ -27737,5 +27748,98 @@
     },
     "doc": "docs/mixed_corpus_3seed.json",
     "note": "第二輪補 3 窗（600276/600519/601088 2010-2012）；143 窗評估、142 窗訓練；官方 artifacts 已換"
+  },
+  "band1_20261211": {
+    "date": "2026-12-11",
+    "corpus": {
+      "windows_evaluated": 173,
+      "windows_trained": 172,
+      "instruments": 78,
+      "segments": 4741,
+      "samples": 2435,
+      "windows_added": 23,
+      "split": {
+        "train": {
+          "instruments": 66,
+          "windows": 135
+        },
+        "dev": {
+          "instruments": 4,
+          "windows": 10
+        },
+        "test": {
+          "instruments": 8,
+          "windows": 28,
+          "n_boundaries": 847
+        }
+      }
+    },
+    "trained_with": {
+      "mode": "slice",
+      "hidden": 64,
+      "epochs": 80,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "min_len": 5,
+      "ignore_band_days": 1,
+      "dilations": [
+        1,
+        2,
+        4
+      ],
+      "multiscale_span": 0,
+      "window": 200,
+      "stride": 20
+    },
+    "decoded_with": "deployment chain: boundary_weight 0.05, percentile q70/q95, refine band 4 raw, merge_short 5",
+    "artifacts": [
+      "artifacts/stage2_slice_seed0_params.npz",
+      "artifacts/stage2_slice_seed1_params.npz",
+      "artifacts/stage2_slice_seed2_params.npz"
+    ],
+    "scores": {
+      "test": {
+        "f1": 0.6058,
+        "precision": 0.77,
+        "recall": 0.499,
+        "boundary_mae_days": 1.428,
+        "n_seeds": 3
+      },
+      "dev": {
+        "f1": 0.6579,
+        "boundary_mae_days": 1.522,
+        "n_seeds": 3
+      },
+      "per_seed_test_f1": [
+        0.5994,
+        0.5872,
+        0.6044
+      ],
+      "per_seed_dev_f1": [
+        0.6457,
+        0.6396,
+        0.6472
+      ],
+      "baseline_previous_artifacts": {
+        "test": 0.581,
+        "dev": 0.629,
+        "mae": 1.44
+      }
+    },
+    "short_segments": {
+      "test": {
+        "precision": 0.635,
+        "recall": 0.417
+      },
+      "dev": {
+        "precision": 0.698,
+        "recall": 0.439
+      }
+    },
+    "doc": "docs/band1_retrain.json",
+    "note": "邊界忽略帶 3→1（5–6 日段在 band=3 下零方向監督）後以 173 窗語料重訓 3 種子並換官方 artifacts；test 集同時因第三輪標注變難（23 窗 608 邊界 → 28 窗 847 邊界），與舊 0.639 系列分數不可直接比較"
   }
 }

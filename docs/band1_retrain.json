@@ -1,0 +1,183 @@
+{
+  "date": "2026-12-11",
+  "question": "在 min_len=5 的切片模式下，邊界忽略帶 3 日是否讓 5–6 日短段完全沒有方向監督？把 ignore_band_days 降到 1、並以第三輪標注後的 173 窗語料重訓，能否改善部署分數？",
+  "corpus": {
+    "windows": 173,
+    "instruments": 78,
+    "segments": 4741,
+    "samples": 2435,
+    "split": {
+      "train_windows": 135,
+      "dev_windows": 10,
+      "test_windows": 28,
+      "test_boundaries": 847
+    }
+  },
+  "change": {
+    "ignore_band_days": {
+      "from": 3,
+      "to": 1
+    },
+    "reason": "min_len=5 之後，5–6 日段在兩端各忽略 3 日邊界後已無任何殘餘日數，direction_mask 對這些段全為 False，方向 loss 完全沒有監督（config.toml 的 [labeling] 註解已同步更新）。",
+    "supervision": {
+      "zero_supervised_short_segments_before": 65,
+      "zero_supervised_scope": "518 個長度 5–9 日的上漲／下跌段之中，有 65 段在 band=3 下受監督日數為 0",
+      "supervised_days_before": {
+        "train": 598,
+        "dev": 68,
+        "test": 217
+      },
+      "supervised_days_after": {
+        "train": 1915,
+        "dev": 247,
+        "test": 728
+      }
+    }
+  },
+  "deployed": {
+    "artifacts": [
+      "artifacts/stage2_slice_seed0_params.npz",
+      "artifacts/stage2_slice_seed1_params.npz",
+      "artifacts/stage2_slice_seed2_params.npz"
+    ],
+    "decode": {
+      "boundary_norm": "percentile q70/q95",
+      "boundary_weight": 0.05,
+      "refine_band": 4,
+      "refine_score": "raw",
+      "merge_short_span": 5
+    },
+    "min_len": 5,
+    "model": {
+      "mode": "slice",
+      "hidden": 64,
+      "epochs": 80,
+      "dilations": [
+        1,
+        2,
+        4
+      ],
+      "multiscale_span": 0
+    },
+    "metrics": {
+      "test": {
+        "f1": 0.6058,
+        "precision": 0.77,
+        "recall": 0.499,
+        "boundary_mae_days": 1.428,
+        "boundary_mae_excludes_pm1": true,
+        "short_segment_recall": 0.417,
+        "short_segment_precision": 0.635,
+        "pred_segments": 19.3,
+        "gold_segments": 29.5,
+        "per_seed_f1": [
+          0.5994,
+          0.5872,
+          0.6044
+        ]
+      },
+      "dev": {
+        "f1": 0.6579,
+        "boundary_mae_days": 1.522,
+        "short_segment_recall": 0.439,
+        "short_segment_precision": 0.698,
+        "per_seed_f1": [
+          0.6457,
+          0.6396,
+          0.6472
+        ]
+      }
+    },
+    "per_seed_test_f1": [
+      0.5994,
+      0.5872,
+      0.6044
+    ]
+  },
+  "baseline_previous_artifacts_on_same_test": {
+    "ensemble_f1": 0.581,
+    "dev_f1": 0.629,
+    "mae": 1.44,
+    "description": "上一版官方 artifacts（143 窗語料、band=3）在同一份 173 窗 test 集上重測的分數"
+  },
+  "rejected_experiments": [
+    {
+      "id": "dilations_1_1_1",
+      "config": {
+        "dilations": [
+          1,
+          1,
+          1
+        ]
+      },
+      "receptive_field_days": 13,
+      "test_f1": 0.5026,
+      "dev_f1": 0.4674,
+      "reason": "感受野只剩約 13 日，短段邊界定位失去上下文，分數大幅下降"
+    },
+    {
+      "id": "dilations_1_2_2",
+      "config": {
+        "dilations": [
+          1,
+          2,
+          2
+        ]
+      },
+      "test_f1": 0.5598,
+      "dev_f1": 0.5651,
+      "reason": "比 [1,1,1] 好，但仍明顯不如 [1,2,4]"
+    },
+    {
+      "id": "dilations_1_2_6",
+      "config": {
+        "dilations": [
+          1,
+          2,
+          6
+        ],
+        "seeds": [
+          0,
+          1,
+          2
+        ]
+      },
+      "per_seed_test_f1": [
+        0.5887,
+        0.6092,
+        0.5978
+      ],
+      "ensemble_test_f1": 0.5949,
+      "reason": "ensemble 0.5949 低於預設 [1,2,4] 的 0.6058，拉長感受野沒有換到增益"
+    },
+    {
+      "id": "multiscale_span_3",
+      "config": {
+        "multiscale_span": 3
+      },
+      "seed0_test_f1": 0.5876,
+      "seed0_dev_f1": 0.5957,
+      "reason": "粗解析度支路沒有增益（細節見 multiscale_branch）"
+    },
+    {
+      "id": "multiscale_span_5",
+      "config": {
+        "multiscale_span": 5
+      },
+      "seed0_test_f1": 0.5921,
+      "seed0_dev_f1": 0.5953,
+      "reason": "與 span=3 相同結論：無增益，維持關閉"
+    }
+  ],
+  "void_measurement": {
+    "description": "一次評估把以 [1,2,6] 訓練出來的權重載入 [1,2,4] 的 forward 執行，得到 test ensemble F1 0.6276",
+    "value": 0.6276,
+    "why_void": "權重的 dilation 與前向骨架不一致，等於換了模型本身，數字不可比較（config 與 weights 必須成對），整體作廢、不得引用"
+  },
+  "decision": "採用 band=1 重訓 3 種子",
+  "multiscale_branch": {
+    "implemented": true,
+    "default_span": 0,
+    "conclusion": "以 block-mean 池化取得粗解析度序列、經 2 層粗 conv 後以最近鄰上採樣併回 hidden，屬可選支路；程式保留但預設關閉（multiscale_span=0），實測 span=3／5 在 seed0 上皆無增益。"
+  }
+}

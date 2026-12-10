@@ -23,7 +23,7 @@ data/labelled/<fund>_<start>_<end>.csv   ← 人工標注（段：start, end, la
         │  · 逐日標籤 day_label_array()：段含頭含尾鋪滿，空隙 = -1
         │  · 特徵 features()：8 欄，只用過去、窗內標準化
         │  · 邊界目標 boundary_target()：t 與 t+1 之間不同標籤 → 1
-        │  · 方向遮罩 direction_mask()：短段／邊界 ±3 日不進 loss
+        │  · 方向遮罩 direction_mask()：短段／邊界 ±`[labeling].ignore_band_days`（現為 1）日不進 loss
         │  · 200 日滑窗、stride 20（`[training].window`；早期結果用 250）
         ▼
    ds = {X (N,W,8), y_dir (N,W), y_bnd (N,W-1), mask (N,W), fund, window_key, …}
@@ -97,7 +97,7 @@ data/labelled/<fund>_<start>_<end>.csv   ← 人工標注（段：start, end, la
 | `param_norm(params) -> float` | 所有參數的 L2 norm（測試／監控用）。 |
 | `save_params(params, path) -> Path` / `load_params(path) -> dict` | 參數存讀 `.npz`；`save_params` 另寫 `meta_hidden_dim`／`meta_in_features`／`meta_bnd_in_dim`／`meta_bnd_local_feats`，`load_params` 優先讀檔內維度、舊 npz 缺鍵則由 `c1_w` 推 hidden 並補 `off_w/off_b` 為 0（舊 artifact 照常載入）。 |
 
-常數：`KERNEL = 5`、`DILATIONS = (1, 2, 4)`、`N_DIR = 3`、`PARAM_KEYS`（11 個）。
+常數：`KERNEL = 5`、`DILATIONS = (1, 2, 4)`（即 `[model].dilations` 的預設值）、`N_DIR = 3`、`PARAM_KEYS`（11 個）；`[model].multiscale_span` 預設 `0`（雙解析度支路關閉，見 §3 `[model]`）。
 
 ### 2.3 `trendseg.train`（訓練骨架，預設不訓練）
 
@@ -170,7 +170,7 @@ bp_norm = normalize_boundary_probs(boundary_probs, cfg)
 | `stride` | `20` | 滑窗步幅（交易日）。 |
 | `[scale.main].min_len` | `5` | `up`/`down` 最短交易日數；同時是 `direction_mask`、手動標注驗證與 `decode` 的硬約束來源。2026-12-09 由 10 下修到 5（既有語料沒有 5–9 日段，效果見 README「最短段放寬到 5 日」）。 |
 | `[scale.main].warn_len` | `20` | 只影響標注工具的警告，不影響訓練。 |
-| `[labeling].ignore_band_days` | `3` | 方向 loss 遮罩與方向一致率共同使用的邊界忽略帶（交易日）。 |
+| `[labeling].ignore_band_days` | `1` | 方向 loss 遮罩與方向一致率共同使用的邊界忽略帶（交易日）。2026-12-11 由 3 改為 1：`min_len=5` 之後 5–6 日段在兩端各忽略 3 日就沒有殘餘日數，`direction_mask` 對它們全為 False（實測 518 個 5–9 日段中 65 段零監督、受監督天數 train 598→1,915／dev 68→247／test 217→728）；降到 1 後這些段才有方向監督（`docs/band1_retrain.json`）。 |
 | `[labeling].boundary_tolerance_days` | `5` | 邊界配對容差（交易日），`boundary_prf1` 預設值來源。 |
 
 ### `[model]`
@@ -178,6 +178,8 @@ bp_norm = normalize_boundary_probs(boundary_probs, cfg)
 | 鍵 | 預設 | 意義 |
 |---|---|---|
 | `hidden` | `64` | 三層卷積的隱藏寬度 `H`（同時決定 `bnd_w` 的輸入寬 `2H`）。2026-12-09 起預設改為與設定 D 一致。 |
+| `dilations` | `[1, 2, 4]` | 三層膨脹卷積的膨脹率（決定感受野）。窄感受野 `[1,1,1]`（test 0.5026）與 `[1,2,2]`（0.5598）明顯更差，`[1,2,6]` 的 ensemble 0.5949 也低於預設的 0.6058，故維持 `[1,2,4]`（`docs/band1_retrain.json`）。 |
+| `multiscale_span` | `0` | >0 時啟用雙解析度支路（`multiscale_span` 為粗解析度的 block 日數）；`0`＝關閉。實測 `3`／`5` 皆無增益。 |
 | `class_weight` | `[1.0, 1.0, 1.0]` | `up`/`down`/`range` 的交叉熵倍率（純倍率，不是類別頻率重加權）；除數仍是未加權有效日數。 |
 | `bnd_weight` | `0.1` | 邊界 BCE 相對方向 CE 的權重。2026-12-09 掃描 0.0–0.8 後由 0.3 改為 0.1（`docs/stage2_bnd_sweep.md`）。 |
 | `bnd_target_sigma` | `0.75` | >0 時把金標邊界換成高斯軟標籤（σ 以 edge 索引為單位）。**2026-12-09 起預設 0.75**：3 個官方種子重訓後 test w05 0.637→0.670、bw 0.15 0.654→0.676，train−test gap 0.19→0.15（`docs/bnd_experiment.md`）；**這些 F1 是邊界頭 mask bug 修正前量測的**，修正後重訓見 §7(d) 與 `docs/boundary_fix_results.md`（部署解碼 test 0.650、邊界 MAE 1.85）。`0.0` 可回到舊的硬標籤行為。 |
@@ -186,6 +188,8 @@ bp_norm = normalize_boundary_probs(boundary_probs, cfg)
 | `bnd_local_feats` | `false` | `true` 時邊界頭多接 `X[t+1]-X[t]` 與 `X[t]-X[t-1]`（`bnd_w` 由 `2H` 變 `2H+2F`）。實驗：單用或配 σ0.75 都只有 +0.004，**預設關**。 |
 | `offset_aux_weight`／`offset_max` | `0.0`／`10` | 輔助「到下一個邊界的有號距離」回歸頭（只幫表徵、不改解碼）；`|target|>offset_max` 的 edge 遮罩。實驗：**無效**（F1 −0.0011），預設關。 |
 | `dropout` | `0.0` | **目前讀入但未實作**（純 numpy 模型沒有 dropout）；**已決議保留為未來旋鈕**，不要刪。 |
+
+可選的雙解析度支路（`multiscale_span>0` 時啟用，預設 `0` 關閉）：把細解析度的 hidden 序列用 `multiscale_span` 日 block-mean 池化成粗解析度序列，經 2 層粗 conv 後以最近鄰上採樣回原長度、併回 hidden 再進方向頭與邊界頭，讓模型同時看到「日級」與「週級」的形狀。支路已在 `trendseg/model.py` 實作完成，但 2026-12-11 在 173 窗語料上實測 `span=3`／`span=5`（seed0）test F1 **0.5876**／**0.5921**、dev 0.5957／0.5953，都低於預設 `[1,2,4]`（test 0.6058），因此**保留實作、預設關閉**，只作為可重跑的實驗旋鈕（`docs/band1_retrain.json`）。
 
 ### `[train]`
 
@@ -236,11 +240,11 @@ python -m trendseg.train --dataset data/derived/dataset.npz --out runs/train
 
 | 事實 | 影響 |
 |---|---|
-| 舊語料 29 窗；現行 **143 窗、3,604 段、64 檔標的** | 樣本量已明顯變大；test 已由 5 檔擴為 **8 檔（23 窗／608 邊界）**，dev 4 檔（11 窗／237 邊界），其餘 46 檔進 train。 |
-| 200 日滑窗、stride 20 之後 **2,306 個樣本、142 窗**（舊語料 250 日時只有 425 個樣本） | 逐窗隨機切分的驗證集會嚴重洩漏（相鄰窗口高度重疊）。 |
+| 舊語料 29 窗；現行 **173 窗、4,741 段、78 檔標的**（第三輪標注後） | 樣本量已明顯變大；test 已由 5 檔擴為 **8 檔（28 窗／847 邊界）**，dev 4 檔（10 窗），其餘 66 檔（135 窗）進 train。 |
+| 200 日滑窗、stride 20 之後 **2,435 個樣本、172 窗**（舊語料 250 日時只有 425 個樣本） | 逐窗隨機切分的驗證集會嚴重洩漏（相鄰窗口高度重疊）。 |
 | `018147_20230317_20231205` 只有 164 個交易日 | 不足一個窗，`build_dataset()` 直接跳過（進 `meta["skipped"]`）。 |
 | `012553_20210721_20261204` 淨值只到 **2025-03-05**，但標注延伸到 2026-12-04 | **已決議（2026-12-06）：超出 NAV 的 9 段視為無效**，不參與訓練也不參與評估；不刪原檔，日後補抓到淨值可直接回收。該窗只有 3 段有實際交易日，全語料有效段數為 **499/508**。`build_window` 會標 `truncated=True`，`eval` 與段數比只算 NAV 內看得見的段。 |
-| `161725` 一檔佔 **123/3,003 段**（約 4.1%），`SH000001` 226 段（約 7.5%） | 評估**必須**按標的分組（`train_data.lofo_folds`），並分開報 median per-fund；不可用逐窗隨機切分。 |
+| `161725` 一檔佔 **123/4,741 段**（約 2.6%），`SH000001` 226 段（約 4.8%） | 評估**必須**按標的分組（`train_data.lofo_folds`），並分開報 median per-fund；不可用逐窗隨機切分。 |
 
 因此驗收與報告的最低要求：
 - 用 `lofo_folds()` 做 LOFO，**不要**用 `train_test_split` 之類的逐窗隨機切分。
@@ -281,7 +285,7 @@ python -X utf8 tests/test_eval.py
 `min_len` 是解碼 DP 的**轉移限制**：不可能產生 3 天的 `up` 段，也不需要事後把短段併掉。後處理合併會出現「合併後又違反其他規則」的連鎖問題（合併兩段可能讓新段跨越 `range` 或讓相鄰段變同標籤），而 DP 在一次求解內就保證輸出合法：相鄰標籤不同、`up`/`down` 夠長、鋪滿整個窗口。`range` 不設下限是因為盤整本來就可能很短，硬拉長會扭曲金標。
 
 **(c) 模型用純 numpy 手寫前後向，因為環境沒有 torch，且本階段只要架構。**
-`machine_learning` 環境只有 numpy／pandas／scipy／matplotlib／scikit-learn／akshare，沒有 `torch`。與其為此引入新依賴或半殘的 autograd，不如把 forward／backward 寫成可被數值梯度檢查驗證的顯式實作（最大相對誤差 6.4e-09），換來：零外部依賴、可完整單元測試、可精確控制 loss 語意（mask、class_weight、bnd_weight）。代價是沒有 GPU、沒有 dropout／optimizer 生態，模型規模必須維持很小——這在目前 2,097 個樣本的階段不是瓶頸。
+`machine_learning` 環境只有 numpy／pandas／scipy／matplotlib／scikit-learn／akshare，沒有 `torch`。與其為此引入新依賴或半殘的 autograd，不如把 forward／backward 寫成可被數值梯度檢查驗證的顯式實作（最大相對誤差 6.4e-09），換來：零外部依賴、可完整單元測試、可精確控制 loss 語意（mask、class_weight、bnd_weight）。代價是沒有 GPU、沒有 dropout／optimizer 生態，模型規模必須維持很小——這在目前 2,435 個樣本的階段不是瓶頸。
 
 **(d) 邊界 loss 的有效性遮罩與方向 loss 的忽略帶必須分開。**
 2026-12-09 找到並修正一個沉默的 bug：`loss_and_grads` 舊版用 `0.5·(mask[:-1] + mask[1:])` 當邊界 loss 遮罩，而 `mask` 是 `direction_mask`（真邊界前後 `ignore_band_days=3` 天設 0）。真邊界 edge 的兩天都落在忽略帶內 → 遮罩全 0 → **所有正例被排除**，邊界頭只學到「永遠不是邊界」（實測 test AUC 0.466、預測機率均值 2.4e-4），解碼的邊界項因此形同虛設、邊界只能靠方向機率與視窗切分推出來。修法：`train_data.boundary_mask` 只要求兩天都有標籤，`model.loss_and_grads` 接受可選 `bnd_mask`（`None` 時保留舊行為以相容舊資料集）。修好後 test AUC 0.84、「切點平均機率 0.24 vs 非切點 0.07」。

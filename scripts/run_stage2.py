@@ -203,7 +203,7 @@ def window_probs(params, nav_df, cfg: dict) -> tuple[np.ndarray, np.ndarray]:
             sd = np.where(np.isfinite(sd) & (sd >= 1e-9), sd, 1.0)
             z = ((chunk - mu) / sd).astype(np.float32)
 
-        d_logits, b_logits = forward(params, z[None])
+        d_logits, b_logits = forward(params, z[None], cfg=cfg)
         d_probs = softmax(d_logits[0])
         b_probs = _sigmoid(b_logits[0]).reshape(-1)
         dir_sum[a:b] += d_probs
