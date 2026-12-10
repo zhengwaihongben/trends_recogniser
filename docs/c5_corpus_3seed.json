@@ -1,0 +1,108 @@
+{
+  "corpus": {
+    "n_windows": 173,
+    "n_funds": 78
+  },
+  "decoded_with": {
+    "boundary_weight": 0.05,
+    "boundary_norm": "percentile",
+    "refine_band": 4,
+    "refine_score": "raw",
+    "merge_short_span": 3
+  },
+  "min_len": 5,
+  "tol_days": 10,
+  "short_tol_days": 2,
+  "short_definition": "任一側段長 <= 9 交易日",
+  "models": {
+    "current_seed0": "artifacts\\stage2_slice_seed0_params.npz",
+    "new_seed0": "data\\.tmp\\c5_seed0_params.npz",
+    "current_ens": [
+      "artifacts\\stage2_slice_seed0_params.npz",
+      "artifacts\\stage2_slice_seed1_params.npz",
+      "artifacts\\stage2_slice_seed2_params.npz"
+    ],
+    "new_ens": [
+      "data\\.tmp\\c5_seed0_params.npz",
+      "data\\.tmp\\c5_seed1_params.npz",
+      "data\\.tmp\\c5_seed2_params.npz"
+    ],
+    "current_seed1": "artifacts\\stage2_slice_seed1_params.npz",
+    "new_seed1": "data\\.tmp\\c5_seed1_params.npz",
+    "current_seed2": "artifacts\\stage2_slice_seed2_params.npz",
+    "new_seed2": "data\\.tmp\\c5_seed2_params.npz"
+  },
+  "summary": {
+    "current|test": {
+      "n_seeds": 3,
+      "f1_mean": 0.5845436434343343,
+      "f1_std": 0.00966027084398913,
+      "short_recall_mean": 0.3927120180157467,
+      "short_precision_mean": 0.5622273044843895
+    },
+    "current|dev": {
+      "n_seeds": 3,
+      "f1_mean": 0.6030843020921015,
+      "f1_std": 0.01587067416777556,
+      "short_recall_mean": 0.3389022435897436,
+      "short_precision_mean": 0.5875367430922986
+    },
+    "new|test": {
+      "n_seeds": 3,
+      "f1_mean": 0.5766041547605223,
+      "f1_std": 0.007924481042154215,
+      "short_recall_mean": 0.398284112088211,
+      "short_precision_mean": 0.582239225188766
+    },
+    "new|dev": {
+      "n_seeds": 3,
+      "f1_mean": 0.6101230027092667,
+      "f1_std": 0.017152159633934943,
+      "short_recall_mean": 0.3088141025641026,
+      "short_precision_mean": 0.5315832315832315
+    },
+    "current_ens|test": {
+      "n_seeds": 1,
+      "f1_mean": 0.5809450038729667,
+      "f1_std": 0.0,
+      "short_recall_mean": 0.37700148829917934,
+      "short_precision_mean": 0.5391093474426808
+    },
+    "current_ens|dev": {
+      "n_seeds": 1,
+      "f1_mean": 0.6292134831460674,
+      "f1_std": 0.0,
+      "short_recall_mean": 0.2858774038461539,
+      "short_precision_mean": 0.708994708994709
+    },
+    "new_ens|test": {
+      "n_seeds": 1,
+      "f1_mean": 0.5714285714285714,
+      "f1_std": 0.0,
+      "short_recall_mean": 0.39956935559536527,
+      "short_precision_mean": 0.6449096042846043
+    },
+    "new_ens|dev": {
+      "n_seeds": 1,
+      "f1_mean": 0.6538461538461539,
+      "f1_std": 0.0,
+      "short_recall_mean": 0.41432291666666665,
+      "short_precision_mean": 0.6592592592592593
+    }
+  },
+  "note": "2026-12-10 第三輪標注（173 窗／78 檔／4,741 段）訓練 3 種子後，在含新標注窗的 test/dev 上與現行官方權重對照；dev 新語料較好（ens 0.6538 vs 0.6292），test 略差（ens 0.5714 vs 0.5809，單種子均值 0.577 vs 0.585），故未替換 artifacts。test 變難是因為新標注窗密度高得多（28 窗／847 個金標邊界，平均 29.5 段/窗）。",
+  "diagnosis": {
+    "test_gold_bounds": 819,
+    "matched": 404,
+    "missed": 415,
+    "missed_no_dir_switch_within_2d": 0.839,
+    "conclusion": "漏切的 83.9% 在 ±2 日內完全沒有方向 argmax 變動 → 是模型解析度上限，不是解碼參數問題"
+  },
+  "dense_oversample": {
+    "model": "dense_m3_seed0",
+    "test_f1": 0.5835,
+    "test_short_recall": 0.454,
+    "dev_f1": 0.593,
+    "note": "對含 5–9 日短段的訓練窗重複取樣 3 倍；短段召回最高但 F1/dev 不如現行，未採用"
+  }
+}
