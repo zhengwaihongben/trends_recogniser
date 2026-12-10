@@ -138,7 +138,10 @@ def draft_dir(cfg: dict | None = None) -> Path:
 #
 # 命名與查找一律先問 `trendseg.dataio`（命名規則由資料層維護，這裡不自己硬寫）；
 # 資料層還沒提供那組函式時退回本地等價實作，讓標注器在遷移期間仍能跑。
-_WINDOW_NAME_RE = re.compile(r"^(?P<fund>\d+)_(?P<start>\d{8})_(?P<end>\d{8})$")
+_WINDOW_NAME_RE = re.compile(
+    r"^(?P<fund>(?:\d+|[A-Za-z]{2}\d{6}|[A-Za-z]{1,6}))_"
+    r"(?P<start>\d{8})_(?P<end>\d{8})$"
+)
 WINDOW_SUFFIX = ".csv"
 
 
@@ -397,15 +400,16 @@ def _scan_raw_entries(cfg: dict | None = None) -> list[WindowEntry]:
     for path in sorted(raw_dir.glob("*.csv")):
         m = _WINDOW_NAME_RE.match(path.stem)
         if m:
-            fund = m.group("fund")
+            fund = m.group("fund").upper()
             bound = (pd.Timestamp(m.group("start")), pd.Timestamp(m.group("end")))
         else:
             stem = path.stem
             if stem.endswith(suffix):
                 stem = stem[: -len(suffix)]
-            if not stem.isdigit():
+            fund = dataio.fund_code_from_name(stem)
+            if fund is None:
                 continue  # 說明檔 / 暫存檔
-            fund, bound = stem, None
+            bound = None
         try:
             index = pd.DatetimeIndex(read_raw_file(path).index)
         except Exception:  # noqa: BLE001 - 壞檔跳過，--list 不該因此爆掉
@@ -530,14 +534,15 @@ def entry_from_raw_path(value, cfg: dict | None = None) -> WindowEntry | None:
         return None
     m = _WINDOW_NAME_RE.match(p.stem)
     if m:
-        fund = m.group("fund")
+        fund = m.group("fund").upper()
         bound = (pd.Timestamp(m.group("start")), pd.Timestamp(m.group("end")))
     else:
         stem = p.stem
         suffix = str(getattr(dataio, "NAV_SUFFIX", "_daily_nav"))
         if stem.endswith(suffix):
             stem = stem[: -len(suffix)]
-        fund, bound = (stem if stem.isdigit() else p.parent.name), None
+        fund = dataio.fund_code_from_name(stem) or p.parent.name
+        bound = None
     try:
         index = pd.DatetimeIndex(read_raw_file(p).index)
     except Exception:  # noqa: BLE001 - 壞檔當作「找不到」

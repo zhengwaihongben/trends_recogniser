@@ -63,14 +63,20 @@ NAV_SUFFIX = "_daily_nav"
 VALIDATE_SCRIPT = PROJECT_ROOT / "scripts" / "validate_labels.py"
 
 # 新命名：`<code>_<YYYYMMDD>_<YYYYMMDD>`（窗口）。
-# 代碼可以是純數字基金（`024973`）或「兩字母前綴 + 6 位數字」的指數
-# （`SH000001`、`SZ399006`）；解析時一律轉大寫，純數字的行為完全不變。
-_WINDOW_FUND = r"(?P<fund>(?:\d+|[A-Za-z]{2}\d{6}))"
+# 代碼可以是純數字基金（`024973`）、「兩字母前綴 + 6 位數字」的指數
+# （`SH000001`、`SZ399006`），或美股／海外 ETF 的 ticker（`USO`、`KWEB`、
+# `ARKK`，1–6 個英文字母）；解析時一律轉大寫，前三種既有行為完全不變。
+# 2026-12-10：原本只認前兩種，導致美股 ticker 的窗口在 annotate／annotate_gui
+# 的清單裡完全看不到（檔案在磁碟上、dataio 卻解析不出 fund 而回 None）。
+_TICKER_FUND = r"[A-Za-z]{1,6}"
+_WINDOW_FUND = rf"(?P<fund>(?:\d+|[A-Za-z]{{2}}\d{{6}}|{_TICKER_FUND}))"
 _WINDOW_STEM = re.compile(
     rf"^{_WINDOW_FUND}_(?P<start>\d{{8}})_(?P<end>\d{{8}})$"
 )
 # 純前綴式代碼（沒有窗口的 `<code>.csv` / `<code>_daily_nav.csv` 也認）
 _PREFIX_FUND = re.compile(r"^[A-Za-z]{2}\d{6}$")
+# 只有字母的 ticker（僅限大寫，避免把 `readme.csv` 這種普通檔名當成代碼）
+_TICKER_STEM = re.compile(r"^[A-Z]{1,6}$")
 # 歸檔撞名時的流水號後綴（`<code>_<s>_<e>_1.csv`）；只在解析不出窗口時才剝掉
 _RETIRED_SUFFIX = re.compile(r"_\d+$")
 
@@ -812,8 +818,8 @@ def _fund_code_from_filename(name: str) -> str | None:
     """從檔名抽出基金代碼；認不得就回傳 None。
 
     接受三種命名：`<code>_<s>_<e>.csv`、`<code>.csv`、`<code>_daily_nav.csv`。
-    代碼可以是純數字基金（`024973`）或兩字母前綴指數（`SH000001`、`sz399006`）；
-    前綴式一律轉**大寫**回傳，純數字代碼行為不變。
+    代碼可以是純數字基金（`024973`）、兩字母前綴指數（`SH000001`、`sz399006`）
+    或美股 ticker（`USO`、`KWEB`）；一律轉**大寫**回傳，純數字代碼行為不變。
     """
     win = window_from_stem(name)
     if win is not None:
@@ -824,6 +830,8 @@ def _fund_code_from_filename(name: str) -> str | None:
     if stem.isdigit():
         return stem
     if _PREFIX_FUND.match(stem):
+        return stem.upper()
+    if _TICKER_STEM.match(stem):
         return stem.upper()
     return None
 

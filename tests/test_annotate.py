@@ -256,6 +256,47 @@ def test_parse_validate() -> None:
     print("[4] validate 輸出解析正確")
 
 
+def test_fund_code_forms() -> None:
+    """代碼格式：純數字、`SH000001`、美股 ticker（`USO`）都要收；亂碼要擋。
+
+    2026-12-10 的真實 bug：`_ask_fetch_code` 與 GUI 的輸入檢查寫成
+    `code.isdigit()`，指數碼與美股 ticker 一律被拒（連 `SH000001` 都不行），
+    而 dataio 的窗口檔名也認不出 `USO_...`，清單看不到檔。
+    """
+    valid = ["024973", "SH000001", "SZ399006", "USO", "KWEB", "AAPL", "uso"]
+    for code in valid:
+        check(
+            annotate.common.is_valid_fund_code(code),
+            f"代碼 {code!r} 應被接受",
+        )
+    for code in ["", "US-O", "US O", "TOOLONG7", "000001_2010", None, "USO!"]:
+        check(
+            not annotate.common.is_valid_fund_code(code),
+            f"代碼 {code!r} 不該被接受",
+        )
+
+    original_ask = annotate._ask
+    try:
+        for typed, expected in (("USO", "USO"), ("sh000001", "sh000001"), (" 024973 ", "024973")):
+            annotate._ask = lambda prompt, _v=typed: _v
+            with contextlib.redirect_stdout(io.StringIO()):
+                got = annotate._ask_fetch_code()
+            check_eq(got, expected, f"輸入 {typed!r} 應原樣回 {expected!r}")
+
+        for typed in ("", "US-O", "USO 2020"):
+            annotate._ask = lambda prompt, _v=typed: _v
+            with contextlib.redirect_stdout(io.StringIO()):
+                got = annotate._ask_fetch_code()
+            check(got is None, f"輸入 {typed!r} 應取消（回 None）")
+
+        annotate._ask = lambda prompt: None
+        with contextlib.redirect_stdout(io.StringIO()):
+            check(annotate._ask_fetch_code() is None, "EOF 應取消（回 None）")
+    finally:
+        annotate._ask = original_ask
+    print("[4b] 基金代碼格式（含美股 ticker）正確")
+
+
 def test_no_launch() -> None:
     """--no-launch 只能印命令：subprocess.call（開 GUI 的路徑）必須 0 次呼叫。
 
@@ -886,6 +927,7 @@ def main() -> int:
     finally:
         remove_tmp_dir(root)
     test_parse_validate()
+    test_fund_code_forms()
     test_no_launch()
     test_ensure_candidates_failure()
     test_window_no_launch()
@@ -898,3 +940,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

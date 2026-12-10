@@ -718,6 +718,52 @@ def main() -> int:
     )
     print(f"[12] prefix codes: {idx_names}")
 
+    # ---- 13. 美股／海外 ETF ticker：窗口要能被列出來 ---------------------- #
+    # 2026-12-10 修過的真實 bug：`_WINDOW_FUND` 只認純數字與「兩字母＋6 位數字」，
+    # `USO_20200102_20201231.csv` 解析不出 fund 就整筆被丟掉，annotate／
+    # annotate_gui 的清單完全看不到（檔在磁碟上卻無法標注）。
+    tick_raw = tmp / "raw_ticker"
+    tick_raw.mkdir()
+    tick_days = [date(2020, 1, 2) + timedelta(days=i) for i in range(8)]
+    for name in (
+        "USO_20200102_20200113.csv",
+        "KWEB_20200102_20200113.csv",
+        "kweb_20200102_20200113.csv",  # 小寫也要認（解析時轉大寫）
+        "readme.csv",  # 說明檔不該被當成窗口
+    ):
+        write_nav(tick_raw / name, tick_days)
+    cfg_tick = {"data": {"raw_dir": str(tick_raw), "label_dir": str(tmp / "lab_ticker")}}
+    tick_entries = dataio.list_raw_entries(cfg_tick)
+    tick_funds = sorted({e.fund for e in tick_entries})
+    check(
+        tick_funds == ["KWEB", "USO"],
+        f"ticker 窗口沒被列出來（readme.csv 也不該混進來）：{tick_funds}",
+    )
+    check(
+        all(e.start == date(2020, 1, 2) for e in tick_entries),
+        f"ticker 窗口的首日應取自檔名：{[(e.fund, e.start) for e in tick_entries]}",
+    )
+    check(
+        dataio.window_from_stem("USO_20200102_20201231")[:1] == ("USO",)
+        and dataio.window_from_stem("arkk_20220103_20221230")[0] == "ARKK",
+        "window_from_stem 應認得 ticker 並轉大寫",
+    )
+    check(
+        dataio.fund_code_from_name("GLD_daily_nav.csv") == "GLD"
+        and dataio.raw_filename("USO", date(2020, 1, 2), date(2020, 12, 31))
+        == "USO_20200102_20201231.csv",
+        "ticker 的舊命名解析／新命名產生不對",
+    )
+    check(
+        dataio.fund_code_from_name("readme.csv") is None,
+        "普通小寫檔名不該被當成 ticker 代碼",
+    )
+    check(
+        dataio.find_raw("USO", cfg=cfg_tick) is not None,
+        "find_raw('USO') 應命中 ticker 窗口",
+    )
+    print(f"[13] ticker windows: {tick_funds}")
+
     print(f"PASS: {CHECKS} checks")
     return 0
 

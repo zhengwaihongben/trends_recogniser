@@ -858,11 +858,12 @@ class AnnotateApp:
             messagebox.showwarning("缺少基金代碼", "請先輸入或選擇基金代碼。")
             self.log("未輸入基金代碼。", "error")
             return None
-        if not fund.isdigit():
+        if not common.is_valid_fund_code(fund):
             messagebox.showwarning(
-                "基金代碼格式", f"基金代碼必須是純數字：{fund!r}"
+                "基金代碼格式",
+                f"基金代碼需為純數字、SH000001 這類指數碼或美股 ticker：{fund!r}",
             )
-            self.log(f"基金代碼必須是純數字：{fund!r}", "error")
+            self.log(f"基金代碼格式不對：{fund!r}", "error")
             return None
         try:
             window_days = logic.parse_window(self.var_start.get(), self.var_end.get())

@@ -26,6 +26,19 @@ VALIDATE = "scripts/validate_labels.py"
 _TOTAL_RE = re.compile(r"合計\s*\d+\s*檔[：:]\s*(\d+)\s*error,\s*(\d+)\s*warn")
 _SEG_RE = re.compile(r"(\d+)\s*段")
 
+# 基金／指數／ETF 代碼：純數字基金（`024973`）、兩字母前綴指數（`SH000001`）、
+# 美股等海外 ticker（`USO`、`KWEB`、`ARKK`，1–6 個英文字母）。
+# 2026-12-10：原本入口只收 `isdigit()`，導致美股 ticker 的窗口無法在標注器裡
+# 開啟或抓取（清單看不到、手動輸入也被擋）。
+_FUND_CODE_RE = re.compile(r"^(?:\d+|[A-Za-z]{2}\d{6}|[A-Za-z]{1,6})$")
+
+
+def is_valid_fund_code(code) -> bool:
+    """代碼是否為可接受的基金／指數／ticker 形式（純數字、`SH000001`、`USO`）。"""
+    if code is None:
+        return False
+    return bool(_FUND_CODE_RE.match(str(code).strip()))
+
 
 def parse_validate_summary(text) -> tuple[int | None, int, int] | None:
     """從 `scripts/validate_labels.py` 的輸出抓 `(段數, error, warn)`。

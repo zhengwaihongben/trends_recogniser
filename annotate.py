@@ -609,8 +609,8 @@ def _ask_fetch_code() -> str | None:
     if not code:
         print("沒有輸入代碼，取消。")
         return None
-    if not code.isdigit():
-        print(f"基金代碼必須是純數字：{code!r}，取消。")
+    if not common.is_valid_fund_code(code):
+        print(f"基金代碼格式不對（純數字、SH000001 這類指數碼或美股 ticker）：{code!r}，取消。")
         return None
     return code
 
