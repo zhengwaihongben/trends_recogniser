@@ -122,3 +122,10 @@ bnd_target_sigma = 0.75
 逐 seed（bw 0.15）：test 0.6879／0.6697／0.6711、dev 0.6622／0.6426／0.6562、train 0.8417／0.8439／0.8406。
 `artifacts/stage2_slice_seed{0,1,2}_params.npz` 已全部換成 σ 版（預設推論用 seed0）；
 `docs/stage2_results.json` 新增 `sigma`、`decode_015`、`official_decode_015_mean` 三欄。
+
+## 修正後重測（2026-12-10）
+
+邊界 loss mask bug 修好、改用 `bnd_target_sigma=0.75` 的新模型後，把 Tversky／local feats／
+offset aux 三組重新訓練並用部署解碼量測：test F1 分別 0.5946／0.6242／0.6295（local+offset
+0.6295），全部低於 seed0 基準 0.6497，邊界 MAE 與 ±1 日也變差。原本「Tversky +recall、local
+feats +0.004」是死頭造成的假象。逐項數字見 `docs/tuning_20261210.md`。
