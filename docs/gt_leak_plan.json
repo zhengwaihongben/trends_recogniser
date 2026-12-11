@@ -1,0 +1,6626 @@
+{
+ "date": "2026-12-12T01:36:37",
+ "rule": "A 級漏切（反向 ≥5% 且 ≥5 交易日）→ 拆 2–3 段，每段 ≥5 交易日、相鄰同標籤合併",
+ "thresholds": {
+  "severity_a_move": 0.05,
+  "min_piece_days": 5
+ },
+ "totals": {
+  "files": 71,
+  "candidates": 192,
+  "planned": 166,
+  "skipped": 26,
+  "written": 70,
+  "errors": []
+ },
+ "files": [
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\000001_20150105_20171229.csv",
+   "fund": "000001",
+   "window": "2015-01-05_2017-12-29",
+   "applied": 1,
+   "written": true,
+   "before_rows": 75,
+   "after_rows": 77,
+   "edits": [
+    {
+     "pos": 11,
+     "row": 13,
+     "label": "up",
+     "start": "2015-05-18",
+     "end": "2015-06-08",
+     "internal_days": 16,
+     "reversal_pct": 5.97,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-05-18",
+       "end": "2015-05-22",
+       "label": "up",
+       "span": 5,
+       "move_pct": 6.88
+      },
+      {
+       "start": "2015-05-25",
+       "end": "2015-05-29",
+       "label": "down",
+       "span": 5,
+       "move_pct": -7.96
+      },
+      {
+       "start": "2015-06-01",
+       "end": "2015-06-08",
+       "label": "up",
+       "span": 6,
+       "move_pct": 8.32
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\000002_20150105_20171229.csv",
+   "fund": "000002",
+   "window": "2015-01-05_2017-12-29",
+   "applied": 1,
+   "written": true,
+   "before_rows": 71,
+   "after_rows": 73,
+   "edits": [
+    {
+     "pos": 13,
+     "row": 15,
+     "label": "up",
+     "start": "2015-06-23",
+     "end": "2015-07-23",
+     "internal_days": 23,
+     "reversal_pct": 8.4,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-06-23",
+       "end": "2015-06-30",
+       "label": "range",
+       "span": 6,
+       "move_pct": 1.61
+      },
+      {
+       "start": "2015-07-01",
+       "end": "2015-07-08",
+       "label": "down",
+       "span": 6,
+       "move_pct": -6.66
+      },
+      {
+       "start": "2015-07-09",
+       "end": "2015-07-23",
+       "label": "up",
+       "span": 11,
+       "move_pct": 6.85
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 13,
+     "label": "up",
+     "start": "2015-05-18",
+     "end": "2015-06-08",
+     "internal_days": 16,
+     "reversal_pct": 5.92,
+     "reversal_days": 5,
+     "reason": "three: up 段只有 4 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\000057_20150105_20170630.csv",
+   "fund": "000057",
+   "window": "2015-01-05_2017-06-30",
+   "applied": 2,
+   "written": true,
+   "before_rows": 26,
+   "after_rows": 28,
+   "edits": [
+    {
+     "pos": 9,
+     "row": 11,
+     "label": "up",
+     "start": "2015-09-25",
+     "end": "2015-11-16",
+     "internal_days": 32,
+     "reversal_pct": 5.45,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-09-25",
+       "end": "2015-10-27",
+       "label": "up",
+       "span": 18,
+       "move_pct": 17.18
+      },
+      {
+       "start": "2015-10-28",
+       "end": "2015-11-03",
+       "label": "range",
+       "span": 5,
+       "move_pct": -1.52
+      },
+      {
+       "start": "2015-11-04",
+       "end": "2015-11-16",
+       "label": "up",
+       "span": 9,
+       "move_pct": 6.54
+      }
+     ]
+    },
+    {
+     "pos": 10,
+     "row": 12,
+     "label": "down",
+     "start": "2015-11-17",
+     "end": "2015-12-02",
+     "internal_days": 12,
+     "reversal_pct": 6.25,
+     "reversal_days": 5,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2015-11-17",
+       "end": "2015-11-25",
+       "label": "up",
+       "span": 7,
+       "move_pct": 3.05
+      },
+      {
+       "start": "2015-11-26",
+       "end": "2015-12-02",
+       "label": "down",
+       "span": 5,
+       "move_pct": -8.07
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\000127_20150105_20170630.csv",
+   "fund": "000127",
+   "window": "2015-01-05_2017-06-30",
+   "applied": 2,
+   "written": true,
+   "before_rows": 24,
+   "after_rows": 28,
+   "edits": [
+    {
+     "pos": 3,
+     "row": 5,
+     "label": "up",
+     "start": "2015-03-12",
+     "end": "2015-06-03",
+     "internal_days": 58,
+     "reversal_pct": 6.84,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-03-12",
+       "end": "2015-04-13",
+       "label": "up",
+       "span": 22,
+       "move_pct": 25.67
+      },
+      {
+       "start": "2015-04-14",
+       "end": "2015-04-20",
+       "label": "down",
+       "span": 5,
+       "move_pct": -5.27
+      },
+      {
+       "start": "2015-04-21",
+       "end": "2015-06-03",
+       "label": "up",
+       "span": 31,
+       "move_pct": 30.82
+      }
+     ]
+    },
+    {
+     "pos": 6,
+     "row": 8,
+     "label": "down",
+     "start": "2015-07-24",
+     "end": "2015-08-26",
+     "internal_days": 24,
+     "reversal_pct": 9.21,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-07-24",
+       "end": "2015-08-03",
+       "label": "down",
+       "span": 7,
+       "move_pct": -16.9
+      },
+      {
+       "start": "2015-08-04",
+       "end": "2015-08-10",
+       "label": "up",
+       "span": 5,
+       "move_pct": 4.48
+      },
+      {
+       "start": "2015-08-11",
+       "end": "2015-08-26",
+       "label": "down",
+       "span": 12,
+       "move_pct": -24.03
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 17,
+     "label": "down",
+     "start": "2016-04-18",
+     "end": "2016-05-11",
+     "internal_days": 17,
+     "reversal_pct": 5.1,
+     "reversal_days": 9,
+     "reason": "three: down 段只有 4 日（<5）；two_left: down 段只有 4 日（<5）；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\000220_20150105_20170630.csv",
+   "fund": "000220",
+   "window": "2015-01-05_2017-06-30",
+   "applied": 2,
+   "written": true,
+   "before_rows": 17,
+   "after_rows": 21,
+   "edits": [
+    {
+     "pos": 3,
+     "row": 5,
+     "label": "down",
+     "start": "2015-07-24",
+     "end": "2015-09-15",
+     "internal_days": 36,
+     "reversal_pct": 10.87,
+     "reversal_days": 10,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-07-24",
+       "end": "2015-08-03",
+       "label": "down",
+       "span": 7,
+       "move_pct": -12.5
+      },
+      {
+       "start": "2015-08-04",
+       "end": "2015-08-17",
+       "label": "up",
+       "span": 10,
+       "move_pct": 7.98
+      },
+      {
+       "start": "2015-08-18",
+       "end": "2015-09-15",
+       "label": "down",
+       "span": 19,
+       "move_pct": -28.18
+      }
+     ]
+    },
+    {
+     "pos": 4,
+     "row": 6,
+     "label": "up",
+     "start": "2015-09-16",
+     "end": "2015-12-21",
+     "internal_days": 64,
+     "reversal_pct": 9.46,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-09-16",
+       "end": "2015-10-27",
+       "label": "up",
+       "span": 25,
+       "move_pct": 25.52
+      },
+      {
+       "start": "2015-10-28",
+       "end": "2015-11-03",
+       "label": "down",
+       "span": 5,
+       "move_pct": -5.27
+      },
+      {
+       "start": "2015-11-04",
+       "end": "2015-12-21",
+       "label": "up",
+       "span": 34,
+       "move_pct": 15.63
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\000522_20150105_20170630.csv",
+   "fund": "000522",
+   "window": "2015-01-05_2017-06-30",
+   "applied": 5,
+   "written": true,
+   "before_rows": 26,
+   "after_rows": 36,
+   "edits": [
+    {
+     "pos": 0,
+     "row": 2,
+     "label": "up",
+     "start": "2015-01-05",
+     "end": "2015-06-04",
+     "internal_days": 102,
+     "reversal_pct": 9.95,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-01-05",
+       "end": "2015-04-13",
+       "label": "up",
+       "span": 65,
+       "move_pct": 54.21
+      },
+      {
+       "start": "2015-04-14",
+       "end": "2015-04-20",
+       "label": "down",
+       "span": 5,
+       "move_pct": -8.71
+      },
+      {
+       "start": "2015-04-21",
+       "end": "2015-06-04",
+       "label": "up",
+       "span": 32,
+       "move_pct": 46.33
+      }
+     ]
+    },
+    {
+     "pos": 3,
+     "row": 5,
+     "label": "down",
+     "start": "2015-07-24",
+     "end": "2015-09-14",
+     "internal_days": 35,
+     "reversal_pct": 8.84,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-07-24",
+       "end": "2015-08-03",
+       "label": "down",
+       "span": 7,
+       "move_pct": -12.59
+      },
+      {
+       "start": "2015-08-04",
+       "end": "2015-08-10",
+       "label": "up",
+       "span": 5,
+       "move_pct": 3.9
+      },
+      {
+       "start": "2015-08-11",
+       "end": "2015-09-14",
+       "label": "down",
+       "span": 23,
+       "move_pct": -25.89
+      }
+     ]
+    },
+    {
+     "pos": 4,
+     "row": 6,
+     "label": "up",
+     "start": "2015-09-15",
+     "end": "2015-11-24",
+     "internal_days": 46,
+     "reversal_pct": 5.83,
+     "reversal_days": 9,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-09-15",
+       "end": "2015-10-20",
+       "label": "up",
+       "span": 21,
+       "move_pct": 23.16
+      },
+      {
+       "start": "2015-10-21",
+       "end": "2015-11-02",
+       "label": "range",
+       "span": 9,
+       "move_pct": 0.29
+      },
+      {
+       "start": "2015-11-03",
+       "end": "2015-11-24",
+       "label": "up",
+       "span": 16,
+       "move_pct": 10.65
+      }
+     ]
+    },
+    {
+     "pos": 5,
+     "row": 7,
+     "label": "down",
+     "start": "2015-11-25",
+     "end": "2016-01-28",
+     "internal_days": 46,
+     "reversal_pct": 7.04,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-11-25",
+       "end": "2016-01-13",
+       "label": "down",
+       "span": 35,
+       "move_pct": -41.29
+      },
+      {
+       "start": "2016-01-14",
+       "end": "2016-01-20",
+       "label": "up",
+       "span": 5,
+       "move_pct": 2.12
+      },
+      {
+       "start": "2016-01-21",
+       "end": "2016-01-28",
+       "label": "down",
+       "span": 6,
+       "move_pct": -9.41
+      }
+     ]
+    },
+    {
+     "pos": 10,
+     "row": 12,
+     "label": "up",
+     "start": "2016-05-19",
+     "end": "2016-06-29",
+     "internal_days": 28,
+     "reversal_pct": 5.05,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2016-05-19",
+       "end": "2016-06-03",
+       "label": "up",
+       "span": 12,
+       "move_pct": 12.03
+      },
+      {
+       "start": "2016-06-06",
+       "end": "2016-06-14",
+       "label": "down",
+       "span": 5,
+       "move_pct": -5.12
+      },
+      {
+       "start": "2016-06-15",
+       "end": "2016-06-29",
+       "label": "up",
+       "span": 11,
+       "move_pct": 5.33
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\000596_20150105_20170630.csv",
+   "fund": "000596",
+   "window": "2015-01-05_2017-06-30",
+   "applied": 2,
+   "written": true,
+   "before_rows": 29,
+   "after_rows": 33,
+   "edits": [
+    {
+     "pos": 7,
+     "row": 9,
+     "label": "up",
+     "start": "2015-09-16",
+     "end": "2015-11-19",
+     "internal_days": 42,
+     "reversal_pct": 7.48,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-09-16",
+       "end": "2015-10-27",
+       "label": "up",
+       "span": 25,
+       "move_pct": 29.42
+      },
+      {
+       "start": "2015-10-28",
+       "end": "2015-11-03",
+       "label": "down",
+       "span": 5,
+       "move_pct": -3.38
+      },
+      {
+       "start": "2015-11-04",
+       "end": "2015-11-19",
+       "label": "up",
+       "span": 12,
+       "move_pct": 6.49
+      }
+     ]
+    },
+    {
+     "pos": 8,
+     "row": 10,
+     "label": "down",
+     "start": "2015-11-20",
+     "end": "2016-02-01",
+     "internal_days": 51,
+     "reversal_pct": 7.69,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-11-20",
+       "end": "2016-01-13",
+       "label": "down",
+       "span": 38,
+       "move_pct": -33.61
+      },
+      {
+       "start": "2016-01-14",
+       "end": "2016-01-20",
+       "label": "up",
+       "span": 5,
+       "move_pct": 2.91
+      },
+      {
+       "start": "2016-01-21",
+       "end": "2016-02-01",
+       "label": "down",
+       "span": 8,
+       "move_pct": -10.43
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\000698_20150901_20180228.csv",
+   "fund": "000698",
+   "window": "2015-09-01_2018-02-28",
+   "applied": 4,
+   "written": true,
+   "before_rows": 28,
+   "after_rows": 36,
+   "edits": [
+    {
+     "pos": 1,
+     "row": 3,
+     "label": "up",
+     "start": "2015-09-15",
+     "end": "2015-12-17",
+     "internal_days": 63,
+     "reversal_pct": 8.8,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-09-15",
+       "end": "2015-11-25",
+       "label": "up",
+       "span": 47,
+       "move_pct": 51.95
+      },
+      {
+       "start": "2015-11-26",
+       "end": "2015-12-02",
+       "label": "down",
+       "span": 5,
+       "move_pct": -8.44
+      },
+      {
+       "start": "2015-12-03",
+       "end": "2015-12-17",
+       "label": "up",
+       "span": 11,
+       "move_pct": 5.51
+      }
+     ]
+    },
+    {
+     "pos": 3,
+     "row": 5,
+     "label": "down",
+     "start": "2015-12-30",
+     "end": "2016-01-28",
+     "internal_days": 21,
+     "reversal_pct": 7.36,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-12-30",
+       "end": "2016-01-13",
+       "label": "down",
+       "span": 10,
+       "move_pct": -33.59
+      },
+      {
+       "start": "2016-01-14",
+       "end": "2016-01-20",
+       "label": "up",
+       "span": 5,
+       "move_pct": 3.33
+      },
+      {
+       "start": "2016-01-21",
+       "end": "2016-01-28",
+       "label": "down",
+       "span": 6,
+       "move_pct": -11.27
+      }
+     ]
+    },
+    {
+     "pos": 6,
+     "row": 8,
+     "label": "up",
+     "start": "2016-03-11",
+     "end": "2016-05-05",
+     "internal_days": 38,
+     "reversal_pct": 9.11,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2016-03-11",
+       "end": "2016-04-14",
+       "label": "up",
+       "span": 24,
+       "move_pct": 21.88
+      },
+      {
+       "start": "2016-04-15",
+       "end": "2016-04-21",
+       "label": "down",
+       "span": 5,
+       "move_pct": -8.6
+      },
+      {
+       "start": "2016-04-22",
+       "end": "2016-05-05",
+       "label": "up",
+       "span": 9,
+       "move_pct": 5.97
+      }
+     ]
+    },
+    {
+     "pos": 8,
+     "row": 10,
+     "label": "up",
+     "start": "2016-05-18",
+     "end": "2016-08-26",
+     "internal_days": 71,
+     "reversal_pct": 6.51,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2016-05-18",
+       "end": "2016-07-26",
+       "label": "up",
+       "span": 48,
+       "move_pct": 17.3
+      },
+      {
+       "start": "2016-07-27",
+       "end": "2016-08-02",
+       "label": "down",
+       "span": 5,
+       "move_pct": -2.05
+      },
+      {
+       "start": "2016-08-03",
+       "end": "2016-08-26",
+       "label": "up",
+       "span": 18,
+       "move_pct": 3.75
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\001092_20191201_20220331.csv",
+   "fund": "001092",
+   "window": "2019-12-01_2022-03-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 25,
+   "after_rows": 27,
+   "edits": [
+    {
+     "pos": 11,
+     "row": 13,
+     "label": "down",
+     "start": "2021-01-27",
+     "end": "2021-03-08",
+     "internal_days": 24,
+     "reversal_pct": 7.5,
+     "reversal_days": 8,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-01-27",
+       "end": "2021-01-27",
+       "label": "range",
+       "span": 1,
+       "move_pct": 0.0
+      },
+      {
+       "start": "2021-01-28",
+       "end": "2021-02-08",
+       "label": "up",
+       "span": 8,
+       "move_pct": 6.88
+      },
+      {
+       "start": "2021-02-09",
+       "end": "2021-03-08",
+       "label": "down",
+       "span": 15,
+       "move_pct": -14.39
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\001223_20180102_20200529.csv",
+   "fund": "001223",
+   "window": "2018-01-02_2020-05-29",
+   "applied": 1,
+   "written": true,
+   "before_rows": 32,
+   "after_rows": 34,
+   "edits": [
+    {
+     "pos": 14,
+     "row": 16,
+     "label": "up",
+     "start": "2018-10-16",
+     "end": "2018-11-14",
+     "internal_days": 22,
+     "reversal_pct": 5.13,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2018-10-16",
+       "end": "2018-10-22",
+       "label": "up",
+       "span": 5,
+       "move_pct": 9.03
+      },
+      {
+       "start": "2018-10-23",
+       "end": "2018-10-29",
+       "label": "down",
+       "span": 5,
+       "move_pct": -3.18
+      },
+      {
+       "start": "2018-10-30",
+       "end": "2018-11-14",
+       "label": "up",
+       "span": 12,
+       "move_pct": 8.33
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\001410_20240603_20261204.csv",
+   "fund": "001410",
+   "window": "2024-06-03_2026-12-04",
+   "applied": 2,
+   "written": true,
+   "before_rows": 26,
+   "after_rows": 30,
+   "edits": [
+    {
+     "pos": 11,
+     "row": 13,
+     "label": "up",
+     "start": "2025-06-30",
+     "end": "2025-10-09",
+     "internal_days": 68,
+     "reversal_pct": 9.31,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2025-06-30",
+       "end": "2025-08-28",
+       "label": "up",
+       "span": 44,
+       "move_pct": 21.69
+      },
+      {
+       "start": "2025-08-29",
+       "end": "2025-09-04",
+       "label": "down",
+       "span": 5,
+       "move_pct": -9.52
+      },
+      {
+       "start": "2025-09-05",
+       "end": "2025-10-09",
+       "label": "up",
+       "span": 19,
+       "move_pct": 18.08
+      }
+     ]
+    },
+    {
+     "pos": 24,
+     "row": 26,
+     "label": "down",
+     "start": "2026-09-24",
+     "end": "2026-11-26",
+     "internal_days": 40,
+     "reversal_pct": 9.06,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-09-24",
+       "end": "2026-11-03",
+       "label": "down",
+       "span": 23,
+       "move_pct": -32.81
+      },
+      {
+       "start": "2026-11-04",
+       "end": "2026-11-11",
+       "label": "up",
+       "span": 6,
+       "move_pct": 2.51
+      },
+      {
+       "start": "2026-11-12",
+       "end": "2026-11-26",
+       "label": "down",
+       "span": 11,
+       "move_pct": -13.17
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 22,
+     "label": "down",
+     "start": "2026-07-01",
+     "end": "2026-08-03",
+     "internal_days": 24,
+     "reversal_pct": 6.43,
+     "reversal_days": 5,
+     "reason": "three: 合併後仍是單段；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\002415_20100528_20121231.csv",
+   "fund": "002415",
+   "window": "2010-05-28_2012-12-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 52,
+   "after_rows": 54,
+   "edits": [
+    {
+     "pos": 29,
+     "row": 31,
+     "label": "up",
+     "start": "2011-09-28",
+     "end": "2011-11-03",
+     "internal_days": 22,
+     "reversal_pct": 9.52,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2011-09-28",
+       "end": "2011-10-14",
+       "label": "up",
+       "span": 8,
+       "move_pct": 9.17
+      },
+      {
+       "start": "2011-10-17",
+       "end": "2011-10-21",
+       "label": "down",
+       "span": 5,
+       "move_pct": -9.45
+      },
+      {
+       "start": "2011-10-24",
+       "end": "2011-11-03",
+       "label": "up",
+       "span": 9,
+       "move_pct": 10.22
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 46,
+     "label": "down",
+     "start": "2012-08-10",
+     "end": "2012-08-30",
+     "internal_days": 15,
+     "reversal_pct": 5.94,
+     "reversal_days": 5,
+     "reason": "three: down 段只有 4 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\002910_20170125_20190630.csv",
+   "fund": "002910",
+   "window": "2017-01-25_2019-06-30",
+   "applied": 4,
+   "written": true,
+   "before_rows": 14,
+   "after_rows": 22,
+   "edits": [
+    {
+     "pos": 2,
+     "row": 4,
+     "label": "up",
+     "start": "2017-06-06",
+     "end": "2017-09-12",
+     "internal_days": 71,
+     "reversal_pct": 9.63,
+     "reversal_days": 11,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2017-06-06",
+       "end": "2017-08-09",
+       "label": "up",
+       "span": 47,
+       "move_pct": 24.86
+      },
+      {
+       "start": "2017-08-10",
+       "end": "2017-08-24",
+       "label": "down",
+       "span": 11,
+       "move_pct": -7.24
+      },
+      {
+       "start": "2017-08-25",
+       "end": "2017-09-12",
+       "label": "up",
+       "span": 13,
+       "move_pct": 7.24
+      }
+     ]
+    },
+    {
+     "pos": 7,
+     "row": 9,
+     "label": "down",
+     "start": "2018-02-05",
+     "end": "2018-03-26",
+     "internal_days": 31,
+     "reversal_pct": 7.79,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2018-02-05",
+       "end": "2018-02-09",
+       "label": "down",
+       "span": 5,
+       "move_pct": -10.61
+      },
+      {
+       "start": "2018-02-12",
+       "end": "2018-02-26",
+       "label": "up",
+       "span": 6,
+       "move_pct": 6.47
+      },
+      {
+       "start": "2018-02-27",
+       "end": "2018-03-26",
+       "label": "down",
+       "span": 20,
+       "move_pct": -8.02
+      }
+     ]
+    },
+    {
+     "pos": 11,
+     "row": 13,
+     "label": "down",
+     "start": "2018-07-26",
+     "end": "2019-01-02",
+     "internal_days": 108,
+     "reversal_pct": 5.5,
+     "reversal_days": 11,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2018-07-26",
+       "end": "2018-10-18",
+       "label": "down",
+       "span": 55,
+       "move_pct": -17.89
+      },
+      {
+       "start": "2018-10-19",
+       "end": "2018-11-02",
+       "label": "up",
+       "span": 11,
+       "move_pct": 3.45
+      },
+      {
+       "start": "2018-11-05",
+       "end": "2019-01-02",
+       "label": "down",
+       "span": 42,
+       "move_pct": -12.73
+      }
+     ]
+    },
+    {
+     "pos": 13,
+     "row": 15,
+     "label": "down",
+     "start": "2019-04-08",
+     "end": "2019-06-30",
+     "internal_days": 57,
+     "reversal_pct": 5.66,
+     "reversal_days": 14,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2019-04-08",
+       "end": "2019-06-06",
+       "label": "down",
+       "span": 41,
+       "move_pct": -21.7
+      },
+      {
+       "start": "2019-06-10",
+       "end": "2019-06-27",
+       "label": "up",
+       "span": 14,
+       "move_pct": 4.64
+      },
+      {
+       "start": "2019-06-28",
+       "end": "2019-06-30",
+       "label": "range",
+       "span": 2,
+       "move_pct": 0.0
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 6,
+     "label": "up",
+     "start": "2017-11-06",
+     "end": "2017-11-29",
+     "internal_days": 18,
+     "reversal_pct": 6.38,
+     "reversal_days": 9,
+     "reason": "three: up 段只有 2 日（<5）；two_left: up 段只有 2 日（<5）；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\002910_20190701_20211231.csv",
+   "fund": "002910",
+   "window": "2019-07-01_2021-12-31",
+   "applied": 4,
+   "written": true,
+   "before_rows": 15,
+   "after_rows": 23,
+   "edits": [
+    {
+     "pos": 1,
+     "row": 3,
+     "label": "up",
+     "start": "2019-11-18",
+     "end": "2020-03-05",
+     "internal_days": 72,
+     "reversal_pct": 11.69,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2019-11-18",
+       "end": "2020-01-17",
+       "label": "up",
+       "span": 44,
+       "move_pct": 20.49
+      },
+      {
+       "start": "2020-01-20",
+       "end": "2020-02-03",
+       "label": "down",
+       "span": 5,
+       "move_pct": -12.17
+      },
+      {
+       "start": "2020-02-04",
+       "end": "2020-03-05",
+       "label": "up",
+       "span": 23,
+       "move_pct": 18.29
+      }
+     ]
+    },
+    {
+     "pos": 11,
+     "row": 13,
+     "label": "down",
+     "start": "2021-02-22",
+     "end": "2021-04-09",
+     "internal_days": 34,
+     "reversal_pct": 6.31,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-02-22",
+       "end": "2021-03-10",
+       "label": "down",
+       "span": 13,
+       "move_pct": -16.52
+      },
+      {
+       "start": "2021-03-11",
+       "end": "2021-03-18",
+       "label": "up",
+       "span": 6,
+       "move_pct": 3.76
+      },
+      {
+       "start": "2021-03-19",
+       "end": "2021-04-09",
+       "label": "down",
+       "span": 15,
+       "move_pct": -2.26
+      }
+     ]
+    },
+    {
+     "pos": 12,
+     "row": 14,
+     "label": "up",
+     "start": "2021-04-12",
+     "end": "2021-09-13",
+     "internal_days": 107,
+     "reversal_pct": 5.78,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-04-12",
+       "end": "2021-08-13",
+       "label": "up",
+       "span": 86,
+       "move_pct": 24.26
+      },
+      {
+       "start": "2021-08-16",
+       "end": "2021-08-20",
+       "label": "down",
+       "span": 5,
+       "move_pct": -5.03
+      },
+      {
+       "start": "2021-08-23",
+       "end": "2021-09-13",
+       "label": "up",
+       "span": 16,
+       "move_pct": 16.01
+      }
+     ]
+    },
+    {
+     "pos": 13,
+     "row": 15,
+     "label": "down",
+     "start": "2021-09-14",
+     "end": "2021-11-04",
+     "internal_days": 31,
+     "reversal_pct": 5.12,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-09-14",
+       "end": "2021-10-13",
+       "label": "down",
+       "span": 15,
+       "move_pct": -18.15
+      },
+      {
+       "start": "2021-10-14",
+       "end": "2021-10-21",
+       "label": "up",
+       "span": 6,
+       "move_pct": 4.47
+      },
+      {
+       "start": "2021-10-22",
+       "end": "2021-11-04",
+       "label": "down",
+       "span": 10,
+       "move_pct": -2.78
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 8,
+     "label": "up",
+     "start": "2020-09-11",
+     "end": "2020-10-14",
+     "internal_days": 18,
+     "reversal_pct": 5.1,
+     "reversal_days": 7,
+     "reason": "three: up 段只有 4 日（<5）；two_left: up 段只有 4 日（<5）；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\002910_20220101_20240630.csv",
+   "fund": "002910",
+   "window": "2022-01-01_2024-06-30",
+   "applied": 5,
+   "written": true,
+   "before_rows": 15,
+   "after_rows": 25,
+   "edits": [
+    {
+     "pos": 1,
+     "row": 3,
+     "label": "down",
+     "start": "2022-03-03",
+     "end": "2022-04-26",
+     "internal_days": 37,
+     "reversal_pct": 10.15,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2022-03-03",
+       "end": "2022-03-15",
+       "label": "down",
+       "span": 9,
+       "move_pct": -13.89
+      },
+      {
+       "start": "2022-03-16",
+       "end": "2022-03-24",
+       "label": "up",
+       "span": 7,
+       "move_pct": 7.86
+      },
+      {
+       "start": "2022-03-25",
+       "end": "2022-04-26",
+       "label": "down",
+       "span": 21,
+       "move_pct": -20.76
+      }
+     ]
+    },
+    {
+     "pos": 2,
+     "row": 4,
+     "label": "up",
+     "start": "2022-04-27",
+     "end": "2022-09-07",
+     "internal_days": 92,
+     "reversal_pct": 7.32,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2022-04-27",
+       "end": "2022-08-23",
+       "label": "up",
+       "span": 81,
+       "move_pct": 45.76
+      },
+      {
+       "start": "2022-08-24",
+       "end": "2022-08-31",
+       "label": "down",
+       "span": 6,
+       "move_pct": -4.95
+      },
+      {
+       "start": "2022-09-01",
+       "end": "2022-09-07",
+       "label": "up",
+       "span": 5,
+       "move_pct": 7.16
+      }
+     ]
+    },
+    {
+     "pos": 6,
+     "row": 8,
+     "label": "down",
+     "start": "2023-02-23",
+     "end": "2023-05-08",
+     "internal_days": 49,
+     "reversal_pct": 5.12,
+     "reversal_days": 11,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2023-02-23",
+       "end": "2023-03-16",
+       "label": "down",
+       "span": 16,
+       "move_pct": -14.22
+      },
+      {
+       "start": "2023-03-17",
+       "end": "2023-03-31",
+       "label": "up",
+       "span": 11,
+       "move_pct": 5.01
+      },
+      {
+       "start": "2023-04-03",
+       "end": "2023-05-08",
+       "label": "down",
+       "span": 22,
+       "move_pct": -10.98
+      }
+     ]
+    },
+    {
+     "pos": 7,
+     "row": 9,
+     "label": "up",
+     "start": "2023-05-09",
+     "end": "2023-07-31",
+     "internal_days": 58,
+     "reversal_pct": 5.5,
+     "reversal_days": 9,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2023-05-09",
+       "end": "2023-07-11",
+       "label": "up",
+       "span": 44,
+       "move_pct": 19.19
+      },
+      {
+       "start": "2023-07-12",
+       "end": "2023-07-24",
+       "label": "down",
+       "span": 9,
+       "move_pct": -5.02
+      },
+      {
+       "start": "2023-07-25",
+       "end": "2023-07-31",
+       "label": "range",
+       "span": 5,
+       "move_pct": 1.45
+      }
+     ]
+    },
+    {
+     "pos": 13,
+     "row": 15,
+     "label": "up",
+     "start": "2024-02-05",
+     "end": "2024-05-06",
+     "internal_days": 55,
+     "reversal_pct": 6.35,
+     "reversal_days": 18,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2024-02-05",
+       "end": "2024-03-19",
+       "label": "up",
+       "span": 26,
+       "move_pct": 24.19
+      },
+      {
+       "start": "2024-03-20",
+       "end": "2024-04-16",
+       "label": "down",
+       "span": 18,
+       "move_pct": -5.95
+      },
+      {
+       "start": "2024-04-17",
+       "end": "2024-05-06",
+       "label": "up",
+       "span": 11,
+       "move_pct": 6.42
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\002910_20240701_20261204.csv",
+   "fund": "002910",
+   "window": "2024-07-01_2026-12-04",
+   "applied": 9,
+   "written": true,
+   "before_rows": 18,
+   "after_rows": 36,
+   "edits": [
+    {
+     "pos": 0,
+     "row": 2,
+     "label": "down",
+     "start": "2024-07-01",
+     "end": "2024-08-27",
+     "internal_days": 42,
+     "reversal_pct": 8.89,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2024-07-01",
+       "end": "2024-07-03",
+       "label": "range",
+       "span": 3,
+       "move_pct": -1.45
+      },
+      {
+       "start": "2024-07-04",
+       "end": "2024-07-12",
+       "label": "up",
+       "span": 7,
+       "move_pct": 8.65
+      },
+      {
+       "start": "2024-07-15",
+       "end": "2024-08-27",
+       "label": "down",
+       "span": 32,
+       "move_pct": -16.35
+      }
+     ]
+    },
+    {
+     "pos": 3,
+     "row": 5,
+     "label": "down",
+     "start": "2024-10-24",
+     "end": "2024-11-26",
+     "internal_days": 24,
+     "reversal_pct": 9.55,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2024-10-24",
+       "end": "2024-11-01",
+       "label": "down",
+       "span": 7,
+       "move_pct": -2.51
+      },
+      {
+       "start": "2024-11-04",
+       "end": "2024-11-11",
+       "label": "up",
+       "span": 6,
+       "move_pct": 6.58
+      },
+      {
+       "start": "2024-11-12",
+       "end": "2024-11-26",
+       "label": "down",
+       "span": 11,
+       "move_pct": -9.52
+      }
+     ]
+    },
+    {
+     "pos": 7,
+     "row": 9,
+     "label": "up",
+     "start": "2025-01-07",
+     "end": "2025-03-11",
+     "internal_days": 40,
+     "reversal_pct": 5.14,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2025-01-07",
+       "end": "2025-02-24",
+       "label": "up",
+       "span": 29,
+       "move_pct": 15.11
+      },
+      {
+       "start": "2025-02-25",
+       "end": "2025-03-03",
+       "label": "down",
+       "span": 5,
+       "move_pct": -4.85
+      },
+      {
+       "start": "2025-03-04",
+       "end": "2025-03-11",
+       "label": "up",
+       "span": 6,
+       "move_pct": 5.02
+      }
+     ]
+    },
+    {
+     "pos": 10,
+     "row": 12,
+     "label": "down",
+     "start": "2025-05-14",
+     "end": "2025-06-20",
+     "internal_days": 27,
+     "reversal_pct": 6.19,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2025-05-14",
+       "end": "2025-05-30",
+       "label": "down",
+       "span": 13,
+       "move_pct": -7.4
+      },
+      {
+       "start": "2025-06-03",
+       "end": "2025-06-09",
+       "label": "up",
+       "span": 5,
+       "move_pct": 6.21
+      },
+      {
+       "start": "2025-06-10",
+       "end": "2025-06-20",
+       "label": "range",
+       "span": 9,
+       "move_pct": -1.81
+      }
+     ]
+    },
+    {
+     "pos": 11,
+     "row": 13,
+     "label": "up",
+     "start": "2025-06-23",
+     "end": "2025-09-30",
+     "internal_days": 72,
+     "reversal_pct": 7.92,
+     "reversal_days": 8,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2025-06-23",
+       "end": "2025-08-25",
+       "label": "up",
+       "span": 46,
+       "move_pct": 20.07
+      },
+      {
+       "start": "2025-08-26",
+       "end": "2025-09-04",
+       "label": "down",
+       "span": 8,
+       "move_pct": -7.47
+      },
+      {
+       "start": "2025-09-05",
+       "end": "2025-09-30",
+       "label": "up",
+       "span": 18,
+       "move_pct": 14.14
+      }
+     ]
+    },
+    {
+     "pos": 13,
+     "row": 15,
+     "label": "up",
+     "start": "2025-11-24",
+     "end": "2026-02-27",
+     "internal_days": 62,
+     "reversal_pct": 7.97,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2025-11-24",
+       "end": "2026-01-28",
+       "label": "up",
+       "span": 46,
+       "move_pct": 30.63
+      },
+      {
+       "start": "2026-01-29",
+       "end": "2026-02-06",
+       "label": "down",
+       "span": 7,
+       "move_pct": -4.48
+      },
+      {
+       "start": "2026-02-09",
+       "end": "2026-02-27",
+       "label": "up",
+       "span": 9,
+       "move_pct": 8.23
+      }
+     ]
+    },
+    {
+     "pos": 14,
+     "row": 16,
+     "label": "down",
+     "start": "2026-03-02",
+     "end": "2026-04-02",
+     "internal_days": 24,
+     "reversal_pct": 6.12,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-03-02",
+       "end": "2026-03-23",
+       "label": "down",
+       "span": 16,
+       "move_pct": -16.85
+      },
+      {
+       "start": "2026-03-24",
+       "end": "2026-03-30",
+       "label": "up",
+       "span": 5,
+       "move_pct": 3.48
+      },
+      {
+       "start": "2026-03-31",
+       "end": "2026-04-02",
+       "label": "range",
+       "span": 3,
+       "move_pct": 0.04
+      }
+     ]
+    },
+    {
+     "pos": 15,
+     "row": 17,
+     "label": "up",
+     "start": "2026-04-03",
+     "end": "2026-06-30",
+     "internal_days": 58,
+     "reversal_pct": 11.77,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-04-03",
+       "end": "2026-05-25",
+       "label": "up",
+       "span": 33,
+       "move_pct": 43.85
+      },
+      {
+       "start": "2026-05-26",
+       "end": "2026-06-01",
+       "label": "down",
+       "span": 5,
+       "move_pct": -9.61
+      },
+      {
+       "start": "2026-06-02",
+       "end": "2026-06-30",
+       "label": "up",
+       "span": 20,
+       "move_pct": 44.12
+      }
+     ]
+    },
+    {
+     "pos": 17,
+     "row": 19,
+     "label": "down",
+     "start": "2026-08-18",
+     "end": "2026-12-04",
+     "internal_days": 73,
+     "reversal_pct": 5.76,
+     "reversal_days": 10,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-08-18",
+       "end": "2026-10-22",
+       "label": "down",
+       "span": 42,
+       "move_pct": -18.86
+      },
+      {
+       "start": "2026-10-23",
+       "end": "2026-11-05",
+       "label": "up",
+       "span": 10,
+       "move_pct": 3.22
+      },
+      {
+       "start": "2026-11-06",
+       "end": "2026-12-04",
+       "label": "down",
+       "span": 21,
+       "move_pct": -8.47
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\004320_20170512_20190930.csv",
+   "fund": "004320",
+   "window": "2017-05-12_2019-09-30",
+   "applied": 1,
+   "written": true,
+   "before_rows": 10,
+   "after_rows": 12,
+   "edits": [
+    {
+     "pos": 3,
+     "row": 5,
+     "label": "down",
+     "start": "2018-01-24",
+     "end": "2018-10-08",
+     "internal_days": 169,
+     "reversal_pct": 5.78,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2018-01-24",
+       "end": "2018-02-09",
+       "label": "down",
+       "span": 13,
+       "move_pct": -11.61
+      },
+      {
+       "start": "2018-02-12",
+       "end": "2018-02-26",
+       "label": "up",
+       "span": 6,
+       "move_pct": 5.57
+      },
+      {
+       "start": "2018-02-27",
+       "end": "2018-10-08",
+       "label": "down",
+       "span": 150,
+       "move_pct": -6.12
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\004320_20191001_20220228.csv",
+   "fund": "004320",
+   "window": "2019-10-01_2022-02-28",
+   "applied": 6,
+   "written": true,
+   "before_rows": 12,
+   "after_rows": 24,
+   "edits": [
+    {
+     "pos": 1,
+     "row": 3,
+     "label": "up",
+     "start": "2019-12-20",
+     "end": "2020-02-25",
+     "internal_days": 41,
+     "reversal_pct": 6.58,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2019-12-20",
+       "end": "2020-01-15",
+       "label": "up",
+       "span": 18,
+       "move_pct": 7.1
+      },
+      {
+       "start": "2020-01-16",
+       "end": "2020-02-03",
+       "label": "down",
+       "span": 7,
+       "move_pct": -5.82
+      },
+      {
+       "start": "2020-02-04",
+       "end": "2020-02-25",
+       "label": "up",
+       "span": 16,
+       "move_pct": 11.96
+      }
+     ]
+    },
+    {
+     "pos": 4,
+     "row": 6,
+     "label": "down",
+     "start": "2020-08-03",
+     "end": "2020-12-04",
+     "internal_days": 84,
+     "reversal_pct": 8.52,
+     "reversal_days": 35,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2020-08-03",
+       "end": "2020-09-09",
+       "label": "down",
+       "span": 28,
+       "move_pct": -9.31
+      },
+      {
+       "start": "2020-09-10",
+       "end": "2020-11-05",
+       "label": "up",
+       "span": 35,
+       "move_pct": 7.53
+      },
+      {
+       "start": "2020-11-06",
+       "end": "2020-12-04",
+       "label": "range",
+       "span": 21,
+       "move_pct": -0.43
+      }
+     ]
+    },
+    {
+     "pos": 5,
+     "row": 7,
+     "label": "up",
+     "start": "2020-12-07",
+     "end": "2021-02-09",
+     "internal_days": 46,
+     "reversal_pct": 6.03,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2020-12-07",
+       "end": "2021-01-12",
+       "label": "up",
+       "span": 26,
+       "move_pct": 15.92
+      },
+      {
+       "start": "2021-01-13",
+       "end": "2021-01-19",
+       "label": "down",
+       "span": 5,
+       "move_pct": -5.14
+      },
+      {
+       "start": "2021-01-20",
+       "end": "2021-02-09",
+       "label": "up",
+       "span": 15,
+       "move_pct": 9.73
+      }
+     ]
+    },
+    {
+     "pos": 7,
+     "row": 9,
+     "label": "up",
+     "start": "2021-03-17",
+     "end": "2021-06-29",
+     "internal_days": 70,
+     "reversal_pct": 6.38,
+     "reversal_days": 10,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-03-17",
+       "end": "2021-06-01",
+       "label": "up",
+       "span": 51,
+       "move_pct": 17.91
+      },
+      {
+       "start": "2021-06-02",
+       "end": "2021-06-16",
+       "label": "down",
+       "span": 10,
+       "move_pct": -3.3
+      },
+      {
+       "start": "2021-06-17",
+       "end": "2021-06-29",
+       "label": "up",
+       "span": 9,
+       "move_pct": 6.09
+      }
+     ]
+    },
+    {
+     "pos": 10,
+     "row": 12,
+     "label": "up",
+     "start": "2021-11-01",
+     "end": "2021-12-23",
+     "internal_days": 39,
+     "reversal_pct": 6.32,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-11-01",
+       "end": "2021-11-30",
+       "label": "up",
+       "span": 22,
+       "move_pct": 11.31
+      },
+      {
+       "start": "2021-12-01",
+       "end": "2021-12-07",
+       "label": "down",
+       "span": 5,
+       "move_pct": -5.3
+      },
+      {
+       "start": "2021-12-08",
+       "end": "2021-12-23",
+       "label": "up",
+       "span": 12,
+       "move_pct": 6.29
+      }
+     ]
+    },
+    {
+     "pos": 11,
+     "row": 13,
+     "label": "down",
+     "start": "2021-12-24",
+     "end": "2022-02-28",
+     "internal_days": 41,
+     "reversal_pct": 9.02,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-12-24",
+       "end": "2022-01-11",
+       "label": "down",
+       "span": 12,
+       "move_pct": -9.56
+      },
+      {
+       "start": "2022-01-12",
+       "end": "2022-01-18",
+       "label": "up",
+       "span": 5,
+       "move_pct": 6.57
+      },
+      {
+       "start": "2022-01-19",
+       "end": "2022-02-28",
+       "label": "down",
+       "span": 24,
+       "move_pct": -6.26
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\004320_20220301_20240731.csv",
+   "fund": "004320",
+   "window": "2022-03-01_2024-07-31",
+   "applied": 6,
+   "written": true,
+   "before_rows": 14,
+   "after_rows": 26,
+   "edits": [
+    {
+     "pos": 0,
+     "row": 2,
+     "label": "down",
+     "start": "2022-03-01",
+     "end": "2022-04-26",
+     "internal_days": 39,
+     "reversal_pct": 5.37,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2022-03-01",
+       "end": "2022-03-15",
+       "label": "down",
+       "span": 11,
+       "move_pct": -16.19
+      },
+      {
+       "start": "2022-03-16",
+       "end": "2022-03-23",
+       "label": "range",
+       "span": 6,
+       "move_pct": 1.52
+      },
+      {
+       "start": "2022-03-24",
+       "end": "2022-04-26",
+       "label": "down",
+       "span": 22,
+       "move_pct": -25.93
+      }
+     ]
+    },
+    {
+     "pos": 1,
+     "row": 3,
+     "label": "up",
+     "start": "2022-04-27",
+     "end": "2022-08-09",
+     "internal_days": 71,
+     "reversal_pct": 7.11,
+     "reversal_days": 10,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2022-04-27",
+       "end": "2022-06-28",
+       "label": "up",
+       "span": 41,
+       "move_pct": 28.25
+      },
+      {
+       "start": "2022-06-29",
+       "end": "2022-07-12",
+       "label": "down",
+       "span": 10,
+       "move_pct": -2.92
+      },
+      {
+       "start": "2022-07-13",
+       "end": "2022-08-09",
+       "label": "up",
+       "span": 20,
+       "move_pct": 16.48
+      }
+     ]
+    },
+    {
+     "pos": 3,
+     "row": 5,
+     "label": "up",
+     "start": "2022-10-31",
+     "end": "2023-05-04",
+     "internal_days": 125,
+     "reversal_pct": 7.69,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2022-10-31",
+       "end": "2022-11-17",
+       "label": "up",
+       "span": 14,
+       "move_pct": 12.33
+      },
+      {
+       "start": "2022-11-18",
+       "end": "2022-11-28",
+       "label": "down",
+       "span": 7,
+       "move_pct": -7.47
+      },
+      {
+       "start": "2022-11-29",
+       "end": "2023-05-04",
+       "label": "up",
+       "span": 104,
+       "move_pct": 44.31
+      }
+     ]
+    },
+    {
+     "pos": 6,
+     "row": 8,
+     "label": "down",
+     "start": "2023-06-21",
+     "end": "2023-10-23",
+     "internal_days": 81,
+     "reversal_pct": 6.58,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2023-06-21",
+       "end": "2023-08-23",
+       "label": "down",
+       "span": 44,
+       "move_pct": -24.6
+      },
+      {
+       "start": "2023-08-24",
+       "end": "2023-08-30",
+       "label": "up",
+       "span": 5,
+       "move_pct": 4.54
+      },
+      {
+       "start": "2023-08-31",
+       "end": "2023-10-23",
+       "label": "down",
+       "span": 32,
+       "move_pct": -15.87
+      }
+     ]
+    },
+    {
+     "pos": 9,
+     "row": 11,
+     "label": "down",
+     "start": "2023-12-19",
+     "end": "2024-02-05",
+     "internal_days": 35,
+     "reversal_pct": 5.46,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2023-12-19",
+       "end": "2023-12-26",
+       "label": "down",
+       "span": 6,
+       "move_pct": -11.44
+      },
+      {
+       "start": "2023-12-27",
+       "end": "2024-01-02",
+       "label": "up",
+       "span": 5,
+       "move_pct": 4.5
+      },
+      {
+       "start": "2024-01-03",
+       "end": "2024-02-05",
+       "label": "down",
+       "span": 24,
+       "move_pct": -34.95
+      }
+     ]
+    },
+    {
+     "pos": 12,
+     "row": 14,
+     "label": "up",
+     "start": "2024-05-28",
+     "end": "2024-07-15",
+     "internal_days": 35,
+     "reversal_pct": 5.94,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2024-05-28",
+       "end": "2024-06-18",
+       "label": "up",
+       "span": 15,
+       "move_pct": 12.6
+      },
+      {
+       "start": "2024-06-19",
+       "end": "2024-06-25",
+       "label": "down",
+       "span": 5,
+       "move_pct": -5.1
+      },
+      {
+       "start": "2024-06-26",
+       "end": "2024-07-15",
+       "label": "up",
+       "span": 15,
+       "move_pct": 3.52
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\004320_20240801_20261204.csv",
+   "fund": "004320",
+   "window": "2024-08-01_2026-12-04",
+   "applied": 8,
+   "written": true,
+   "before_rows": 14,
+   "after_rows": 29,
+   "edits": [
+    {
+     "pos": 2,
+     "row": 4,
+     "label": "up",
+     "start": "2024-09-19",
+     "end": "2024-11-08",
+     "internal_days": 32,
+     "reversal_pct": 9.67,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2024-09-19",
+       "end": "2024-10-08",
+       "label": "up",
+       "span": 9,
+       "move_pct": 27.57
+      },
+      {
+       "start": "2024-10-09",
+       "end": "2024-10-16",
+       "label": "down",
+       "span": 6,
+       "move_pct": -5.43
+      },
+      {
+       "start": "2024-10-17",
+       "end": "2024-11-08",
+       "label": "up",
+       "span": 17,
+       "move_pct": 20.6
+      }
+     ]
+    },
+    {
+     "pos": 4,
+     "row": 6,
+     "label": "down",
+     "start": "2025-02-20",
+     "end": "2025-04-09",
+     "internal_days": 34,
+     "reversal_pct": 7.3,
+     "reversal_days": 11,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2025-02-20",
+       "end": "2025-03-03",
+       "label": "down",
+       "span": 8,
+       "move_pct": -10.18
+      },
+      {
+       "start": "2025-03-04",
+       "end": "2025-03-18",
+       "label": "up",
+       "span": 11,
+       "move_pct": 7.06
+      },
+      {
+       "start": "2025-03-19",
+       "end": "2025-04-09",
+       "label": "down",
+       "span": 15,
+       "move_pct": -22.56
+      }
+     ]
+    },
+    {
+     "pos": 7,
+     "row": 9,
+     "label": "down",
+     "start": "2025-09-01",
+     "end": "2025-10-15",
+     "internal_days": 27,
+     "reversal_pct": 14.72,
+     "reversal_days": 9,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2025-09-01",
+       "end": "2025-09-09",
+       "label": "down",
+       "span": 7,
+       "move_pct": -14.28
+      },
+      {
+       "start": "2025-09-10",
+       "end": "2025-09-22",
+       "label": "up",
+       "span": 9,
+       "move_pct": 9.81
+      },
+      {
+       "start": "2025-09-23",
+       "end": "2025-10-15",
+       "label": "down",
+       "span": 11,
+       "move_pct": -16.19
+      }
+     ]
+    },
+    {
+     "pos": 8,
+     "row": 10,
+     "label": "up",
+     "start": "2025-10-16",
+     "end": "2025-12-24",
+     "internal_days": 50,
+     "reversal_pct": 13.23,
+     "reversal_days": 17,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2025-10-16",
+       "end": "2025-10-29",
+       "label": "up",
+       "span": 10,
+       "move_pct": 17.86
+      },
+      {
+       "start": "2025-10-30",
+       "end": "2025-11-21",
+       "label": "down",
+       "span": 17,
+       "move_pct": -8.57
+      },
+      {
+       "start": "2025-11-24",
+       "end": "2025-12-24",
+       "label": "up",
+       "span": 23,
+       "move_pct": 34.94
+      }
+     ]
+    },
+    {
+     "pos": 10,
+     "row": 12,
+     "label": "up",
+     "start": "2026-01-21",
+     "end": "2026-06-24",
+     "internal_days": 100,
+     "reversal_pct": 8.48,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-01-21",
+       "end": "2026-05-13",
+       "label": "up",
+       "span": 71,
+       "move_pct": 67.99
+      },
+      {
+       "start": "2026-05-14",
+       "end": "2026-05-21",
+       "label": "down",
+       "span": 6,
+       "move_pct": -7.52
+      },
+      {
+       "start": "2026-05-22",
+       "end": "2026-06-24",
+       "label": "up",
+       "span": 23,
+       "move_pct": 21.47
+      }
+     ]
+    },
+    {
+     "pos": 11,
+     "row": 13,
+     "label": "down",
+     "start": "2026-06-25",
+     "end": "2026-07-29",
+     "internal_days": 25,
+     "reversal_pct": 6.21,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-06-25",
+       "end": "2026-07-27",
+       "label": "down",
+       "span": 23,
+       "move_pct": -34.54
+      },
+      {
+       "start": "2026-07-28",
+       "end": "2026-07-29",
+       "label": "range",
+       "span": 2,
+       "move_pct": -1.72
+      }
+     ]
+    },
+    {
+     "pos": 12,
+     "row": 14,
+     "label": "up",
+     "start": "2026-07-30",
+     "end": "2026-09-18",
+     "internal_days": 37,
+     "reversal_pct": 7.61,
+     "reversal_days": 13,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-07-30",
+       "end": "2026-08-18",
+       "label": "up",
+       "span": 14,
+       "move_pct": 36.51
+      },
+      {
+       "start": "2026-08-19",
+       "end": "2026-09-04",
+       "label": "range",
+       "span": 13,
+       "move_pct": 0.49
+      },
+      {
+       "start": "2026-09-07",
+       "end": "2026-09-18",
+       "label": "up",
+       "span": 10,
+       "move_pct": 4.47
+      }
+     ]
+    },
+    {
+     "pos": 13,
+     "row": 15,
+     "label": "down",
+     "start": "2026-09-21",
+     "end": "2026-12-04",
+     "internal_days": 49,
+     "reversal_pct": 28.17,
+     "reversal_days": 9,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-09-21",
+       "end": "2026-11-20",
+       "label": "down",
+       "span": 39,
+       "move_pct": -77.47
+      },
+      {
+       "start": "2026-11-23",
+       "end": "2026-12-03",
+       "label": "up",
+       "span": 9,
+       "move_pct": 22.7
+      },
+      {
+       "start": "2026-12-04",
+       "end": "2026-12-04",
+       "label": "range",
+       "span": 1,
+       "move_pct": 0.0
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\004432_20180102_20200529.csv",
+   "fund": "004432",
+   "window": "2018-01-02_2020-05-29",
+   "applied": 1,
+   "written": true,
+   "before_rows": 32,
+   "after_rows": 34,
+   "edits": [
+    {
+     "pos": 29,
+     "row": 31,
+     "label": "down",
+     "start": "2020-02-21",
+     "end": "2020-03-20",
+     "internal_days": 21,
+     "reversal_pct": 5.77,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2020-02-21",
+       "end": "2020-02-28",
+       "label": "down",
+       "span": 6,
+       "move_pct": -10.16
+      },
+      {
+       "start": "2020-03-02",
+       "end": "2020-03-06",
+       "label": "up",
+       "span": 5,
+       "move_pct": 2.93
+      },
+      {
+       "start": "2020-03-09",
+       "end": "2020-03-20",
+       "label": "down",
+       "span": 10,
+       "move_pct": -10.92
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\004432_20240603_20261204.csv",
+   "fund": "004432",
+   "window": "2024-06-03_2026-12-04",
+   "applied": 2,
+   "written": true,
+   "before_rows": 26,
+   "after_rows": 30,
+   "edits": [
+    {
+     "pos": 2,
+     "row": 4,
+     "label": "up",
+     "start": "2024-09-12",
+     "end": "2024-11-05",
+     "internal_days": 32,
+     "reversal_pct": 9.82,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2024-09-12",
+       "end": "2024-10-08",
+       "label": "up",
+       "span": 12,
+       "move_pct": 25.39
+      },
+      {
+       "start": "2024-10-09",
+       "end": "2024-10-17",
+       "label": "range",
+       "span": 7,
+       "move_pct": -1.38
+      },
+      {
+       "start": "2024-10-18",
+       "end": "2024-11-05",
+       "label": "up",
+       "span": 13,
+       "move_pct": 6.67
+      }
+     ]
+    },
+    {
+     "pos": 19,
+     "row": 21,
+     "label": "down",
+     "start": "2026-05-13",
+     "end": "2026-06-08",
+     "internal_days": 19,
+     "reversal_pct": 5.25,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-05-13",
+       "end": "2026-05-19",
+       "label": "down",
+       "span": 5,
+       "move_pct": -10.26
+      },
+      {
+       "start": "2026-05-20",
+       "end": "2026-05-26",
+       "label": "up",
+       "span": 5,
+       "move_pct": 5.02
+      },
+      {
+       "start": "2026-05-27",
+       "end": "2026-06-08",
+       "label": "down",
+       "span": 9,
+       "move_pct": -9.41
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\004854_20200601_20220729.csv",
+   "fund": "004854",
+   "window": "2020-06-01_2022-07-29",
+   "applied": 3,
+   "written": true,
+   "before_rows": 19,
+   "after_rows": 25,
+   "edits": [
+    {
+     "pos": 0,
+     "row": 2,
+     "label": "up",
+     "start": "2020-06-01",
+     "end": "2020-09-17",
+     "internal_days": 77,
+     "reversal_pct": 7.38,
+     "reversal_days": 8,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2020-06-01",
+       "end": "2020-07-14",
+       "label": "up",
+       "span": 30,
+       "move_pct": 21.83
+      },
+      {
+       "start": "2020-07-15",
+       "end": "2020-07-24",
+       "label": "down",
+       "span": 8,
+       "move_pct": -3.76
+      },
+      {
+       "start": "2020-07-27",
+       "end": "2020-09-17",
+       "label": "up",
+       "span": 39,
+       "move_pct": 17.87
+      }
+     ]
+    },
+    {
+     "pos": 9,
+     "row": 11,
+     "label": "up",
+     "start": "2021-05-07",
+     "end": "2021-07-12",
+     "internal_days": 46,
+     "reversal_pct": 5.02,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-05-07",
+       "end": "2021-06-23",
+       "label": "up",
+       "span": 33,
+       "move_pct": 22.85
+      },
+      {
+       "start": "2021-06-24",
+       "end": "2021-07-02",
+       "label": "down",
+       "span": 7,
+       "move_pct": -4.89
+      },
+      {
+       "start": "2021-07-05",
+       "end": "2021-07-12",
+       "label": "up",
+       "span": 6,
+       "move_pct": 6.63
+      }
+     ]
+    },
+    {
+     "pos": 15,
+     "row": 17,
+     "label": "down",
+     "start": "2021-11-08",
+     "end": "2022-04-26",
+     "internal_days": 114,
+     "reversal_pct": 7.53,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-11-08",
+       "end": "2022-03-15",
+       "label": "down",
+       "span": 86,
+       "move_pct": -42.84
+      },
+      {
+       "start": "2022-03-16",
+       "end": "2022-03-23",
+       "label": "up",
+       "span": 6,
+       "move_pct": 3.45
+      },
+      {
+       "start": "2022-03-24",
+       "end": "2022-04-26",
+       "label": "down",
+       "span": 22,
+       "move_pct": -14.83
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 12,
+     "label": "down",
+     "start": "2021-07-13",
+     "end": "2021-07-27",
+     "internal_days": 11,
+     "reversal_pct": 6.5,
+     "reversal_days": 5,
+     "reason": "three: down 段只有 4 日（<5）；two_left: down 段只有 2 日（<5）；two_right: down 段只有 4 日（<5）"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\004905_20180102_20200529.csv",
+   "fund": "004905",
+   "window": "2018-01-02_2020-05-29",
+   "applied": 1,
+   "written": true,
+   "before_rows": 32,
+   "after_rows": 32,
+   "edits": [
+    {
+     "pos": 11,
+     "row": 13,
+     "label": "up",
+     "start": "2018-10-19",
+     "end": "2018-11-13",
+     "internal_days": 18,
+     "reversal_pct": 7.99,
+     "reversal_days": 5,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2018-10-19",
+       "end": "2018-10-29",
+       "label": "down",
+       "span": 7,
+       "move_pct": -3.3
+      },
+      {
+       "start": "2018-10-30",
+       "end": "2018-11-13",
+       "label": "up",
+       "span": 11,
+       "move_pct": 9.58
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 17,
+     "label": "up",
+     "start": "2019-01-04",
+     "end": "2019-04-01",
+     "internal_days": 57,
+     "reversal_pct": 5.58,
+     "reversal_days": 6,
+     "reason": "three: up 段只有 4 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\005223_20240603_20261204.csv",
+   "fund": "005223",
+   "window": "2024-06-03_2026-12-04",
+   "applied": 1,
+   "written": true,
+   "before_rows": 27,
+   "after_rows": 29,
+   "edits": [
+    {
+     "pos": 24,
+     "row": 26,
+     "label": "down",
+     "start": "2026-05-13",
+     "end": "2026-07-15",
+     "internal_days": 45,
+     "reversal_pct": 5.37,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-05-13",
+       "end": "2026-06-08",
+       "label": "down",
+       "span": 19,
+       "move_pct": -11.79
+      },
+      {
+       "start": "2026-06-09",
+       "end": "2026-06-17",
+       "label": "up",
+       "span": 7,
+       "move_pct": 4.45
+      },
+      {
+       "start": "2026-06-18",
+       "end": "2026-07-15",
+       "label": "down",
+       "span": 19,
+       "move_pct": -4.94
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 7,
+     "label": "up",
+     "start": "2024-09-11",
+     "end": "2024-11-07",
+     "internal_days": 35,
+     "reversal_pct": 5.36,
+     "reversal_days": 7,
+     "reason": "three: 合併後仍是單段；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\005669_20200601_20220729.csv",
+   "fund": "005669",
+   "window": "2020-06-01_2022-07-29",
+   "applied": 2,
+   "written": true,
+   "before_rows": 23,
+   "after_rows": 27,
+   "edits": [
+    {
+     "pos": 1,
+     "row": 3,
+     "label": "up",
+     "start": "2020-09-10",
+     "end": "2020-11-05",
+     "internal_days": 35,
+     "reversal_pct": 6.96,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2020-09-10",
+       "end": "2020-10-14",
+       "label": "up",
+       "span": 19,
+       "move_pct": 19.73
+      },
+      {
+       "start": "2020-10-15",
+       "end": "2020-10-23",
+       "label": "down",
+       "span": 7,
+       "move_pct": -5.39
+      },
+      {
+       "start": "2020-10-26",
+       "end": "2020-11-05",
+       "label": "up",
+       "span": 9,
+       "move_pct": 11.36
+      }
+     ]
+    },
+    {
+     "pos": 14,
+     "row": 16,
+     "label": "up",
+     "start": "2021-10-12",
+     "end": "2021-12-14",
+     "internal_days": 46,
+     "reversal_pct": 5.17,
+     "reversal_days": 8,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-10-12",
+       "end": "2021-11-04",
+       "label": "up",
+       "span": 18,
+       "move_pct": 14.87
+      },
+      {
+       "start": "2021-11-05",
+       "end": "2021-11-16",
+       "label": "range",
+       "span": 8,
+       "move_pct": -1.79
+      },
+      {
+       "start": "2021-11-17",
+       "end": "2021-12-14",
+       "label": "up",
+       "span": 20,
+       "move_pct": 8.66
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\008279_20200601_20220729.csv",
+   "fund": "008279",
+   "window": "2020-06-01_2022-07-29",
+   "applied": 3,
+   "written": true,
+   "before_rows": 26,
+   "after_rows": 32,
+   "edits": [
+    {
+     "pos": 8,
+     "row": 10,
+     "label": "up",
+     "start": "2021-02-08",
+     "end": "2021-03-15",
+     "internal_days": 21,
+     "reversal_pct": 5.06,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-02-08",
+       "end": "2021-02-22",
+       "label": "up",
+       "span": 6,
+       "move_pct": 13.55
+      },
+      {
+       "start": "2021-02-23",
+       "end": "2021-03-01",
+       "label": "range",
+       "span": 5,
+       "move_pct": -1.8
+      },
+      {
+       "start": "2021-03-02",
+       "end": "2021-03-15",
+       "label": "up",
+       "span": 10,
+       "move_pct": 6.1
+      }
+     ]
+    },
+    {
+     "pos": 15,
+     "row": 17,
+     "label": "down",
+     "start": "2021-09-14",
+     "end": "2021-11-12",
+     "internal_days": 37,
+     "reversal_pct": 5.89,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-09-14",
+       "end": "2021-10-08",
+       "label": "down",
+       "span": 12,
+       "move_pct": -13.38
+      },
+      {
+       "start": "2021-10-11",
+       "end": "2021-10-19",
+       "label": "up",
+       "span": 7,
+       "move_pct": 2.5
+      },
+      {
+       "start": "2021-10-20",
+       "end": "2021-11-12",
+       "label": "down",
+       "span": 18,
+       "move_pct": -17.78
+      }
+     ]
+    },
+    {
+     "pos": 21,
+     "row": 23,
+     "label": "down",
+     "start": "2022-04-15",
+     "end": "2022-05-09",
+     "internal_days": 14,
+     "reversal_pct": 5.66,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2022-04-15",
+       "end": "2022-04-26",
+       "label": "down",
+       "span": 8,
+       "move_pct": -15.07
+      },
+      {
+       "start": "2022-04-27",
+       "end": "2022-05-06",
+       "label": "up",
+       "span": 5,
+       "move_pct": 2.2
+      },
+      {
+       "start": "2022-05-09",
+       "end": "2022-05-09",
+       "label": "range",
+       "span": 1,
+       "move_pct": 0.0
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\013415_20211122_20230731.csv",
+   "fund": "013415",
+   "window": "2021-11-22_2023-07-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 21,
+   "after_rows": 22,
+   "edits": [
+    {
+     "pos": 3,
+     "row": 5,
+     "label": "down",
+     "start": "2022-03-01",
+     "end": "2022-03-21",
+     "internal_days": 15,
+     "reversal_pct": 6.62,
+     "reversal_days": 8,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2022-03-01",
+       "end": "2022-03-09",
+       "label": "down",
+       "span": 7,
+       "move_pct": -8.84
+      },
+      {
+       "start": "2022-03-10",
+       "end": "2022-03-21",
+       "label": "up",
+       "span": 8,
+       "move_pct": 2.79
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\014127_20220104_20241205.csv",
+   "fund": "014127",
+   "window": "2022-01-04_2024-12-05",
+   "applied": 2,
+   "written": true,
+   "before_rows": 13,
+   "after_rows": 17,
+   "edits": [
+    {
+     "pos": 4,
+     "row": 6,
+     "label": "down",
+     "start": "2023-01-20",
+     "end": "2023-05-30",
+     "internal_days": 84,
+     "reversal_pct": 7.14,
+     "reversal_days": 19,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2023-01-20",
+       "end": "2023-03-20",
+       "label": "down",
+       "span": 37,
+       "move_pct": -11.52
+      },
+      {
+       "start": "2023-03-21",
+       "end": "2023-04-17",
+       "label": "up",
+       "span": 19,
+       "move_pct": 4.65
+      },
+      {
+       "start": "2023-04-18",
+       "end": "2023-05-30",
+       "label": "down",
+       "span": 28,
+       "move_pct": -5.69
+      }
+     ]
+    },
+    {
+     "pos": 12,
+     "row": 14,
+     "label": "up",
+     "start": "2024-09-09",
+     "end": "2024-12-05",
+     "internal_days": 57,
+     "reversal_pct": 5.24,
+     "reversal_days": 15,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2024-09-09",
+       "end": "2024-11-07",
+       "label": "up",
+       "span": 37,
+       "move_pct": 13.14
+      },
+      {
+       "start": "2024-11-08",
+       "end": "2024-11-28",
+       "label": "down",
+       "span": 15,
+       "move_pct": -3.99
+      },
+      {
+       "start": "2024-11-29",
+       "end": "2024-12-05",
+       "label": "up",
+       "span": 5,
+       "move_pct": 2.47
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\016500_20220919_20241031.csv",
+   "fund": "016500",
+   "window": "2022-09-19_2024-10-31",
+   "applied": 4,
+   "written": true,
+   "before_rows": 23,
+   "after_rows": 29,
+   "edits": [
+    {
+     "pos": 6,
+     "row": 8,
+     "label": "up",
+     "start": "2023-03-08",
+     "end": "2023-04-19",
+     "internal_days": 30,
+     "reversal_pct": 5.4,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2023-03-08",
+       "end": "2023-04-06",
+       "label": "up",
+       "span": 21,
+       "move_pct": 17.33
+      },
+      {
+       "start": "2023-04-07",
+       "end": "2023-04-13",
+       "label": "down",
+       "span": 5,
+       "move_pct": -7.45
+      },
+      {
+       "start": "2023-04-14",
+       "end": "2023-04-19",
+       "label": "range",
+       "span": 4,
+       "move_pct": -0.53
+      }
+     ]
+    },
+    {
+     "pos": 8,
+     "row": 10,
+     "label": "up",
+     "start": "2023-05-11",
+     "end": "2023-06-16",
+     "internal_days": 27,
+     "reversal_pct": 5.41,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2023-05-11",
+       "end": "2023-05-30",
+       "label": "up",
+       "span": 14,
+       "move_pct": 7.75
+      },
+      {
+       "start": "2023-05-31",
+       "end": "2023-06-08",
+       "label": "down",
+       "span": 7,
+       "move_pct": -5.01
+      },
+      {
+       "start": "2023-06-09",
+       "end": "2023-06-16",
+       "label": "up",
+       "span": 6,
+       "move_pct": 2.66
+      }
+     ]
+    },
+    {
+     "pos": 17,
+     "row": 19,
+     "label": "up",
+     "start": "2024-04-22",
+     "end": "2024-06-20",
+     "internal_days": 40,
+     "reversal_pct": 7.89,
+     "reversal_days": 16,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2024-04-22",
+       "end": "2024-04-29",
+       "label": "up",
+       "span": 6,
+       "move_pct": 8.44
+      },
+      {
+       "start": "2024-04-30",
+       "end": "2024-05-24",
+       "label": "down",
+       "span": 16,
+       "move_pct": -6.42
+      },
+      {
+       "start": "2024-05-27",
+       "end": "2024-06-20",
+       "label": "up",
+       "span": 18,
+       "move_pct": 11.58
+      }
+     ]
+    },
+    {
+     "pos": 21,
+     "row": 23,
+     "label": "up",
+     "start": "2024-09-23",
+     "end": "2024-10-18",
+     "internal_days": 15,
+     "reversal_pct": 11.17,
+     "reversal_days": 6,
+     "mode": "two_right",
+     "pieces": [
+      {
+       "start": "2024-09-23",
+       "end": "2024-10-08",
+       "label": "up",
+       "span": 7,
+       "move_pct": 39.15
+      },
+      {
+       "start": "2024-10-09",
+       "end": "2024-10-18",
+       "label": "range",
+       "span": 8,
+       "move_pct": -1.65
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\016500_20241101_20261204.csv",
+   "fund": "016500",
+   "window": "2024-11-01_2026-12-04",
+   "applied": 3,
+   "written": true,
+   "before_rows": 24,
+   "after_rows": 30,
+   "edits": [
+    {
+     "pos": 16,
+     "row": 18,
+     "label": "down",
+     "start": "2026-01-19",
+     "end": "2026-03-23",
+     "internal_days": 40,
+     "reversal_pct": 8.57,
+     "reversal_days": 8,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-01-19",
+       "end": "2026-02-06",
+       "label": "down",
+       "span": 15,
+       "move_pct": -9.77
+      },
+      {
+       "start": "2026-02-09",
+       "end": "2026-02-26",
+       "label": "up",
+       "span": 8,
+       "move_pct": 5.7
+      },
+      {
+       "start": "2026-02-27",
+       "end": "2026-03-23",
+       "label": "down",
+       "span": 17,
+       "move_pct": -16.5
+      }
+     ]
+    },
+    {
+     "pos": 22,
+     "row": 24,
+     "label": "down",
+     "start": "2026-08-18",
+     "end": "2026-11-02",
+     "internal_days": 49,
+     "reversal_pct": 9.55,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-08-18",
+       "end": "2026-09-11",
+       "label": "down",
+       "span": 19,
+       "move_pct": -17.55
+      },
+      {
+       "start": "2026-09-14",
+       "end": "2026-09-18",
+       "label": "up",
+       "span": 5,
+       "move_pct": 9.95
+      },
+      {
+       "start": "2026-09-21",
+       "end": "2026-11-02",
+       "label": "down",
+       "span": 25,
+       "move_pct": -32.61
+      }
+     ]
+    },
+    {
+     "pos": 23,
+     "row": 25,
+     "label": "up",
+     "start": "2026-11-03",
+     "end": "2026-12-04",
+     "internal_days": 24,
+     "reversal_pct": 13.73,
+     "reversal_days": 11,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-11-03",
+       "end": "2026-11-11",
+       "label": "up",
+       "span": 7,
+       "move_pct": 13.42
+      },
+      {
+       "start": "2026-11-12",
+       "end": "2026-11-26",
+       "label": "down",
+       "span": 11,
+       "move_pct": -13.35
+      },
+      {
+       "start": "2026-11-27",
+       "end": "2026-12-04",
+       "label": "range",
+       "span": 6,
+       "move_pct": -0.99
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 22,
+     "label": "down",
+     "start": "2026-06-30",
+     "end": "2026-07-31",
+     "internal_days": 24,
+     "reversal_pct": 9.16,
+     "reversal_days": 5,
+     "reason": "three: down 段只有 3 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\018147_20240102_20261203.csv",
+   "fund": "018147",
+   "window": "2024-01-02_2026-12-03",
+   "applied": 6,
+   "written": true,
+   "before_rows": 19,
+   "after_rows": 30,
+   "edits": [
+    {
+     "pos": 8,
+     "row": 10,
+     "label": "up",
+     "start": "2024-09-09",
+     "end": "2024-11-07",
+     "internal_days": 35,
+     "reversal_pct": 5.1,
+     "reversal_days": 13,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2024-09-09",
+       "end": "2024-10-14",
+       "label": "up",
+       "span": 17,
+       "move_pct": 13.79
+      },
+      {
+       "start": "2024-10-15",
+       "end": "2024-10-31",
+       "label": "down",
+       "span": 13,
+       "move_pct": -2.13
+      },
+      {
+       "start": "2024-11-01",
+       "end": "2024-11-07",
+       "label": "up",
+       "span": 5,
+       "move_pct": 6.65
+      }
+     ]
+    },
+    {
+     "pos": 10,
+     "row": 12,
+     "label": "up",
+     "start": "2024-11-29",
+     "end": "2025-02-13",
+     "internal_days": 45,
+     "reversal_pct": 7.5,
+     "reversal_days": 14,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2024-11-29",
+       "end": "2025-01-06",
+       "label": "up",
+       "span": 24,
+       "move_pct": 10.07
+      },
+      {
+       "start": "2025-01-07",
+       "end": "2025-01-27",
+       "label": "down",
+       "span": 14,
+       "move_pct": -5.42
+      },
+      {
+       "start": "2025-02-05",
+       "end": "2025-02-13",
+       "label": "range",
+       "span": 7,
+       "move_pct": 0.58
+      }
+     ]
+    },
+    {
+     "pos": 11,
+     "row": 13,
+     "label": "down",
+     "start": "2025-02-14",
+     "end": "2025-04-07",
+     "internal_days": 35,
+     "reversal_pct": 5.83,
+     "reversal_days": 10,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2025-02-14",
+       "end": "2025-03-10",
+       "label": "down",
+       "span": 16,
+       "move_pct": -18.98
+      },
+      {
+       "start": "2025-03-11",
+       "end": "2025-03-24",
+       "label": "up",
+       "span": 10,
+       "move_pct": 5.14
+      },
+      {
+       "start": "2025-03-25",
+       "end": "2025-04-07",
+       "label": "down",
+       "span": 9,
+       "move_pct": -19.02
+      }
+     ]
+    },
+    {
+     "pos": 14,
+     "row": 16,
+     "label": "down",
+     "start": "2025-11-11",
+     "end": "2025-12-17",
+     "internal_days": 26,
+     "reversal_pct": 11.03,
+     "reversal_days": 12,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2025-11-11",
+       "end": "2025-11-21",
+       "label": "down",
+       "span": 9,
+       "move_pct": -8.03
+      },
+      {
+       "start": "2025-11-24",
+       "end": "2025-12-10",
+       "label": "up",
+       "span": 12,
+       "move_pct": 6.97
+      },
+      {
+       "start": "2025-12-11",
+       "end": "2025-12-17",
+       "label": "down",
+       "span": 5,
+       "move_pct": -8.32
+      }
+     ]
+    },
+    {
+     "pos": 15,
+     "row": 17,
+     "label": "up",
+     "start": "2025-12-18",
+     "end": "2026-06-18",
+     "internal_days": 113,
+     "reversal_pct": 12.37,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2025-12-18",
+       "end": "2026-06-03",
+       "label": "up",
+       "span": 102,
+       "move_pct": 70.35
+      },
+      {
+       "start": "2026-06-04",
+       "end": "2026-06-10",
+       "label": "down",
+       "span": 5,
+       "move_pct": -9.81
+      },
+      {
+       "start": "2026-06-11",
+       "end": "2026-06-18",
+       "label": "up",
+       "span": 6,
+       "move_pct": 11.37
+      }
+     ]
+    },
+    {
+     "pos": 18,
+     "row": 20,
+     "label": "down",
+     "start": "2026-10-28",
+     "end": "2026-12-03",
+     "internal_days": 26,
+     "reversal_pct": 19.66,
+     "reversal_days": 8,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-10-28",
+       "end": "2026-11-20",
+       "label": "down",
+       "span": 18,
+       "move_pct": -38.55
+      },
+      {
+       "start": "2026-11-23",
+       "end": "2026-12-03",
+       "label": "up",
+       "span": 8,
+       "move_pct": 10.46
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 14,
+     "label": "up",
+     "start": "2025-04-08",
+     "end": "2025-10-27",
+     "internal_days": 128,
+     "reversal_pct": 5.88,
+     "reversal_days": 7,
+     "reason": "three: up 段只有 2 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    },
+    {
+     "row": 18,
+     "label": "down",
+     "start": "2026-06-22",
+     "end": "2026-07-29",
+     "internal_days": 26,
+     "reversal_pct": 5.94,
+     "reversal_days": 5,
+     "reason": "three: down 段只有 4 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\023313_20250902_20261203.csv",
+   "fund": "023313",
+   "window": "2025-09-02_2026-12-03",
+   "applied": 5,
+   "written": true,
+   "before_rows": 10,
+   "after_rows": 19,
+   "edits": [
+    {
+     "pos": 4,
+     "row": 6,
+     "label": "down",
+     "start": "2026-02-27",
+     "end": "2026-03-31",
+     "internal_days": 23,
+     "reversal_pct": 6.12,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-02-27",
+       "end": "2026-03-23",
+       "label": "down",
+       "span": 17,
+       "move_pct": -15.48
+      },
+      {
+       "start": "2026-03-24",
+       "end": "2026-03-30",
+       "label": "up",
+       "span": 5,
+       "move_pct": 3.99
+      },
+      {
+       "start": "2026-03-31",
+       "end": "2026-03-31",
+       "label": "range",
+       "span": 1,
+       "move_pct": 0.0
+      }
+     ]
+    },
+    {
+     "pos": 5,
+     "row": 7,
+     "label": "up",
+     "start": "2026-04-01",
+     "end": "2026-06-30",
+     "internal_days": 60,
+     "reversal_pct": 14.14,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-04-01",
+       "end": "2026-05-25",
+       "label": "up",
+       "span": 35,
+       "move_pct": 41.03
+      },
+      {
+       "start": "2026-05-26",
+       "end": "2026-06-01",
+       "label": "down",
+       "span": 5,
+       "move_pct": -12.33
+      },
+      {
+       "start": "2026-06-02",
+       "end": "2026-06-30",
+       "label": "up",
+       "span": 20,
+       "move_pct": 40.15
+      }
+     ]
+    },
+    {
+     "pos": 6,
+     "row": 8,
+     "label": "down",
+     "start": "2026-07-01",
+     "end": "2026-08-03",
+     "internal_days": 24,
+     "reversal_pct": 12.33,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-07-01",
+       "end": "2026-07-20",
+       "label": "down",
+       "span": 14,
+       "move_pct": -30.96
+      },
+      {
+       "start": "2026-07-21",
+       "end": "2026-07-27",
+       "label": "range",
+       "span": 5,
+       "move_pct": -0.38
+      },
+      {
+       "start": "2026-07-28",
+       "end": "2026-08-03",
+       "label": "down",
+       "span": 5,
+       "move_pct": -13.51
+      }
+     ]
+    },
+    {
+     "pos": 7,
+     "row": 9,
+     "label": "up",
+     "start": "2026-08-04",
+     "end": "2026-08-27",
+     "internal_days": 18,
+     "reversal_pct": 9.57,
+     "reversal_days": 5,
+     "mode": "two_right",
+     "pieces": [
+      {
+       "start": "2026-08-04",
+       "end": "2026-08-18",
+       "label": "up",
+       "span": 11,
+       "move_pct": 18.84
+      },
+      {
+       "start": "2026-08-19",
+       "end": "2026-08-27",
+       "label": "range",
+       "span": 7,
+       "move_pct": 1.96
+      }
+     ]
+    },
+    {
+     "pos": 8,
+     "row": 10,
+     "label": "down",
+     "start": "2026-08-28",
+     "end": "2026-11-03",
+     "internal_days": 42,
+     "reversal_pct": 5.43,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-08-28",
+       "end": "2026-09-15",
+       "label": "down",
+       "span": 13,
+       "move_pct": -6.53
+      },
+      {
+       "start": "2026-09-16",
+       "end": "2026-09-22",
+       "label": "up",
+       "span": 5,
+       "move_pct": 3.25
+      },
+      {
+       "start": "2026-09-23",
+       "end": "2026-11-03",
+       "label": "down",
+       "span": 24,
+       "move_pct": -21.47
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\161226_20200102_20201231.csv",
+   "fund": "161226",
+   "window": "2020-01-02_2020-12-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 22,
+   "after_rows": 24,
+   "edits": [
+    {
+     "pos": 18,
+     "row": 20,
+     "label": "down",
+     "start": "2020-09-16",
+     "end": "2020-10-30",
+     "internal_days": 27,
+     "reversal_pct": 6.78,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2020-09-16",
+       "end": "2020-09-24",
+       "label": "down",
+       "span": 7,
+       "move_pct": -17.3
+      },
+      {
+       "start": "2020-09-25",
+       "end": "2020-10-12",
+       "label": "up",
+       "span": 6,
+       "move_pct": 4.43
+      },
+      {
+       "start": "2020-10-13",
+       "end": "2020-10-30",
+       "label": "down",
+       "span": 14,
+       "move_pct": -7.55
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\161725_20150527_20170831.csv",
+   "fund": "161725",
+   "window": "2015-05-27_2017-08-31",
+   "applied": 2,
+   "written": true,
+   "before_rows": 25,
+   "after_rows": 26,
+   "edits": [
+    {
+     "pos": 2,
+     "row": 4,
+     "label": "up",
+     "start": "2015-07-09",
+     "end": "2015-08-14",
+     "internal_days": 27,
+     "reversal_pct": 13.97,
+     "reversal_days": 10,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2015-07-09",
+       "end": "2015-07-27",
+       "label": "down",
+       "span": 13,
+       "move_pct": -2.63
+      },
+      {
+       "start": "2015-07-28",
+       "end": "2015-08-14",
+       "label": "up",
+       "span": 14,
+       "move_pct": 7.82
+      }
+     ]
+    },
+    {
+     "pos": 3,
+     "row": 5,
+     "label": "down",
+     "start": "2015-08-17",
+     "end": "2015-09-15",
+     "internal_days": 20,
+     "reversal_pct": 7.1,
+     "reversal_days": 9,
+     "mode": "two_right",
+     "pieces": [
+      {
+       "start": "2015-08-17",
+       "end": "2015-08-25",
+       "label": "down",
+       "span": 7,
+       "move_pct": -26.8
+      },
+      {
+       "start": "2015-08-26",
+       "end": "2015-09-15",
+       "label": "range",
+       "span": 13,
+       "move_pct": -0.29
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\162411_20131101_20160131.csv",
+   "fund": "162411",
+   "window": "2013-11-01_2016-01-31",
+   "applied": 2,
+   "written": true,
+   "before_rows": 24,
+   "after_rows": 28,
+   "edits": [
+    {
+     "pos": 13,
+     "row": 15,
+     "label": "up",
+     "start": "2014-10-14",
+     "end": "2014-11-19",
+     "internal_days": 27,
+     "reversal_pct": 5.37,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2014-10-14",
+       "end": "2014-11-07",
+       "label": "up",
+       "span": 19,
+       "move_pct": 11.72
+      },
+      {
+       "start": "2014-11-10",
+       "end": "2014-11-17",
+       "label": "down",
+       "span": 6,
+       "move_pct": -2.41
+      },
+      {
+       "start": "2014-11-18",
+       "end": "2014-11-19",
+       "label": "range",
+       "span": 2,
+       "move_pct": 0.21
+      }
+     ]
+    },
+    {
+     "pos": 22,
+     "row": 24,
+     "label": "down",
+     "start": "2015-11-30",
+     "end": "2016-01-18",
+     "internal_days": 35,
+     "reversal_pct": 6.2,
+     "reversal_days": 9,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-11-30",
+       "end": "2015-12-21",
+       "label": "down",
+       "span": 16,
+       "move_pct": -23.63
+      },
+      {
+       "start": "2015-12-22",
+       "end": "2016-01-04",
+       "label": "up",
+       "span": 9,
+       "move_pct": 4.93
+      },
+      {
+       "start": "2016-01-05",
+       "end": "2016-01-18",
+       "label": "down",
+       "span": 10,
+       "move_pct": -17.24
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\162411_20180401_20200531.csv",
+   "fund": "162411",
+   "window": "2018-04-01_2020-05-31",
+   "applied": 4,
+   "written": true,
+   "before_rows": 23,
+   "after_rows": 29,
+   "edits": [
+    {
+     "pos": 5,
+     "row": 7,
+     "label": "down",
+     "start": "2018-10-10",
+     "end": "2018-12-24",
+     "internal_days": 54,
+     "reversal_pct": 7.88,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2018-10-10",
+       "end": "2018-10-29",
+       "label": "down",
+       "span": 14,
+       "move_pct": -17.73
+      },
+      {
+       "start": "2018-10-30",
+       "end": "2018-11-07",
+       "label": "up",
+       "span": 7,
+       "move_pct": 5.4
+      },
+      {
+       "start": "2018-11-08",
+       "end": "2018-12-24",
+       "label": "down",
+       "span": 33,
+       "move_pct": -38.8
+      }
+     ]
+    },
+    {
+     "pos": 11,
+     "row": 13,
+     "label": "down",
+     "start": "2019-04-23",
+     "end": "2019-06-14",
+     "internal_days": 35,
+     "reversal_pct": 5.17,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2019-04-23",
+       "end": "2019-05-13",
+       "label": "down",
+       "span": 12,
+       "move_pct": -11.55
+      },
+      {
+       "start": "2019-05-14",
+       "end": "2019-05-21",
+       "label": "up",
+       "span": 6,
+       "move_pct": 2.15
+      },
+      {
+       "start": "2019-05-22",
+       "end": "2019-06-14",
+       "label": "down",
+       "span": 17,
+       "move_pct": -13.15
+      }
+     ]
+    },
+    {
+     "pos": 14,
+     "row": 16,
+     "label": "up",
+     "start": "2019-08-15",
+     "end": "2019-09-16",
+     "internal_days": 22,
+     "reversal_pct": 6.45,
+     "reversal_days": 6,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2019-08-15",
+       "end": "2019-08-27",
+       "label": "range",
+       "span": 9,
+       "move_pct": 0.0
+      },
+      {
+       "start": "2019-08-28",
+       "end": "2019-09-16",
+       "label": "up",
+       "span": 13,
+       "move_pct": 17.36
+      }
+     ]
+    },
+    {
+     "pos": 21,
+     "row": 23,
+     "label": "up",
+     "start": "2020-03-23",
+     "end": "2020-04-30",
+     "internal_days": 28,
+     "reversal_pct": 8.54,
+     "reversal_days": 5,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2020-03-23",
+       "end": "2020-04-01",
+       "label": "range",
+       "span": 8,
+       "move_pct": 1.14
+      },
+      {
+       "start": "2020-04-02",
+       "end": "2020-04-30",
+       "label": "up",
+       "span": 20,
+       "move_pct": 44.09
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\162411_20200601_20220731.csv",
+   "fund": "162411",
+   "window": "2020-06-01_2022-07-31",
+   "applied": 6,
+   "written": true,
+   "before_rows": 21,
+   "after_rows": 33,
+   "edits": [
+    {
+     "pos": 2,
+     "row": 4,
+     "label": "down",
+     "start": "2020-08-17",
+     "end": "2020-11-06",
+     "internal_days": 54,
+     "reversal_pct": 5.52,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2020-08-17",
+       "end": "2020-09-10",
+       "label": "down",
+       "span": 19,
+       "move_pct": -23.07
+      },
+      {
+       "start": "2020-09-11",
+       "end": "2020-09-17",
+       "label": "up",
+       "span": 5,
+       "move_pct": 5.09
+      },
+      {
+       "start": "2020-09-18",
+       "end": "2020-11-06",
+       "label": "down",
+       "span": 30,
+       "move_pct": -16.04
+      }
+     ]
+    },
+    {
+     "pos": 5,
+     "row": 7,
+     "label": "up",
+     "start": "2020-12-21",
+     "end": "2021-03-17",
+     "internal_days": 57,
+     "reversal_pct": 10.63,
+     "reversal_days": 11,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2020-12-21",
+       "end": "2021-01-14",
+       "label": "up",
+       "span": 18,
+       "move_pct": 18.45
+      },
+      {
+       "start": "2021-01-15",
+       "end": "2021-01-29",
+       "label": "down",
+       "span": 11,
+       "move_pct": -7.1
+      },
+      {
+       "start": "2021-02-01",
+       "end": "2021-03-17",
+       "label": "up",
+       "span": 28,
+       "move_pct": 27.8
+      }
+     ]
+    },
+    {
+     "pos": 13,
+     "row": 15,
+     "label": "down",
+     "start": "2021-11-09",
+     "end": "2021-12-17",
+     "internal_days": 29,
+     "reversal_pct": 8.4,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-11-09",
+       "end": "2021-12-01",
+       "label": "down",
+       "span": 17,
+       "move_pct": -16.9
+      },
+      {
+       "start": "2021-12-02",
+       "end": "2021-12-08",
+       "label": "up",
+       "span": 5,
+       "move_pct": 5.27
+      },
+      {
+       "start": "2021-12-09",
+       "end": "2021-12-17",
+       "label": "down",
+       "span": 7,
+       "move_pct": -6.24
+      }
+     ]
+    },
+    {
+     "pos": 14,
+     "row": 16,
+     "label": "up",
+     "start": "2021-12-20",
+     "end": "2022-02-11",
+     "internal_days": 34,
+     "reversal_pct": 9.95,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-12-20",
+       "end": "2022-01-14",
+       "label": "up",
+       "span": 19,
+       "move_pct": 18.61
+      },
+      {
+       "start": "2022-01-17",
+       "end": "2022-01-21",
+       "label": "down",
+       "span": 5,
+       "move_pct": -9.81
+      },
+      {
+       "start": "2022-01-24",
+       "end": "2022-02-11",
+       "label": "up",
+       "span": 10,
+       "move_pct": 10.73
+      }
+     ]
+    },
+    {
+     "pos": 16,
+     "row": 18,
+     "label": "up",
+     "start": "2022-02-22",
+     "end": "2022-03-25",
+     "internal_days": 24,
+     "reversal_pct": 5.38,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2022-02-22",
+       "end": "2022-03-08",
+       "label": "up",
+       "span": 11,
+       "move_pct": 16.37
+      },
+      {
+       "start": "2022-03-09",
+       "end": "2022-03-15",
+       "label": "down",
+       "span": 5,
+       "move_pct": -4.5
+      },
+      {
+       "start": "2022-03-16",
+       "end": "2022-03-25",
+       "label": "up",
+       "span": 8,
+       "move_pct": 14.96
+      }
+     ]
+    },
+    {
+     "pos": 18,
+     "row": 20,
+     "label": "up",
+     "start": "2022-04-12",
+     "end": "2022-06-07",
+     "internal_days": 37,
+     "reversal_pct": 8.45,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2022-04-12",
+       "end": "2022-04-18",
+       "label": "up",
+       "span": 5,
+       "move_pct": 4.32
+      },
+      {
+       "start": "2022-04-19",
+       "end": "2022-04-26",
+       "label": "down",
+       "span": 6,
+       "move_pct": -6.86
+      },
+      {
+       "start": "2022-04-27",
+       "end": "2022-06-07",
+       "label": "up",
+       "span": 26,
+       "move_pct": 25.53
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 10,
+     "label": "up",
+     "start": "2021-04-21",
+     "end": "2021-06-24",
+     "internal_days": 43,
+     "reversal_pct": 6.36,
+     "reversal_days": 7,
+     "reason": "three: up 段只有 4 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\162411_20220801_20241031.csv",
+   "fund": "162411",
+   "window": "2022-08-01_2024-10-31",
+   "applied": 2,
+   "written": true,
+   "before_rows": 35,
+   "after_rows": 38,
+   "edits": [
+    {
+     "pos": 16,
+     "row": 18,
+     "label": "up",
+     "start": "2023-05-17",
+     "end": "2023-06-12",
+     "internal_days": 19,
+     "reversal_pct": 6.02,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2023-05-17",
+       "end": "2023-05-24",
+       "label": "up",
+       "span": 6,
+       "move_pct": 5.55
+      },
+      {
+       "start": "2023-05-25",
+       "end": "2023-05-31",
+       "label": "down",
+       "span": 5,
+       "move_pct": -3.25
+      },
+      {
+       "start": "2023-06-01",
+       "end": "2023-06-12",
+       "label": "up",
+       "span": 8,
+       "move_pct": 4.94
+      }
+     ]
+    },
+    {
+     "pos": 33,
+     "row": 35,
+     "label": "up",
+     "start": "2024-09-12",
+     "end": "2024-10-10",
+     "internal_days": 14,
+     "reversal_pct": 5.33,
+     "reversal_days": 5,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2024-09-12",
+       "end": "2024-09-26",
+       "label": "range",
+       "span": 9,
+       "move_pct": -0.2
+      },
+      {
+       "start": "2024-09-27",
+       "end": "2024-10-10",
+       "label": "up",
+       "span": 5,
+       "move_pct": 6.55
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\162411_20241101_20261204.csv",
+   "fund": "162411",
+   "window": "2024-11-01_2026-12-04",
+   "applied": 1,
+   "written": true,
+   "before_rows": 28,
+   "after_rows": 30,
+   "edits": [
+    {
+     "pos": 26,
+     "row": 28,
+     "label": "down",
+     "start": "2026-10-30",
+     "end": "2026-11-23",
+     "internal_days": 17,
+     "reversal_pct": 5.81,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-10-30",
+       "end": "2026-11-06",
+       "label": "down",
+       "span": 6,
+       "move_pct": -15.03
+      },
+      {
+       "start": "2026-11-09",
+       "end": "2026-11-13",
+       "label": "up",
+       "span": 5,
+       "move_pct": 5.58
+      },
+      {
+       "start": "2026-11-16",
+       "end": "2026-11-23",
+       "label": "down",
+       "span": 6,
+       "move_pct": -8.25
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 19,
+     "label": "up",
+     "start": "2026-04-20",
+     "end": "2026-05-15",
+     "internal_days": 17,
+     "reversal_pct": 6.07,
+     "reversal_days": 6,
+     "reason": "three: up 段只有 2 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\260112_20110104_20130628.csv",
+   "fund": "260112",
+   "window": "2011-01-04_2013-06-28",
+   "applied": 1,
+   "written": true,
+   "before_rows": 21,
+   "after_rows": 23,
+   "edits": [
+    {
+     "pos": 4,
+     "row": 6,
+     "label": "down",
+     "start": "2011-07-15",
+     "end": "2011-10-20",
+     "internal_days": 64,
+     "reversal_pct": 5.17,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2011-07-15",
+       "end": "2011-08-08",
+       "label": "down",
+       "span": 17,
+       "move_pct": -9.77
+      },
+      {
+       "start": "2011-08-09",
+       "end": "2011-08-15",
+       "label": "up",
+       "span": 5,
+       "move_pct": 4.2
+      },
+      {
+       "start": "2011-08-16",
+       "end": "2011-10-20",
+       "label": "down",
+       "span": 42,
+       "move_pct": -19.49
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\270042_20150101_20170531.csv",
+   "fund": "270042",
+   "window": "2015-01-01_2017-05-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 22,
+   "after_rows": 22,
+   "edits": [
+    {
+     "pos": 4,
+     "row": 6,
+     "label": "down",
+     "start": "2015-07-22",
+     "end": "2015-08-25",
+     "internal_days": 25,
+     "reversal_pct": 5.32,
+     "reversal_days": 15,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2015-07-22",
+       "end": "2015-08-17",
+       "label": "up",
+       "span": 19,
+       "move_pct": 3.07
+      },
+      {
+       "start": "2015-08-18",
+       "end": "2015-08-25",
+       "label": "down",
+       "span": 6,
+       "move_pct": -11.97
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\270042_20240801_20261203.csv",
+   "fund": "270042",
+   "window": "2024-08-01_2026-12-03",
+   "applied": 2,
+   "written": true,
+   "before_rows": 27,
+   "after_rows": 31,
+   "edits": [
+    {
+     "pos": 8,
+     "row": 10,
+     "label": "down",
+     "start": "2025-02-19",
+     "end": "2025-04-08",
+     "internal_days": 34,
+     "reversal_pct": 5.09,
+     "reversal_days": 8,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2025-02-19",
+       "end": "2025-03-13",
+       "label": "down",
+       "span": 17,
+       "move_pct": -13.41
+      },
+      {
+       "start": "2025-03-14",
+       "end": "2025-03-25",
+       "label": "up",
+       "span": 8,
+       "move_pct": 2.75
+      },
+      {
+       "start": "2025-03-26",
+       "end": "2025-04-08",
+       "label": "down",
+       "span": 9,
+       "move_pct": -13.87
+      }
+     ]
+    },
+    {
+     "pos": 25,
+     "row": 27,
+     "label": "down",
+     "start": "2026-10-09",
+     "end": "2026-11-20",
+     "internal_days": 31,
+     "reversal_pct": 5.9,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-10-09",
+       "end": "2026-11-05",
+       "label": "down",
+       "span": 20,
+       "move_pct": -14.78
+      },
+      {
+       "start": "2026-11-06",
+       "end": "2026-11-12",
+       "label": "up",
+       "span": 5,
+       "move_pct": 4.6
+      },
+      {
+       "start": "2026-11-13",
+       "end": "2026-11-20",
+       "label": "down",
+       "span": 6,
+       "move_pct": -10.61
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\519066_20100104_20121231.csv",
+   "fund": "519066",
+   "window": "2010-01-04_2012-12-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 35,
+   "after_rows": 37,
+   "edits": [
+    {
+     "pos": 34,
+     "row": 36,
+     "label": "up",
+     "start": "2012-01-13",
+     "end": "2012-12-31",
+     "internal_days": 239,
+     "reversal_pct": 10.05,
+     "reversal_days": 74,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2012-01-13",
+       "end": "2012-08-10",
+       "label": "up",
+       "span": 142,
+       "move_pct": 8.23
+      },
+      {
+       "start": "2012-08-13",
+       "end": "2012-11-28",
+       "label": "down",
+       "span": 74,
+       "move_pct": -9.25
+      },
+      {
+       "start": "2012-11-29",
+       "end": "2012-12-31",
+       "label": "up",
+       "span": 23,
+       "move_pct": 6.81
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\588000_20260105_20261209.csv",
+   "fund": "588000",
+   "window": "2026-01-05_2026-12-09",
+   "applied": 1,
+   "written": true,
+   "before_rows": 28,
+   "after_rows": 29,
+   "edits": [
+    {
+     "pos": 14,
+     "row": 16,
+     "label": "down",
+     "start": "2026-07-01",
+     "end": "2026-07-17",
+     "internal_days": 13,
+     "reversal_pct": 9.4,
+     "reversal_days": 5,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2026-07-01",
+       "end": "2026-07-09",
+       "label": "range",
+       "span": 7,
+       "move_pct": 1.68
+      },
+      {
+       "start": "2026-07-10",
+       "end": "2026-07-17",
+       "label": "down",
+       "span": 6,
+       "move_pct": -20.07
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\600276_20100104_20121231.csv",
+   "fund": "600276",
+   "window": "2010-01-04_2012-12-31",
+   "applied": 4,
+   "written": true,
+   "before_rows": 68,
+   "after_rows": 73,
+   "edits": [
+    {
+     "pos": 12,
+     "row": 14,
+     "label": "down",
+     "start": "2010-05-31",
+     "end": "2010-07-01",
+     "internal_days": 20,
+     "reversal_pct": 12.46,
+     "reversal_days": 6,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2010-05-31",
+       "end": "2010-06-10",
+       "label": "up",
+       "span": 9,
+       "move_pct": 9.2
+      },
+      {
+       "start": "2010-06-11",
+       "end": "2010-07-01",
+       "label": "down",
+       "span": 11,
+       "move_pct": -27.9
+      }
+     ]
+    },
+    {
+     "pos": 15,
+     "row": 17,
+     "label": "up",
+     "start": "2010-08-04",
+     "end": "2010-08-30",
+     "internal_days": 19,
+     "reversal_pct": 9.38,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2010-08-04",
+       "end": "2010-08-16",
+       "label": "up",
+       "span": 9,
+       "move_pct": 8.94
+      },
+      {
+       "start": "2010-08-17",
+       "end": "2010-08-23",
+       "label": "down",
+       "span": 5,
+       "move_pct": -7.67
+      },
+      {
+       "start": "2010-08-24",
+       "end": "2010-08-30",
+       "label": "up",
+       "span": 5,
+       "move_pct": 7.31
+      }
+     ]
+    },
+    {
+     "pos": 19,
+     "row": 21,
+     "label": "up",
+     "start": "2010-10-08",
+     "end": "2010-11-16",
+     "internal_days": 28,
+     "reversal_pct": 12.15,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2010-10-08",
+       "end": "2010-10-08",
+       "label": "range",
+       "span": 1,
+       "move_pct": 0.0
+      },
+      {
+       "start": "2010-10-11",
+       "end": "2010-10-15",
+       "label": "down",
+       "span": 5,
+       "move_pct": -5.82
+      },
+      {
+       "start": "2010-10-18",
+       "end": "2010-11-16",
+       "label": "up",
+       "span": 22,
+       "move_pct": 31.64
+      }
+     ]
+    },
+    {
+     "pos": 37,
+     "row": 39,
+     "label": "down",
+     "start": "2011-07-18",
+     "end": "2011-09-26",
+     "internal_days": 50,
+     "reversal_pct": 6.31,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2011-07-18",
+       "end": "2011-08-08",
+       "label": "down",
+       "span": 16,
+       "move_pct": -7.16
+      },
+      {
+       "start": "2011-08-09",
+       "end": "2011-08-15",
+       "label": "up",
+       "span": 5,
+       "move_pct": 8.15
+      },
+      {
+       "start": "2011-08-16",
+       "end": "2011-09-26",
+       "label": "down",
+       "span": 29,
+       "move_pct": -13.23
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\600276_20150105_20171229.csv",
+   "fund": "600276",
+   "window": "2015-01-05_2017-12-29",
+   "applied": 1,
+   "written": true,
+   "before_rows": 41,
+   "after_rows": 42,
+   "edits": [
+    {
+     "pos": 9,
+     "row": 11,
+     "label": "up",
+     "start": "2015-07-09",
+     "end": "2015-08-04",
+     "internal_days": 19,
+     "reversal_pct": 16.65,
+     "reversal_days": 10,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2015-07-09",
+       "end": "2015-07-27",
+       "label": "range",
+       "span": 13,
+       "move_pct": -1.79
+      },
+      {
+       "start": "2015-07-28",
+       "end": "2015-08-04",
+       "label": "up",
+       "span": 6,
+       "move_pct": 9.92
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 10,
+     "label": "down",
+     "start": "2015-06-11",
+     "end": "2015-07-08",
+     "internal_days": 19,
+     "reversal_pct": 8.26,
+     "reversal_days": 6,
+     "reason": "three: down 段只有 2 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\601899_20150105_20171229.csv",
+   "fund": "601899",
+   "window": "2015-01-05_2017-12-29",
+   "applied": 1,
+   "written": true,
+   "before_rows": 60,
+   "after_rows": 62,
+   "edits": [
+    {
+     "pos": 22,
+     "row": 24,
+     "label": "down",
+     "start": "2015-11-11",
+     "end": "2016-01-18",
+     "internal_days": 48,
+     "reversal_pct": 5.04,
+     "reversal_days": 8,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-11-11",
+       "end": "2015-12-10",
+       "label": "down",
+       "span": 22,
+       "move_pct": -8.72
+      },
+      {
+       "start": "2015-12-11",
+       "end": "2015-12-22",
+       "label": "up",
+       "span": 8,
+       "move_pct": 4.8
+      },
+      {
+       "start": "2015-12-23",
+       "end": "2016-01-18",
+       "label": "down",
+       "span": 18,
+       "move_pct": -11.84
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 13,
+     "label": "up",
+     "start": "2015-07-09",
+     "end": "2015-07-20",
+     "internal_days": 8,
+     "reversal_pct": 7.45,
+     "reversal_days": 5,
+     "reason": "three: up 段只有 3 日（<5）；two_left: 合併後仍是單段；two_right: up 段只有 3 日（<5）"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\ARKK_20220103_20221230.csv",
+   "fund": "ARKK",
+   "window": "2022-01-03_2022-12-30",
+   "applied": 1,
+   "written": true,
+   "before_rows": 36,
+   "after_rows": 37,
+   "edits": [
+    {
+     "pos": 13,
+     "row": 15,
+     "label": "up",
+     "start": "2022-05-12",
+     "end": "2022-06-07",
+     "internal_days": 18,
+     "reversal_pct": 10.61,
+     "reversal_days": 7,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2022-05-12",
+       "end": "2022-05-24",
+       "label": "range",
+       "span": 9,
+       "move_pct": 0.56
+      },
+      {
+       "start": "2022-05-25",
+       "end": "2022-06-07",
+       "label": "up",
+       "span": 9,
+       "move_pct": 8.75
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 18,
+     "label": "up",
+     "start": "2022-06-16",
+     "end": "2022-07-08",
+     "internal_days": 15,
+     "reversal_pct": 10.6,
+     "reversal_days": 5,
+     "reason": "three: up 段只有 4 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\KWEB_20220103_20221230.csv",
+   "fund": "KWEB",
+   "window": "2022-01-03_2022-12-30",
+   "applied": 1,
+   "written": true,
+   "before_rows": 38,
+   "after_rows": 40,
+   "edits": [
+    {
+     "pos": 16,
+     "row": 18,
+     "label": "up",
+     "start": "2022-05-25",
+     "end": "2022-07-01",
+     "internal_days": 26,
+     "reversal_pct": 11.27,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2022-05-25",
+       "end": "2022-06-08",
+       "label": "up",
+       "span": 10,
+       "move_pct": 28.32
+      },
+      {
+       "start": "2022-06-09",
+       "end": "2022-06-16",
+       "label": "down",
+       "span": 6,
+       "move_pct": -4.33
+      },
+      {
+       "start": "2022-06-17",
+       "end": "2022-07-01",
+       "label": "up",
+       "span": 10,
+       "move_pct": 6.09
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 6,
+     "label": "up",
+     "start": "2022-01-28",
+     "end": "2022-02-15",
+     "internal_days": 13,
+     "reversal_pct": 5.02,
+     "reversal_days": 5,
+     "reason": "three: up 段只有 2 日（<5）；two_left: 合併後仍是單段；two_right: up 段只有 2 日（<5）"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SH000016_20100104_20111230.csv",
+   "fund": "SH000016",
+   "window": "2010-01-04_2011-12-30",
+   "applied": 1,
+   "written": true,
+   "before_rows": 25,
+   "after_rows": 26,
+   "edits": [
+    {
+     "pos": 14,
+     "row": 16,
+     "label": "up",
+     "start": "2011-01-10",
+     "end": "2011-04-14",
+     "internal_days": 62,
+     "reversal_pct": 6.25,
+     "reversal_days": 6,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2011-01-10",
+       "end": "2011-01-20",
+       "label": "down",
+       "span": 9,
+       "move_pct": -4.17
+      },
+      {
+       "start": "2011-01-21",
+       "end": "2011-04-14",
+       "label": "up",
+       "span": 53,
+       "move_pct": 12.86
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SH000905_20100104_20111230.csv",
+   "fund": "SH000905",
+   "window": "2010-01-04_2011-12-30",
+   "applied": 2,
+   "written": true,
+   "before_rows": 19,
+   "after_rows": 23,
+   "edits": [
+    {
+     "pos": 10,
+     "row": 12,
+     "label": "down",
+     "start": "2010-12-14",
+     "end": "2011-01-24",
+     "internal_days": 29,
+     "reversal_pct": 6.11,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2010-12-14",
+       "end": "2010-12-28",
+       "label": "down",
+       "span": 11,
+       "move_pct": -10.31
+      },
+      {
+       "start": "2010-12-29",
+       "end": "2011-01-05",
+       "label": "up",
+       "span": 5,
+       "move_pct": 4.4
+      },
+      {
+       "start": "2011-01-06",
+       "end": "2011-01-24",
+       "label": "down",
+       "span": 13,
+       "move_pct": -12.84
+      }
+     ]
+    },
+    {
+     "pos": 16,
+     "row": 18,
+     "label": "down",
+     "start": "2011-07-18",
+     "end": "2011-10-21",
+     "internal_days": 64,
+     "reversal_pct": 5.41,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2011-07-18",
+       "end": "2011-08-08",
+       "label": "down",
+       "span": 16,
+       "move_pct": -12.25
+      },
+      {
+       "start": "2011-08-09",
+       "end": "2011-08-15",
+       "label": "up",
+       "span": 5,
+       "move_pct": 5.73
+      },
+      {
+       "start": "2011-08-16",
+       "end": "2011-10-21",
+       "label": "down",
+       "span": 43,
+       "move_pct": -21.08
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SH000928_20120517_20131231.csv",
+   "fund": "SH000928",
+   "window": "2012-05-17_2013-12-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 20,
+   "after_rows": 22,
+   "edits": [
+    {
+     "pos": 13,
+     "row": 15,
+     "label": "down",
+     "start": "2013-05-28",
+     "end": "2013-07-29",
+     "internal_days": 42,
+     "reversal_pct": 5.15,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2013-05-28",
+       "end": "2013-07-08",
+       "label": "down",
+       "span": 27,
+       "move_pct": -29.74
+      },
+      {
+       "start": "2013-07-09",
+       "end": "2013-07-15",
+       "label": "up",
+       "span": 5,
+       "move_pct": 4.92
+      },
+      {
+       "start": "2013-07-16",
+       "end": "2013-07-29",
+       "label": "down",
+       "span": 10,
+       "move_pct": -6.3
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SH000930_20120517_20131231.csv",
+   "fund": "SH000930",
+   "window": "2012-05-17_2013-12-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 26,
+   "after_rows": 28,
+   "edits": [
+    {
+     "pos": 18,
+     "row": 20,
+     "label": "up",
+     "start": "2013-07-09",
+     "end": "2013-08-13",
+     "internal_days": 26,
+     "reversal_pct": 5.03,
+     "reversal_days": 9,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2013-07-09",
+       "end": "2013-07-16",
+       "label": "up",
+       "span": 6,
+       "move_pct": 7.98
+      },
+      {
+       "start": "2013-07-17",
+       "end": "2013-07-29",
+       "label": "down",
+       "span": 9,
+       "move_pct": -3.59
+      },
+      {
+       "start": "2013-07-30",
+       "end": "2013-08-13",
+       "label": "up",
+       "span": 11,
+       "move_pct": 6.95
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SH000932_20100104_20111230.csv",
+   "fund": "SH000932",
+   "window": "2010-01-04_2011-12-30",
+   "applied": 1,
+   "written": true,
+   "before_rows": 21,
+   "after_rows": 23,
+   "edits": [
+    {
+     "pos": 5,
+     "row": 7,
+     "label": "up",
+     "start": "2010-07-05",
+     "end": "2010-11-10",
+     "internal_days": 84,
+     "reversal_pct": 6.46,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2010-07-05",
+       "end": "2010-10-08",
+       "label": "up",
+       "span": 61,
+       "move_pct": 33.59
+      },
+      {
+       "start": "2010-10-11",
+       "end": "2010-10-18",
+       "label": "down",
+       "span": 6,
+       "move_pct": -6.01
+      },
+      {
+       "start": "2010-10-19",
+       "end": "2010-11-10",
+       "label": "up",
+       "span": 17,
+       "move_pct": 14.68
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SH000932_20130104_20141231.csv",
+   "fund": "SH000932",
+   "window": "2013-01-04_2014-12-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 28,
+   "after_rows": 29,
+   "edits": [
+    {
+     "pos": 7,
+     "row": 9,
+     "label": "up",
+     "start": "2013-06-28",
+     "end": "2013-08-16",
+     "internal_days": 36,
+     "reversal_pct": 5.49,
+     "reversal_days": 11,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2013-06-28",
+       "end": "2013-07-16",
+       "label": "up",
+       "span": 13,
+       "move_pct": 7.09
+      },
+      {
+       "start": "2013-07-17",
+       "end": "2013-07-31",
+       "label": "down",
+       "span": 11,
+       "move_pct": -3.09
+      },
+      {
+       "start": "2013-08-01",
+       "end": "2013-08-16",
+       "label": "range",
+       "span": 12,
+       "move_pct": 1.5
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SH000934_20120517_20131231.csv",
+   "fund": "SH000934",
+   "window": "2012-05-17_2013-12-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 21,
+   "after_rows": 23,
+   "edits": [
+    {
+     "pos": 9,
+     "row": 11,
+     "label": "down",
+     "start": "2013-02-04",
+     "end": "2013-04-12",
+     "internal_days": 43,
+     "reversal_pct": 5.6,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2013-02-04",
+       "end": "2013-03-18",
+       "label": "down",
+       "span": 26,
+       "move_pct": -13.83
+      },
+      {
+       "start": "2013-03-19",
+       "end": "2013-03-25",
+       "label": "up",
+       "span": 5,
+       "move_pct": 3.99
+      },
+      {
+       "start": "2013-03-26",
+       "end": "2013-04-12",
+       "label": "down",
+       "span": 12,
+       "move_pct": -5.55
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SH000934_20140102_20141231.csv",
+   "fund": "SH000934",
+   "window": "2014-01-02_2014-12-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 10,
+   "after_rows": 12,
+   "edits": [
+    {
+     "pos": 9,
+     "row": 11,
+     "label": "up",
+     "start": "2014-11-19",
+     "end": "2014-12-31",
+     "internal_days": 31,
+     "reversal_pct": 7.76,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2014-11-19",
+       "end": "2014-12-17",
+       "label": "up",
+       "span": 21,
+       "move_pct": 42.54
+      },
+      {
+       "start": "2014-12-18",
+       "end": "2014-12-24",
+       "label": "down",
+       "span": 5,
+       "move_pct": -5.17
+      },
+      {
+       "start": "2014-12-25",
+       "end": "2014-12-31",
+       "label": "up",
+       "span": 5,
+       "move_pct": 11.14
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SH000935_20120517_20131231.csv",
+   "fund": "SH000935",
+   "window": "2012-05-17_2013-12-31",
+   "applied": 2,
+   "written": true,
+   "before_rows": 16,
+   "after_rows": 20,
+   "edits": [
+    {
+     "pos": 8,
+     "row": 10,
+     "label": "down",
+     "start": "2013-03-06",
+     "end": "2013-04-02",
+     "internal_days": 20,
+     "reversal_pct": 5.89,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2013-03-06",
+       "end": "2013-03-13",
+       "label": "down",
+       "span": 6,
+       "move_pct": -7.33
+      },
+      {
+       "start": "2013-03-14",
+       "end": "2013-03-22",
+       "label": "up",
+       "span": 7,
+       "move_pct": 4.66
+      },
+      {
+       "start": "2013-03-25",
+       "end": "2013-04-02",
+       "label": "down",
+       "span": 7,
+       "move_pct": -4.66
+      }
+     ]
+    },
+    {
+     "pos": 10,
+     "row": 12,
+     "label": "up",
+     "start": "2013-04-24",
+     "end": "2013-08-19",
+     "internal_days": 78,
+     "reversal_pct": 17.09,
+     "reversal_days": 17,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2013-04-24",
+       "end": "2013-05-27",
+       "label": "up",
+       "span": 21,
+       "move_pct": 16.05
+      },
+      {
+       "start": "2013-05-28",
+       "end": "2013-06-24",
+       "label": "down",
+       "span": 17,
+       "move_pct": -14.7
+      },
+      {
+       "start": "2013-06-25",
+       "end": "2013-08-19",
+       "label": "up",
+       "span": 40,
+       "move_pct": 17.46
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SZ399001_20100104_20111230.csv",
+   "fund": "SZ399001",
+   "window": "2010-01-04_2011-12-30",
+   "applied": 1,
+   "written": true,
+   "before_rows": 21,
+   "after_rows": 23,
+   "edits": [
+    {
+     "pos": 9,
+     "row": 11,
+     "label": "up",
+     "start": "2010-08-26",
+     "end": "2010-10-26",
+     "internal_days": 36,
+     "reversal_pct": 5.01,
+     "reversal_days": 8,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2010-08-26",
+       "end": "2010-09-08",
+       "label": "up",
+       "span": 10,
+       "move_pct": 6.28
+      },
+      {
+       "start": "2010-09-09",
+       "end": "2010-09-20",
+       "label": "down",
+       "span": 8,
+       "move_pct": -2.79
+      },
+      {
+       "start": "2010-09-21",
+       "end": "2010-10-26",
+       "label": "up",
+       "span": 18,
+       "move_pct": 20.27
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SZ399001_20160104_20171229.csv",
+   "fund": "SZ399001",
+   "window": "2016-01-04_2017-12-29",
+   "applied": 1,
+   "written": true,
+   "before_rows": 27,
+   "after_rows": 29,
+   "edits": [
+    {
+     "pos": 1,
+     "row": 3,
+     "label": "up",
+     "start": "2016-01-28",
+     "end": "2016-04-14",
+     "internal_days": 50,
+     "reversal_pct": 13.1,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2016-01-28",
+       "end": "2016-02-22",
+       "label": "up",
+       "span": 13,
+       "move_pct": 13.27
+      },
+      {
+       "start": "2016-02-23",
+       "end": "2016-02-29",
+       "label": "down",
+       "span": 5,
+       "move_pct": -12.41
+      },
+      {
+       "start": "2016-03-01",
+       "end": "2016-04-14",
+       "label": "up",
+       "span": 32,
+       "move_pct": 14.45
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SZ399001_20260105_20261204.csv",
+   "fund": "SZ399001",
+   "window": "2026-01-05_2026-12-04",
+   "applied": 1,
+   "written": true,
+   "before_rows": 10,
+   "after_rows": 12,
+   "edits": [
+    {
+     "pos": 8,
+     "row": 10,
+     "label": "down",
+     "start": "2026-08-18",
+     "end": "2026-11-25",
+     "internal_days": 66,
+     "reversal_pct": 5.0,
+     "reversal_days": 8,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2026-08-18",
+       "end": "2026-10-30",
+       "label": "down",
+       "span": 48,
+       "move_pct": -29.99
+      },
+      {
+       "start": "2026-11-02",
+       "end": "2026-11-11",
+       "label": "up",
+       "span": 8,
+       "move_pct": 3.38
+      },
+      {
+       "start": "2026-11-12",
+       "end": "2026-11-25",
+       "label": "down",
+       "span": 10,
+       "move_pct": -10.45
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SZ399005_20100104_20111230.csv",
+   "fund": "SZ399005",
+   "window": "2010-01-04_2011-12-30",
+   "applied": 2,
+   "written": true,
+   "before_rows": 20,
+   "after_rows": 24,
+   "edits": [
+    {
+     "pos": 12,
+     "row": 14,
+     "label": "down",
+     "start": "2010-11-11",
+     "end": "2011-01-24",
+     "internal_days": 52,
+     "reversal_pct": 9.09,
+     "reversal_days": 19,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2010-11-11",
+       "end": "2010-11-17",
+       "label": "down",
+       "span": 5,
+       "move_pct": -11.5
+      },
+      {
+       "start": "2010-11-18",
+       "end": "2010-12-14",
+       "label": "up",
+       "span": 19,
+       "move_pct": 7.01
+      },
+      {
+       "start": "2010-12-15",
+       "end": "2011-01-24",
+       "label": "down",
+       "span": 28,
+       "move_pct": -18.66
+      }
+     ]
+    },
+    {
+     "pos": 16,
+     "row": 18,
+     "label": "down",
+     "start": "2011-07-18",
+     "end": "2011-09-30",
+     "internal_days": 54,
+     "reversal_pct": 5.05,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2011-07-18",
+       "end": "2011-08-08",
+       "label": "down",
+       "span": 16,
+       "move_pct": -9.63
+      },
+      {
+       "start": "2011-08-09",
+       "end": "2011-08-15",
+       "label": "up",
+       "span": 5,
+       "move_pct": 4.96
+      },
+      {
+       "start": "2011-08-16",
+       "end": "2011-09-30",
+       "label": "down",
+       "span": 33,
+       "move_pct": -16.34
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SZ399005_20130104_20141231.csv",
+   "fund": "SZ399005",
+   "window": "2013-01-04_2014-12-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 20,
+   "after_rows": 22,
+   "edits": [
+    {
+     "pos": 4,
+     "row": 6,
+     "label": "up",
+     "start": "2013-06-24",
+     "end": "2013-10-14",
+     "internal_days": 74,
+     "reversal_pct": 6.24,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2013-06-24",
+       "end": "2013-07-24",
+       "label": "up",
+       "span": 23,
+       "move_pct": 11.76
+      },
+      {
+       "start": "2013-07-25",
+       "end": "2013-07-31",
+       "label": "down",
+       "span": 5,
+       "move_pct": -4.11
+      },
+      {
+       "start": "2013-08-01",
+       "end": "2013-10-14",
+       "label": "up",
+       "span": 46,
+       "move_pct": 11.79
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SZ399006_20100602_20111230.csv",
+   "fund": "SZ399006",
+   "window": "2010-06-02_2011-12-30",
+   "applied": 2,
+   "written": true,
+   "before_rows": 18,
+   "after_rows": 22,
+   "edits": [
+    {
+     "pos": 6,
+     "row": 8,
+     "label": "up",
+     "start": "2010-10-18",
+     "end": "2010-11-29",
+     "internal_days": 31,
+     "reversal_pct": 5.05,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2010-10-18",
+       "end": "2010-11-10",
+       "label": "up",
+       "span": 18,
+       "move_pct": 20.24
+      },
+      {
+       "start": "2010-11-11",
+       "end": "2010-11-17",
+       "label": "down",
+       "span": 5,
+       "move_pct": -4.27
+      },
+      {
+       "start": "2010-11-18",
+       "end": "2010-11-29",
+       "label": "up",
+       "span": 8,
+       "move_pct": 10.11
+      }
+     ]
+    },
+    {
+     "pos": 8,
+     "row": 10,
+     "label": "down",
+     "start": "2010-12-17",
+     "end": "2011-01-24",
+     "internal_days": 26,
+     "reversal_pct": 5.69,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2010-12-17",
+       "end": "2010-12-28",
+       "label": "down",
+       "span": 8,
+       "move_pct": -12.19
+      },
+      {
+       "start": "2010-12-29",
+       "end": "2011-01-05",
+       "label": "up",
+       "span": 5,
+       "move_pct": 3.71
+      },
+      {
+       "start": "2011-01-06",
+       "end": "2011-01-24",
+       "label": "down",
+       "span": 13,
+       "move_pct": -13.15
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SZ399006_20130104_20141231.csv",
+   "fund": "SZ399006",
+   "window": "2013-01-04_2014-12-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 18,
+   "after_rows": 20,
+   "edits": [
+    {
+     "pos": 11,
+     "row": 13,
+     "label": "down",
+     "start": "2014-02-18",
+     "end": "2014-05-16",
+     "internal_days": 61,
+     "reversal_pct": 6.24,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2014-02-18",
+       "end": "2014-03-11",
+       "label": "down",
+       "span": 16,
+       "move_pct": -10.18
+      },
+      {
+       "start": "2014-03-12",
+       "end": "2014-03-18",
+       "label": "up",
+       "span": 5,
+       "move_pct": 5.99
+      },
+      {
+       "start": "2014-03-19",
+       "end": "2014-05-16",
+       "label": "down",
+       "span": 40,
+       "move_pct": -17.85
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\TSLA_20100629_20121231.csv",
+   "fund": "TSLA",
+   "window": "2010-06-29_2012-12-31",
+   "applied": 4,
+   "written": true,
+   "before_rows": 60,
+   "after_rows": 65,
+   "edits": [
+    {
+     "pos": 16,
+     "row": 18,
+     "label": "up",
+     "start": "2011-01-21",
+     "end": "2011-02-08",
+     "internal_days": 13,
+     "reversal_pct": 7.71,
+     "reversal_days": 7,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2011-01-21",
+       "end": "2011-01-27",
+       "label": "up",
+       "span": 5,
+       "move_pct": 7.84
+      },
+      {
+       "start": "2011-01-28",
+       "end": "2011-02-07",
+       "label": "down",
+       "span": 7,
+       "move_pct": -4.0
+      },
+      {
+       "start": "2011-02-08",
+       "end": "2011-02-08",
+       "label": "range",
+       "span": 1,
+       "move_pct": 0.0
+      }
+     ]
+    },
+    {
+     "pos": 17,
+     "row": 19,
+     "label": "down",
+     "start": "2011-02-09",
+     "end": "2011-02-22",
+     "internal_days": 9,
+     "reversal_pct": 6.35,
+     "reversal_days": 5,
+     "mode": "two_right",
+     "pieces": [
+      {
+       "start": "2011-02-09",
+       "end": "2011-02-09",
+       "label": "range",
+       "span": 1,
+       "move_pct": 0.0
+      },
+      {
+       "start": "2011-02-10",
+       "end": "2011-02-22",
+       "label": "down",
+       "span": 8,
+       "move_pct": -5.99
+      }
+     ]
+    },
+    {
+     "pos": 42,
+     "row": 44,
+     "label": "up",
+     "start": "2012-01-20",
+     "end": "2012-04-02",
+     "internal_days": 51,
+     "reversal_pct": 5.73,
+     "reversal_days": 8,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2012-01-20",
+       "end": "2012-03-23",
+       "label": "up",
+       "span": 45,
+       "move_pct": 24.78
+      },
+      {
+       "start": "2012-03-26",
+       "end": "2012-04-02",
+       "label": "down",
+       "span": 6,
+       "move_pct": -2.21
+      }
+     ]
+    },
+    {
+     "pos": 57,
+     "row": 59,
+     "label": "down",
+     "start": "2012-09-18",
+     "end": "2012-10-25",
+     "internal_days": 28,
+     "reversal_pct": 7.45,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2012-09-18",
+       "end": "2012-09-25",
+       "label": "down",
+       "span": 6,
+       "move_pct": -12.49
+      },
+      {
+       "start": "2012-09-26",
+       "end": "2012-10-02",
+       "label": "up",
+       "span": 5,
+       "move_pct": 7.89
+      },
+      {
+       "start": "2012-10-03",
+       "end": "2012-10-25",
+       "label": "down",
+       "span": 17,
+       "move_pct": -6.26
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 17,
+     "label": "down",
+     "start": "2010-12-23",
+     "end": "2011-01-20",
+     "internal_days": 19,
+     "reversal_pct": 10.75,
+     "reversal_days": 10,
+     "reason": "three: down 段只有 2 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\TSLA_20150102_20171229.csv",
+   "fund": "TSLA",
+   "window": "2015-01-02_2017-12-29",
+   "applied": 2,
+   "written": true,
+   "before_rows": 66,
+   "after_rows": 70,
+   "edits": [
+    {
+     "pos": 12,
+     "row": 14,
+     "label": "up",
+     "start": "2015-06-16",
+     "end": "2015-07-17",
+     "internal_days": 23,
+     "reversal_pct": 7.75,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2015-06-16",
+       "end": "2015-07-02",
+       "label": "up",
+       "span": 13,
+       "move_pct": 10.1
+      },
+      {
+       "start": "2015-07-06",
+       "end": "2015-07-10",
+       "label": "down",
+       "span": 5,
+       "move_pct": -7.64
+      },
+      {
+       "start": "2015-07-13",
+       "end": "2015-07-17",
+       "label": "up",
+       "span": 5,
+       "move_pct": 4.66
+      }
+     ]
+    },
+    {
+     "pos": 34,
+     "row": 36,
+     "label": "down",
+     "start": "2016-04-26",
+     "end": "2016-06-23",
+     "internal_days": 42,
+     "reversal_pct": 14.04,
+     "reversal_days": 15,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2016-04-26",
+       "end": "2016-05-17",
+       "label": "down",
+       "span": 16,
+       "move_pct": -21.5
+      },
+      {
+       "start": "2016-05-18",
+       "end": "2016-06-08",
+       "label": "up",
+       "span": 15,
+       "move_pct": 10.91
+      },
+      {
+       "start": "2016-06-09",
+       "end": "2016-06-23",
+       "label": "down",
+       "span": 11,
+       "move_pct": -15.51
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 17,
+     "label": "down",
+     "start": "2015-08-05",
+     "end": "2015-08-24",
+     "internal_days": 14,
+     "reversal_pct": 9.38,
+     "reversal_days": 5,
+     "reason": "three: down 段只有 4 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\TSLA_20200102_20221230.csv",
+   "fund": "TSLA",
+   "window": "2020-01-02_2022-12-30",
+   "applied": 6,
+   "written": true,
+   "before_rows": 48,
+   "after_rows": 60,
+   "edits": [
+    {
+     "pos": 8,
+     "row": 10,
+     "label": "up",
+     "start": "2020-04-02",
+     "end": "2020-06-10",
+     "internal_days": 48,
+     "reversal_pct": 7.23,
+     "reversal_days": 10,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2020-04-02",
+       "end": "2020-04-17",
+       "label": "up",
+       "span": 11,
+       "move_pct": 50.61
+      },
+      {
+       "start": "2020-04-20",
+       "end": "2020-05-01",
+       "label": "down",
+       "span": 10,
+       "move_pct": -6.22
+      },
+      {
+       "start": "2020-05-04",
+       "end": "2020-06-10",
+       "label": "up",
+       "span": 27,
+       "move_pct": 29.76
+      }
+     ]
+    },
+    {
+     "pos": 17,
+     "row": 19,
+     "label": "down",
+     "start": "2020-10-15",
+     "end": "2020-11-13",
+     "internal_days": 22,
+     "reversal_pct": 10.26,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2020-10-15",
+       "end": "2020-10-30",
+       "label": "down",
+       "span": 12,
+       "move_pct": -14.56
+      },
+      {
+       "start": "2020-11-02",
+       "end": "2020-11-06",
+       "label": "up",
+       "span": 5,
+       "move_pct": 7.09
+      },
+      {
+       "start": "2020-11-09",
+       "end": "2020-11-13",
+       "label": "down",
+       "span": 5,
+       "move_pct": -3.08
+      }
+     ]
+    },
+    {
+     "pos": 25,
+     "row": 27,
+     "label": "up",
+     "start": "2021-07-26",
+     "end": "2021-11-01",
+     "internal_days": 70,
+     "reversal_pct": 7.09,
+     "reversal_days": 8,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2021-07-26",
+       "end": "2021-08-05",
+       "label": "up",
+       "span": 9,
+       "move_pct": 8.31
+      },
+      {
+       "start": "2021-08-06",
+       "end": "2021-08-17",
+       "label": "down",
+       "span": 8,
+       "move_pct": -4.89
+      },
+      {
+       "start": "2021-08-18",
+       "end": "2021-11-01",
+       "label": "up",
+       "span": 53,
+       "move_pct": 56.2
+      }
+     ]
+    },
+    {
+     "pos": 32,
+     "row": 34,
+     "label": "down",
+     "start": "2022-01-14",
+     "end": "2022-03-11",
+     "internal_days": 39,
+     "reversal_pct": 14.12,
+     "reversal_days": 5,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2022-01-14",
+       "end": "2022-02-23",
+       "label": "down",
+       "span": 27,
+       "move_pct": -31.76
+      },
+      {
+       "start": "2022-02-24",
+       "end": "2022-03-02",
+       "label": "up",
+       "span": 5,
+       "move_pct": 9.42
+      },
+      {
+       "start": "2022-03-03",
+       "end": "2022-03-11",
+       "label": "down",
+       "span": 7,
+       "move_pct": -5.38
+      }
+     ]
+    },
+    {
+     "pos": 34,
+     "row": 36,
+     "label": "down",
+     "start": "2022-04-05",
+     "end": "2022-05-24",
+     "internal_days": 35,
+     "reversal_pct": 8.34,
+     "reversal_days": 6,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2022-04-05",
+       "end": "2022-04-26",
+       "label": "down",
+       "span": 15,
+       "move_pct": -21.92
+      },
+      {
+       "start": "2022-04-27",
+       "end": "2022-05-04",
+       "label": "up",
+       "span": 6,
+       "move_pct": 7.76
+      },
+      {
+       "start": "2022-05-05",
+       "end": "2022-05-24",
+       "label": "down",
+       "span": 14,
+       "move_pct": -32.95
+      }
+     ]
+    },
+    {
+     "pos": 35,
+     "row": 37,
+     "label": "up",
+     "start": "2022-05-25",
+     "end": "2022-08-12",
+     "internal_days": 55,
+     "reversal_pct": 19.25,
+     "reversal_days": 10,
+     "mode": "three",
+     "pieces": [
+      {
+       "start": "2022-05-25",
+       "end": "2022-06-02",
+       "label": "up",
+       "span": 6,
+       "move_pct": 16.24
+      },
+      {
+       "start": "2022-06-03",
+       "end": "2022-06-16",
+       "label": "down",
+       "span": 10,
+       "move_pct": -9.58
+      },
+      {
+       "start": "2022-06-17",
+       "end": "2022-08-12",
+       "label": "up",
+       "span": 39,
+       "move_pct": 32.51
+      }
+     ]
+    }
+   ],
+   "skipped": [
+    {
+     "row": 4,
+     "label": "up",
+     "start": "2020-01-27",
+     "end": "2020-02-18",
+     "internal_days": 16,
+     "reversal_pct": 14.5,
+     "reversal_days": 6,
+     "reason": "three: 合併後仍是單段；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    },
+    {
+     "row": 18,
+     "label": "up",
+     "start": "2020-09-24",
+     "end": "2020-10-14",
+     "internal_days": 15,
+     "reversal_pct": 5.09,
+     "reversal_days": 5,
+     "reason": "three: 合併後仍是單段；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    },
+    {
+     "row": 20,
+     "label": "up",
+     "start": "2020-11-16",
+     "end": "2021-02-02",
+     "internal_days": 53,
+     "reversal_pct": 10.35,
+     "reversal_days": 14,
+     "reason": "three: up 段只有 2 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    },
+    {
+     "row": 23,
+     "label": "down",
+     "start": "2021-04-30",
+     "end": "2021-06-03",
+     "internal_days": 24,
+     "reversal_pct": 11.3,
+     "reversal_days": 6,
+     "reason": "three: down 段只有 4 日（<5）；two_left: 合併後仍是單段；two_right: 合併後仍是單段"
+    }
+   ]
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\USO_20200102_20201231.csv",
+   "fund": "USO",
+   "window": "2020-01-02_2020-12-31",
+   "applied": 0,
+   "written": false,
+   "before_rows": null,
+   "after_rows": null,
+   "edits": [],
+   "skipped": []
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\XLE_20210104_20211231.csv",
+   "fund": "XLE",
+   "window": "2021-01-04_2021-12-31",
+   "applied": 1,
+   "written": true,
+   "before_rows": 33,
+   "after_rows": 34,
+   "edits": [
+    {
+     "pos": 30,
+     "row": 32,
+     "label": "up",
+     "start": "2021-11-19",
+     "end": "2021-12-09",
+     "internal_days": 14,
+     "reversal_pct": 6.0,
+     "reversal_days": 5,
+     "mode": "two_left",
+     "pieces": [
+      {
+       "start": "2021-11-19",
+       "end": "2021-12-01",
+       "label": "range",
+       "span": 8,
+       "move_pct": -1.21
+      },
+      {
+       "start": "2021-12-02",
+       "end": "2021-12-09",
+       "label": "up",
+       "span": 6,
+       "move_pct": 2.21
+      }
+     ]
+    }
+   ],
+   "skipped": []
+  }
+ ]
+}

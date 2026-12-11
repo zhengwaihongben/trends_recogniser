@@ -245,7 +245,7 @@ def main(argv=None) -> int:
 
     print(f"檔案 {len(entries)}｜漏切候選 {len(all_leaks)}｜分級 {dict(by_sev)}")
     print("漏切最多的檔：" + "  ".join(f"{f}={n}" for f, n in per_fund.most_common(5)))
-    print(f"抽樣 {len(sample)} → {csv_path.relative_to(REPO_ROOT)}（verdict/note 留空給人工）")
+    print(f"抽樣 {len(sample)} → {csv_path}（verdict/note 留空給人工）")
     print(f"short_advice：{short['n']} 段｜日數 {short['by_span_days']}｜方向 {short['by_label']}")
     print(f"short_advice 中位幅度（%）：{short['median_move_pct_by_span']}")
     print(f"written: {out.relative_to(REPO_ROOT)}")
