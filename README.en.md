@@ -378,3 +378,14 @@ Installed in `machine_learning`: numpy 2.5.4, pandas 3.0.6, scipy 1.18.1, matplo
 - [ ] `data/.autosave/` still holds drafts with the pre-rename filenames (such as `000369.csv`), so Ctrl+D does not match the new windows
 - [ ] `annotate.py` (CLI) and `annotate_gui.py` duplicate some logic and could be consolidated later
 - [x] The git repo exists (first commit `3067c93 首次入庫：趨勢標注工具鏈與已標注資料`); there are still uncommitted changes (settings, config, deleted old CSVs, baseline files) — tidy them into a commit and consider adding a remote
+
+## 10. License
+
+This project is released under the **Apache License 2.0** (see [`LICENSE`](LICENSE)).
+
+- **What you may do**: use, modify and distribute it freely, including commercially and in private derivative works, provided you keep the copyright/license notices and a copy of `LICENSE`, mark files you changed, and — if a `NOTICE` file is distributed — retain its attribution notices.
+- **Patents**: section 3 of Apache-2.0 grants an express patent license; it terminates if you bring patent litigation against the project or its contributors. This makes institutional adoption easier than MIT.
+- **What is not covered** (important):
+  - NAV and market data under `data/` fetched from third parties (Eastmoney, akshare, …) is subject to those sources' own terms and is **not** covered by this license; check them before redistributing.
+  - The hand labels in `data/labelled/*.csv` and the model weights in `artifacts/*.npz` are released under Apache-2.0 together with the code; you may re-license them (for example, all rights reserved) if you prefer.
+- **Disclaimer**: this is a research/tooling project. Its segments and direction labels are statistical inferences and **not investment advice**; data may be delayed or wrong.

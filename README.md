@@ -419,3 +419,14 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 - [ ] `data/.autosave/` 內仍有改名前留下的舊檔名草稿（如 `000369.csv`），Ctrl+D 會對不上新窗口
 - [ ] `annotate.py`（CLI）與 `annotate_gui.py` 有部分重複邏輯，之後可收斂
 - [x] git repo 已建立（首個 commit `3067c93 首次入庫：趨勢標注工具鏈與已標注資料`）；仍有未提交改動（settings、config、刪除的舊 CSV、baseline 檔案），建議整理後 commit，並考慮加 remote
+
+## 10. 授權（License）
+
+本專案採用 **Apache License 2.0**（全文見 [`LICENSE`](LICENSE)）。
+
+- **你能做什麼**：自由使用、修改、散布（含商業用途與私有衍生作品），需保留版權／授權聲明與 `LICENSE` 副本；你修改過的檔案要加上「已修改」的顯著說明；若散布時附有 `NOTICE`，需一併保留其歸屬聲明。
+- **專利**：Apache-2.0 第 3 節給予明確的專利授權；若你對本專案或其貢獻者提起專利訴訟，該授權即終止。對機構採用比 MIT 友善。
+- **不涵蓋的部分**（重要）：
+  - `data/` 內由第三方來源（東方財富、akshare 等）抓取的淨值與行情資料，適用各來源自己的條款，**不在本授權範圍**；散布前請自行確認來源的授權與使用限制。
+  - `data/labelled/*.csv` 人工標注與 `artifacts/*.npz` 模型權重：本專案把它們一併以 Apache-2.0 釋出；若你要另外授權（例如保留全部權利）可以改。
+- **免責**：本專案為研究／工具性質，分段與方向輸出僅為統計推論，**不構成投資建議**；資料可能延遲或有誤。
