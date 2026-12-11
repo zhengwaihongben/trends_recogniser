@@ -51,6 +51,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from trendseg import baseline as bl  # noqa: E402
+from trendseg import provenance  # noqa: E402
 from trendseg import stage1  # noqa: E402
 from trendseg.dataio import (  # noqa: E402
     cfg_get,
@@ -524,6 +525,7 @@ def main(argv=None) -> int:
     # ---- 6. 落檔 ---------------------------------------------------------- #
     payload = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "provenance": provenance.collect(REPO_ROOT, ds=ds, cfg=cfg),
         "stage": 1,
         "scale": args.scale,
         "n_windows": len(entries),

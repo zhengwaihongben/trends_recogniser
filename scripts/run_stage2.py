@@ -55,6 +55,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from trendseg import baseline as bl  # noqa: E402
+from trendseg import provenance  # noqa: E402
 from trendseg.dataio import (  # noqa: E402
     cfg_get,
     list_label_entries,
@@ -352,10 +353,12 @@ def build_payload(
     best_loss: float,
     n_steps: int,
     history: list[dict],
+    prov: dict | None = None,
 ) -> dict:
     """組出單一 run 的 JSON payload（測試會直接呼叫這個函式驗 schema）。"""
     return {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "provenance": dict(prov or {}),
         "key": f"{mode}_seed{int(seed)}",
         "mode": mode,
         "seed": int(seed),
@@ -634,6 +637,7 @@ def main(argv=None) -> int:
         best_loss=result["best_loss"],
         n_steps=result["n_steps"],
         history=result["history"],
+        prov=provenance.collect(REPO_ROOT, ds=ds, cfg=cfg),
     )
 
     out_path = Path(args.out)
