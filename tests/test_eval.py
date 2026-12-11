@@ -540,7 +540,7 @@ def test_count_ratio_truncated() -> None:
     assert math.isnan(E.segment_count_ratio([], weekend, idx))
 
 
-@check("evaluate_all：002910 oracle 機率解碼 → micro F1=1.0（flip-flop 已併掉）")
+@check("evaluate_all：002910 oracle 機率解碼 → micro F1=1.0（GT 已無相鄰同標籤）")
 def test_oracle_decode_real_flipflop() -> None:
     try:
         from trendseg import decode as D
@@ -562,7 +562,10 @@ def test_oracle_decode_real_flipflop() -> None:
     gold_df = load_labels(entry.path)
     gold = E.segments_from_labels(gold_df)
     raw = E.segments_from_labels(gold_df, merge=False)
-    assert len(raw) - len(gold) >= 1, "前提：這個窗口有相鄰同標籤的 flip-flop"
+    # 2026-12-12 起這批 GT 已做過 leak/flip-flop 清理：窗口內不再有相鄰同標籤，
+    # 因此 oracle 解碼要能 1:1 重現金標（原本用來驗證 flip-flop 合併的前提已不成立，
+    # 合併邏輯改由既有的 segments_from_labels 單元測試覆蓋）。
+    assert len(raw) == len(gold), "前提：清理後不應再有相鄰同標籤"
 
     idx = nav.index
     day = E.day_labels_from_segments(gold, idx)
@@ -574,7 +577,7 @@ def test_oracle_decode_real_flipflop() -> None:
     s = res["summary"]
     assert s["windows"] == 1
     assert s["micro"]["f1"] == 1.0, (s["micro"], res["windows"][0]["matches"])
-    assert s["merged_pairs"] == 1, s["merged_pairs"]
+    assert s["merged_pairs"] == 0, s["merged_pairs"]
     print(
         f"  [real] {stem}: {len(idx)} 交易日、pred {len(pred)} 段 / "
         f"{res['windows'][0]['n_pred']} 個邊界、micro F1={s['micro']['f1']:.4f}、"

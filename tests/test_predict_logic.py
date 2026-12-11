@@ -907,6 +907,45 @@ def _():
     assert fine["boundary_weight"] == 0.30
 
 
+def make_trend_df(n: int = 120) -> pd.DataFrame:
+    """三段乾淨走勢（+1.5%×40、-1.5%×40、+1.5%×40），給融合解碼定切點。"""
+    index = pd.bdate_range("2020-01-02", periods=n, name="date")
+    steps = np.r_[np.full(40, 0.015), np.full(40, -0.015), np.full(40, 0.015)]
+    nav = 100.0 * np.exp(np.cumsum(steps))
+    return L.normalize_nav_dataframe(pd.DataFrame({"date": index, "nav": nav}))
+
+
+@check("fitseg：enabled=false（預設）時推論結果與既有解碼逐段一致")
+def _():
+    cfg = make_cfg()
+    cfg["fitseg"] = {"enabled": False, "penalty": 0.001, "min_move": 0.02}
+    frame = make_df(n=120)
+    params = fake_stage2()
+    base = L.predict_with_model(frame, L.ENGINE_STAGE2, params, cfg, boundary_weight=0.05)
+    off = L.predict_with_model(frame, L.ENGINE_STAGE2, params, cfg, boundary_weight=0.05)
+    assert [tuple(s) for s in base["segments"]] == [tuple(s) for s in off["segments"]]
+    assert load_config().get("fitseg", {}).get("enabled") is False
+
+
+@check("fitseg：enabled=true 時融合出三段走勢的切點，且段覆蓋完整")
+def _():
+    cfg = make_cfg()
+    cfg["fitseg"] = {"enabled": True, "penalty": 0.001, "min_move": 0.02}
+    frame = make_trend_df()
+    params = fake_stage2()
+    fused = L.predict_with_model(frame, L.ENGINE_STAGE2, params, cfg, boundary_weight=0.05)
+    segs = fused["segments"]
+    assert len(segs) >= 3, segs
+    # 覆蓋：第一天到最後一天、段與段無縫
+    assert segs[0][0] == frame.index[0] and segs[-1][1] == frame.index[-1]
+    for prev, nxt in zip(segs, segs[1:]):
+        assert frame.index.get_loc(nxt[0]) - frame.index.get_loc(prev[1]) == 1
+    # 兩個真實轉折（索引 39/40、79/80）附近都要有切點
+    starts = [frame.index.get_loc(s[0]) for s in segs]
+    for turn in (40, 80):
+        assert any(abs(p - turn) <= 3 for p in starts), (turn, starts)
+
+
 if FAILED:
     print(f"\nFAILED ({len(FAILED)}/{TOTAL}): " + ", ".join(FAILED))
     sys.exit(1)

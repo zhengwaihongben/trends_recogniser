@@ -39,6 +39,7 @@ from run_stage1 import window_probs as _stage1_window_probs  # noqa: E402
 from run_stage2 import window_probs as _stage2_window_probs  # noqa: E402
 from trendseg import dataio  # noqa: E402
 from trendseg import fetch as trend_fetch  # noqa: E402
+from trendseg import fitseg as trend_fitseg  # noqa: E402
 from trendseg import model as trend_model  # noqa: E402
 from trendseg import stage1 as trend_stage1  # noqa: E402
 from trendseg.decode import decode_segments  # noqa: E402
@@ -861,6 +862,27 @@ def _finish_result(
     }
 
 
+def _fuse_with_fitseg(
+    frame: pd.DataFrame, segments: list[tuple], cfg: dict, engine: str
+) -> list[tuple]:
+    """`[fitseg] enabled=true` 時用擬合切點擴充 CNN 切點並重新標籤（Stage 2 專用）。
+
+    預設關閉：不讀 config 的呼叫端與既有 GUI 批次流程結果完全不變。
+    Stage 1 不支援（沒有邊界頭，融合只會用單一機率序列，無意義）。
+    """
+    if engine != ENGINE_STAGE2:
+        return segments
+    if not dataio.cfg_get(cfg, "fitseg", "enabled", default=False):
+        return segments
+    fit_cfg = {
+        key: value
+        for key in ("min_len", "penalty", "min_move", "fuse_min_gap")
+        if (value := dataio.cfg_get(cfg, "fitseg", key)) is not None
+    }
+    values = frame["log_nav"].to_numpy(dtype=float)
+    return trend_fitseg.decode_fused(values, frame.index, segments, fit_cfg)
+
+
 def predict_with_model(
     nav_df: pd.DataFrame,
     engine: str,
@@ -890,6 +912,7 @@ def predict_with_model(
     segments = decode_segments(
         dir_probs, frame.index, decode_cfg, boundary_probs=bnd_probs
     )
+    segments = _fuse_with_fitseg(frame, segments, cfg, engine)
     return _finish_result(
         nav_df=frame,
         segments=segments,
@@ -924,6 +947,7 @@ def infer(
     ``ensemble=True`` 時忽略 ``model_path``，改載入官方 3 個種子並平均機率
     （Stage 2 專用；Stage 1 沒有多種子）。``granularity="fine"`` 會把解碼切成
     細分模式（不併短段、邊界權重至少 0.08），段數更多、短趨勢更敏感。
+    ``cfg [fitseg] enabled=true`` 時與擬合切點融合（研究旋鈕，預設關）。
     """
     if ensemble:
         if engine != ENGINE_STAGE2:

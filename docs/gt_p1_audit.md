@@ -111,3 +111,25 @@ CNN 才有機會回補。
 
 還原：`python -X utf8 scripts/gt_leak_plan.py --restore`（70 檔 `.leakbak`）。
 
+## 6. v7 GT 重訓與融合進推論鏈（2026-12-12）
+
+在 v7 GT 上重跑 `run_stage2.py --mode slice`（hidden 64 / epochs 80 / lr 1e-3 / wd 1e-4 /
+bnd_weight 0.1 / σ0.75，seeds 0/1/2，各約 16 分鐘；舊權重備份 `data/.tmp/bak_v6/`）：
+
+| 方法 | v7 GT＋舊權重（stale） | v7 GT＋重訓權重 |
+|------|------|------|
+| CNN 單模型（3 seeds） | 0.5942 / 0.5959 / 0.5970 | 0.617 / 0.616 / 0.612 |
+| CNN ensemble（test） | 0.6237 | **0.6387** |
+| FIT（無訓練，test） | 0.6196 | 0.6196 |
+| FUSED（test） | 0.6631 | **0.6711** |
+| FUSED（dev） | 0.6313 | 0.6333 |
+
+重訓把 CNN 回補 +0.015（0.6237→0.6387，略高於 v6 GT 的 0.6291）；FUSED 再 +0.008 到 0.6711
+（P 0.676 / R 0.667 / 段數比 1.083 / 方向率 0.694）。dev FUSED 0.6333、CNN 0.6897。
+
+融合已接進正式推論入口但**預設關閉**：`config.toml [fitseg] enabled = false`，
+`predict_logic.predict_with_model()` 在 enabled=true 時對 Stage 2 呼叫
+`fitseg.decode_fused()`（CNN 切點 ∪ 擬合切點，標籤改由擬合斜率決定）。
+`tests/test_predict_logic.py` 新增 2 個檢查：預設不改變既有解碼、開啟後能抓回三段走勢的
+轉折且段覆蓋連續。GUI／批次在預設 config 下行為完全不變。
+
