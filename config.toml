@@ -81,6 +81,13 @@ merge_short_span = 2        # 段結構後處理：交易日數 < 此值的段�
 # --- trendseg/postprocess.py 的參數（**全部註解掉＝不生效**，等 ablation 結論再決定）---
 # 這些鍵目前沒有任何既有程式會讀（decode.py 不看），只有 postprocess.py 與
 # scripts/tune_postprocess.py 會用；取消註解才等於採用後處理預設。
+# --- trendseg/fitseg.py 的參數（A 方案：以線性擬合殘差當段成本；**預設不進推論鏈**）---
+# 研究模組，decoder 主鏈（decode_segments）不讀這段；只有 scripts/eval_fitseg.py 會用。
+# [fitseg]
+# min_len = 5        # up/down 段最短交易日數
+# penalty = 0.001    # 每多一段的懲罰（dev 掃描選）
+# min_move = 0.02    # 段內總位移門檻（log 空間 ≈2%）
+# fuse_min_gap = 2   # 與 CNN 切點相差 <= 此值視為同一點
 # 實測：train gold 2,236 段 / 51,631 交易日 = 4.331 段/100 日（2026-12-09）。
 # refine_band = 3             # refine_boundaries：切點在 ±N 交易日內找 boundary 峰值
 # split_min_span = 60         # split_long_segments：段長 > 此值才考慮補切

@@ -1,0 +1,52 @@
+{
+ "date": "2026-12-11",
+ "question": "把「線性擬合殘差」當段成本塞進分段器（A 方案），能不能打贏或補強現有的 CNN 機率 + 邊界 DP 解碼器？",
+ "module": "trendseg/fitseg.py",
+ "script": "scripts/eval_fitseg.py",
+ "tests": "tests/test_fitseg.py（10/10 ALL PASS）",
+ "idea": "decode_segments 的成本只有逐日方向機率 + 邊界機率，不知道一段在價格上像不像一條直線。改用 SSE(log NAV[i..j] 對 t 回歸) 當段成本做全區間 DP，段標籤由斜率×段長門檻決定；再把它與 CNN 切點融合。",
+ "params": {
+  "min_len": 5,
+  "penalty": 0.0005,
+  "min_move": 0.02,
+  "fuse_min_gap": 2,
+  "chosen_by": "dev 12 窗掃 penalty×min_move（0.0005/0.001/0.002 × 0.01/0.02/0.03）",
+  "note": "penalty=0.0005 落在網格邊界，代表 dev 偏好更少段"
+ },
+ "corpus": {
+  "test_windows": 25,
+  "test_segments": 776,
+  "dev_windows": 12,
+  "dev_segments": 304
+ },
+ "results": {
+  "test": {
+   "cnn_ensemble": {"f1": 0.6259, "precision": 0.7796, "recall": 0.5228, "count_ratio": 0.857, "direction_rate": 0.738},
+   "fit_only": {"f1": 0.6091, "precision": 0.6489, "recall": 0.5739, "count_ratio": 0.897, "direction_rate": 0.620},
+   "fused": {"f1": 0.6476, "precision": 0.6570, "recall": 0.6384, "count_ratio": 1.000, "direction_rate": 0.671}
+  },
+  "dev": {
+   "cnn_ensemble": {"f1": 0.6836, "precision": 0.7203, "recall": 0.6505, "count_ratio": 1.134, "direction_rate": 0.744},
+   "fit_only": {"f1": 0.5804, "precision": 0.5573, "recall": 0.6055, "count_ratio": 1.372, "direction_rate": 0.582},
+   "fused": {"f1": 0.6173, "precision": 0.5665, "recall": 0.6782, "count_ratio": 1.478, "direction_rate": 0.641}
+  },
+  "fit_grid_test_f1": {
+   "penalty_0.0005": {"min_move_0.01": 0.6152, "min_move_0.02": 0.6160, "min_move_0.03": 0.6196},
+   "penalty_0.001": {"min_move_0.01": 0.6070, "min_move_0.02": 0.6204, "min_move_0.03": 0.6301},
+   "penalty_0.002": {"min_move_0.01": 0.5261, "min_move_0.02": 0.5448, "min_move_0.03": 0.5503}
+  }
+ },
+ "per_window": {
+  "mean_diff_test": 0.0100,
+  "mean_diff_dev": -0.0676,
+  "finding": "融合的增益與 CNN 自身表現強烈反向：CNN F1 < 0.55 的窗口，融合平均 +0.2（159949_2019 +0.281、160216_2022 +0.319、160216_2021 +0.236）；CNN F1 > 0.75 的乾淨趨勢窗口，融合平均 -0.2（SH000016_2012 -0.283、SZ399006_2013-14 -0.281、001092_2022 -0.199）。",
+  "gate_tested": "用「預測段密度 / 4.33 per 100 交易日」當閘門（r<0.6/0.7/0.8/0.9/1.0/1.1）：test 最好只到 0.6305（r<1.0），dev 0.6835（=baseline）。便宜的觀測訊號無法辨識 CNN 失效的窗口。"
+ },
+ "conclusion": "A 方案不成立（以兩個 split 平均看）：融合在 test +0.022 但在 dev -0.066，CNN 仍然是整體較好的解碼器；fit-only 更差（test -0.017 / dev -0.103）。有價值的副產品是逐窗配對分析——融合正好在 CNN 崩掉的窗口補回大量 recall，問題是找不到 window-level 的可觀測閘門。",
+ "next_steps": [
+  "不要用擬合分段取代解碼器；若要再試，只能往「段級學習排序」（semi-CRF，用 5,600 個候選段 + GBDT 打分）走，且必須先解決 dev/test 不一致（dev 只有 12 窗，任何選參都不可信）。",
+  "真正瓶頸仍是 GT 與評估雜訊：同一組參數 dev 0.68 / test 0.63，差距比任何方法改進都大。先做 GT v1 清理與盲標上限估計，再談模型。",
+  "若有需要，per-window 表格可用 scripts/eval_fitseg.py 重現（它同時印 CNN/FIT/FUSED 的 test+dev）。"
+ ],
+ "reproduction": "python -X utf8 scripts/eval_fitseg.py --grid（約 3 分鐘；需 conda env machine_learning）"
+}
