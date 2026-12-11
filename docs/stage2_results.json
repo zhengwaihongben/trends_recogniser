@@ -27845,5 +27845,94 @@
   },
   "doc": "docs/band1_retrain.json",
   "note": "邊界忽略帶 3→1（5–6 日段在 band=3 下零方向監督）後以 173 窗語料重訓 3 種子並換官方 artifacts；test 集同時因第三輪標注變難（23 窗 608 邊界 → 28 窗 847 邊界），與舊 0.639 系列分數不可直接比較；2026-12-11 粒度掃描後 merge_short_span 5→2（test F1 0.6058→0.612、dev 0.6579→0.6649、段數比 0.639→0.669）"
+ },
+ "b_group_corpus_20261211": {
+  "date": "2026-12-11",
+  "summary": "docs/b6_corpus_3seed.json",
+  "adopted": false,
+  "corpus": {
+   "windows": 183,
+   "instruments": 84,
+   "samples": 2715,
+   "segments": 5347,
+   "segments_added": 326,
+   "short_le9": 149
+  },
+  "test": {
+   "current": {
+    "f1": 0.6012,
+    "precision": 0.79,
+    "recall": 0.485,
+    "boundary_mae_days": 1.373,
+    "pm1_days": 0.757,
+    "short_recall": 0.443,
+    "short_precision": 0.664,
+    "count_ratio": 0.606
+   },
+   "b6": {
+    "f1": 0.6031,
+    "precision": 0.776,
+    "recall": 0.493,
+    "boundary_mae_days": 1.282,
+    "pm1_days": 0.769,
+    "short_recall": 0.45,
+    "short_precision": 0.636,
+    "count_ratio": 0.626
+   },
+   "windows": 29,
+   "gold_boundaries": 796
+  },
+  "test_old_subset": {
+   "windows": 23,
+   "gold_boundaries": 745,
+   "note": "排除 600028",
+   "current": {
+    "f1": 0.5932,
+    "boundary_mae_days": 1.406,
+    "pm1_days": 0.75,
+    "short_precision": 0.656
+   },
+   "b6": {
+    "f1": 0.5927,
+    "boundary_mae_days": 1.322,
+    "pm1_days": 0.761,
+    "short_precision": 0.625
+   }
+  },
+  "dev": {
+   "current": {
+    "f1": 0.6851,
+    "boundary_mae_days": 1.398
+   },
+   "b6": {
+    "f1": 0.6765,
+    "boundary_mae_days": 1.573
+   }
+  },
+  "per_seed_test_f1": {
+   "current": [
+    0.6035,
+    0.5961,
+    0.5987
+   ],
+   "b6": [
+    0.6002,
+    0.6067,
+    0.6098
+   ]
+  },
+  "artifacts": {
+   "official": [
+    "artifacts/stage2_slice_seed0_params.npz",
+    "artifacts/stage2_slice_seed1_params.npz",
+    "artifacts/stage2_slice_seed2_params.npz"
+   ],
+   "b6_retrained": [
+    "data/.tmp/b6_seed0.npz",
+    "data/.tmp/b6_seed1.npz",
+    "data/.tmp/b6_seed2.npz"
+   ]
+  },
+  "note": "B 組 6 窗（QQQ／SPY／GOOGL／AAPL／600028／002415，326 段、149 段 ≤9 日）使語料成長為 183 窗／84 檔／2,715 樣本；600028 落入 test，test 由 23 窗／745 邊界增至 29 窗／796 邊界。3 種子重訓（data/.tmp/b6_seed*.npz）與現行官方比較：新 test F1 0.6012→0.6031、MAE 1.373→1.282、±1 0.757→0.769，但 dev F1 0.6851→0.6765、短段精確率 0.664→0.636 → 不更換官方權重。官方 test 分數因 test 加 600028，由 23 窗的 0.613 改記為 29 窗的 0.601，兩者不可直接比較。"
  }
 }

@@ -1,0 +1,197 @@
+{
+  "round": "b_group_20261211",
+  "generated_at": "2026-12-11",
+  "corpus": {
+    "windows": 183,
+    "instruments": 84,
+    "index": 17,
+    "funds": 67,
+    "samples": 2715,
+    "segments_total": 5347,
+    "segments_added": 326,
+    "short_le9": 149,
+    "labelled_files": 184,
+    "note": "data/labelled 共 184 個標注檔；018147_20230317_20231205 只有 164 交易日、不足一個 200 日窗，build_dataset() 跳過，故語料為 183 窗。段數 5,347 由 data/labelled/*.csv 實際統計（5,021 + 326），非推算。",
+    "new_windows": [
+      {
+        "file": "QQQ_20150102_20171229.csv",
+        "segments": 63,
+        "density_per_100d": 8.3,
+        "median_span_days": 8,
+        "short_le9": 35
+      },
+      {
+        "file": "SPY_20150102_20171229.csv",
+        "segments": 53,
+        "density_per_100d": 7.0,
+        "median_span_days": 11,
+        "short_le9": 24
+      },
+      {
+        "file": "GOOGL_20150102_20171229.csv",
+        "segments": 61,
+        "density_per_100d": 8.1,
+        "median_span_days": 10,
+        "short_le9": 29
+      },
+      {
+        "file": "AAPL_20140102_20151231.csv",
+        "segments": 43,
+        "density_per_100d": 8.5,
+        "median_span_days": 10,
+        "short_le9": 19
+      },
+      {
+        "file": "600028_20100104_20121231.csv",
+        "segments": 51,
+        "density_per_100d": 7.0,
+        "median_span_days": 13,
+        "short_le9": 17
+      },
+      {
+        "file": "002415_20100528_20121231.csv",
+        "segments": 55,
+        "density_per_100d": 8.8,
+        "median_span_days": 10,
+        "short_le9": 25
+      }
+    ]
+  },
+  "test_split": {
+    "window_count": 29,
+    "gold_boundaries": 796,
+    "added_instrument": "600028",
+    "old_subset": {
+      "window_count": 23,
+      "gold_boundaries": 745,
+      "note": "排除 600028 的舊 test 子集"
+    },
+    "note": "600028 落入 test，test 由 23 窗／745 個金標邊界變成 29 窗／796 個。因 test 新增 600028，官方 test 分數由 23 窗的 0.613 改記為 29 窗的 0.601，兩者不可直接比較。"
+  },
+  "decode": {
+    "name": "balanced",
+    "min_len": 5,
+    "boundary_norm": "percentile",
+    "boundary_norm_percentiles": [
+      "q70",
+      "q95"
+    ],
+    "boundary_weight": 0.05,
+    "refine_band": 4,
+    "refine_score": "raw",
+    "merge_short_span": 2,
+    "ensemble_seeds": [
+      0,
+      1,
+      2
+    ]
+  },
+  "metrics": {
+    "current": {
+      "test": {
+        "f1": 0.6012,
+        "p": 0.7899,
+        "r": 0.4852,
+        "mae": 1.373,
+        "pm1": 0.757,
+        "short_recall": 0.443,
+        "short_prec": 0.664,
+        "count_ratio": 0.606,
+        "pred_segs": 482,
+        "gold_segs": 796
+      },
+      "test_old": {
+        "f1": 0.5932,
+        "p": 0.7844,
+        "r": 0.4769,
+        "mae": 1.406,
+        "pm1": 0.75,
+        "short_recall": 0.436,
+        "short_prec": 0.656,
+        "count_ratio": 0.599,
+        "pred_segs": 446,
+        "gold_segs": 745
+      },
+      "dev": {
+        "f1": 0.6851,
+        "p": 0.7323,
+        "r": 0.6436,
+        "mae": 1.398,
+        "pm1": 0.699,
+        "short_recall": 0.461,
+        "short_prec": 0.676,
+        "count_ratio": 0.864,
+        "pred_segs": 266,
+        "gold_segs": 308
+      }
+    },
+    "b6": {
+      "test": {
+        "f1": 0.6031,
+        "p": 0.7759,
+        "r": 0.4933,
+        "mae": 1.282,
+        "pm1": 0.769,
+        "short_recall": 0.45,
+        "short_prec": 0.636,
+        "count_ratio": 0.626,
+        "pred_segs": 498,
+        "gold_segs": 796
+      },
+      "test_old": {
+        "f1": 0.5927,
+        "p": 0.7714,
+        "r": 0.4813,
+        "mae": 1.322,
+        "pm1": 0.761,
+        "short_recall": 0.443,
+        "short_prec": 0.625,
+        "count_ratio": 0.613,
+        "pred_segs": 457,
+        "gold_segs": 745
+      },
+      "dev": {
+        "f1": 0.6765,
+        "p": 0.7216,
+        "r": 0.6367,
+        "mae": 1.573,
+        "pm1": 0.693,
+        "short_recall": 0.492,
+        "short_prec": 0.68,
+        "count_ratio": 0.867,
+        "pred_segs": 267,
+        "gold_segs": 308
+      }
+    },
+    "per_seed_test_f1": {
+      "current": [
+        0.6035,
+        0.5961,
+        0.5987
+      ],
+      "b6": [
+        0.6002,
+        0.6067,
+        0.6098
+      ]
+    },
+    "note": "未提供的欄位以 null 表示（不推算、不補值）；test 為 29 窗／796 邊界，test_old 為排除 600028 的 23 窗／745 邊界，dev 為 4 檔。"
+  },
+  "decision": {
+    "adopted": false,
+    "reason": "dev F1 0.6851→0.6765（−0.009）、短段精確率 0.664→0.636 下降，新 test F1 0.6012→0.6031 的增益在誤差內；aim 是「整體不虧且短段變好才換」，未達標，故不更換官方權重。新語料與標注仍保留，供日後重訓。"
+  },
+  "artifacts": {
+    "official": [
+      "artifacts/stage2_slice_seed0_params.npz",
+      "artifacts/stage2_slice_seed1_params.npz",
+      "artifacts/stage2_slice_seed2_params.npz"
+    ],
+    "b6_retrained": [
+      "data/.tmp/b6_seed0.npz",
+      "data/.tmp/b6_seed1.npz",
+      "data/.tmp/b6_seed2.npz"
+    ],
+    "note": "官方仍是 stage2_slice_seed{0,1,2}_params.npz；b6 重訓權重留在 data/.tmp/b6_seed*.npz（168,950／168,909／169,091 bytes）。"
+  }
+}

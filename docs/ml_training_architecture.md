@@ -252,11 +252,13 @@ python -m trendseg.train --dataset data/derived/dataset.npz --out runs/train
 
 | 事實 | 影響 |
 |---|---|
-| 舊語料 29 窗；現行 **173 窗、4,741 段、78 檔標的**（第三輪標注後） | 樣本量已明顯變大；test 已由 5 檔擴為 **8 檔（28 窗／847 邊界）**，dev 4 檔（10 窗），其餘 66 檔（135 窗）進 train。 |
-| 200 日滑窗、stride 20 之後 **2,435 個樣本、172 窗**（舊語料 250 日時只有 425 個樣本） | 逐窗隨機切分的驗證集會嚴重洩漏（相鄰窗口高度重疊）。 |
+| 舊語料 29 窗；現行 **183 窗、5,347 段、84 檔標的**（17 指數＋67 基金；B 組 6 窗後） | 樣本量已明顯變大；test 已由 5 檔擴為 **8 檔（29 窗／796 邊界）**，dev 4 檔，其餘進 train。 |
+| 200 日滑窗、stride 20 之後 **2,715 個樣本、183 窗**（舊語料 250 日時只有 425 個樣本） | 逐窗隨機切分的驗證集會嚴重洩漏（相鄰窗口高度重疊）。 |
 | `018147_20230317_20231205` 只有 164 個交易日 | 不足一個窗，`build_dataset()` 直接跳過（進 `meta["skipped"]`）。 |
 | `012553_20210721_20261204` 淨值只到 **2025-03-05**，但標注延伸到 2026-12-04 | **已決議（2026-12-06）：超出 NAV 的 9 段視為無效**，不參與訓練也不參與評估；不刪原檔，日後補抓到淨值可直接回收。該窗只有 3 段有實際交易日，全語料有效段數為 **499/508**。`build_window` 會標 `truncated=True`，`eval` 與段數比只算 NAV 內看得見的段。 |
-| `161725` 一檔佔 **123/4,741 段**（約 2.6%），`SH000001` 226 段（約 4.8%） | 評估**必須**按標的分組（`train_data.lofo_folds`），並分開報 median per-fund；不可用逐窗隨機切分。 |
+| `161725` 一檔佔 **123/5,347 段**（約 2.3%），`SH000001` 226 段（約 4.2%） | 評估**必須**按標的分組（`train_data.lofo_folds`），並分開報 median per-fund；不可用逐窗隨機切分。 |
+
+2026-12-11 新增 B 組 6 窗（326 段），test 由 23 窗增至 29 窗（含 600028），官方 artifacts 未更換，理由見 `docs/b6_corpus_3seed.json`。
 
 因此驗收與報告的最低要求：
 - 用 `lofo_folds()` 做 LOFO，**不要**用 `train_test_split` 之類的逐窗隨機切分。
@@ -297,7 +299,7 @@ python -X utf8 tests/test_eval.py
 `min_len` 是解碼 DP 的**轉移限制**：不可能產生 3 天的 `up` 段，也不需要事後把短段併掉。後處理合併會出現「合併後又違反其他規則」的連鎖問題（合併兩段可能讓新段跨越 `range` 或讓相鄰段變同標籤），而 DP 在一次求解內就保證輸出合法：相鄰標籤不同、`up`/`down` 夠長、鋪滿整個窗口。`range` 不設下限是因為盤整本來就可能很短，硬拉長會扭曲金標。
 
 **(c) 模型用純 numpy 手寫前後向，因為環境沒有 torch，且本階段只要架構。**
-`machine_learning` 環境只有 numpy／pandas／scipy／matplotlib／scikit-learn／akshare，沒有 `torch`。與其為此引入新依賴或半殘的 autograd，不如把 forward／backward 寫成可被數值梯度檢查驗證的顯式實作（最大相對誤差 6.4e-09），換來：零外部依賴、可完整單元測試、可精確控制 loss 語意（mask、class_weight、bnd_weight）。代價是沒有 GPU、沒有 dropout／optimizer 生態，模型規模必須維持很小——這在目前 2,435 個樣本的階段不是瓶頸。
+`machine_learning` 環境只有 numpy／pandas／scipy／matplotlib／scikit-learn／akshare，沒有 `torch`。與其為此引入新依賴或半殘的 autograd，不如把 forward／backward 寫成可被數值梯度檢查驗證的顯式實作（最大相對誤差 6.4e-09），換來：零外部依賴、可完整單元測試、可精確控制 loss 語意（mask、class_weight、bnd_weight）。代價是沒有 GPU、沒有 dropout／optimizer 生態，模型規模必須維持很小——這在目前 2,715 個樣本的階段不是瓶頸。
 
 **(d) 邊界 loss 的有效性遮罩與方向 loss 的忽略帶必須分開。**
 2026-12-09 找到並修正一個沉默的 bug：`loss_and_grads` 舊版用 `0.5·(mask[:-1] + mask[1:])` 當邊界 loss 遮罩，而 `mask` 是 `direction_mask`（真邊界前後 `ignore_band_days=3` 天設 0）。真邊界 edge 的兩天都落在忽略帶內 → 遮罩全 0 → **所有正例被排除**，邊界頭只學到「永遠不是邊界」（實測 test AUC 0.466、預測機率均值 2.4e-4），解碼的邊界項因此形同虛設、邊界只能靠方向機率與視窗切分推出來。修法：`train_data.boundary_mask` 只要求兩天都有標籤，`model.loss_and_grads` 接受可選 `bnd_mask`（`None` 時保留舊行為以相容舊資料集）。修好後 test AUC 0.84、「切點平均機率 0.24 vs 非切點 0.07」。
