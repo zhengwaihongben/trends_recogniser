@@ -1,0 +1,318 @@
+{
+ "round": "recall_train_20261211",
+ "generated_at": "2026-12-11",
+ "question": "把 class_weight 偏向 up/down（壓低 range）能否提高召回與 F1，且不犧牲 dev？",
+ "corpus": {
+  "windows": 183,
+  "instruments": 84,
+  "samples": 2302,
+  "train_funds": 72,
+  "test": {
+   "windows": 29,
+   "boundaries": 796
+  },
+  "dev": {
+   "windows": 12,
+   "funds": 4
+  }
+ },
+ "decode": {
+  "min_len": 5,
+  "boundary_norm": "percentile",
+  "boundary_norm_low": 70,
+  "boundary_norm_high": 95,
+  "boundary_weight": 0.05,
+  "refine_band": 4,
+  "refine_score": "raw",
+  "merge_short_span": 2
+ },
+ "variants": {
+  "cw13": {
+   "class_weight": [
+    1.3,
+    1.3,
+    0.6
+   ],
+   "note": "class 順序 0=up 1=down 2=range"
+  },
+  "cw15": {
+   "class_weight": [
+    1.5,
+    1.5,
+    0.4
+   ]
+  },
+  "single_seed0": {
+   "current_seed0": {
+    "test": {
+     "f1": 0.6035,
+     "p": 0.7318,
+     "r": 0.5134,
+     "count_ratio": 0.687,
+     "pred_segs": 547,
+     "gold_segs": 796,
+     "mae": 1.448,
+     "pm1": 0.729,
+     "short_recall": 0.406,
+     "short_prec": 0.562
+    },
+    "test_old": {
+     "f1": 0.5983,
+     "p": 0.7263,
+     "r": 0.5086,
+     "count_ratio": 0.685,
+     "pred_segs": 510,
+     "gold_segs": 745,
+     "mae": 1.505,
+     "pm1": 0.716,
+     "short_recall": 0.401,
+     "short_prec": 0.559
+    },
+    "dev": {
+     "f1": 0.636,
+     "p": 0.6498,
+     "r": 0.6228,
+     "count_ratio": 0.938,
+     "pred_segs": 289,
+     "gold_segs": 308,
+     "mae": 1.477,
+     "pm1": 0.687,
+     "short_recall": 0.525,
+     "short_prec": 0.598
+    }
+   },
+   "cw13": {
+    "test": {
+     "f1": 0.6055,
+     "p": 0.7643,
+     "r": 0.5013,
+     "count_ratio": 0.644,
+     "pred_segs": 513,
+     "gold_segs": 796,
+     "mae": 1.422,
+     "pm1": 0.742,
+     "short_recall": 0.429,
+     "short_prec": 0.624
+    },
+    "test_old": {
+     "f1": 0.5997,
+     "p": 0.7622,
+     "r": 0.4942,
+     "count_ratio": 0.636,
+     "pred_segs": 474,
+     "gold_segs": 745,
+     "mae": 1.433,
+     "pm1": 0.734,
+     "short_recall": 0.426,
+     "short_prec": 0.623
+    },
+    "dev": {
+     "f1": 0.6655,
+     "p": 0.6702,
+     "r": 0.6609,
+     "count_ratio": 0.964,
+     "pred_segs": 297,
+     "gold_segs": 308,
+     "mae": 1.538,
+     "pm1": 0.688,
+     "short_recall": 0.482,
+     "short_prec": 0.508
+    }
+   },
+   "cw15": {
+    "test": {
+     "f1": 0.5952,
+     "p": 0.7267,
+     "r": 0.504,
+     "count_ratio": 0.68,
+     "pred_segs": 541,
+     "gold_segs": 796,
+     "mae": 1.455,
+     "pm1": 0.733,
+     "short_recall": 0.388,
+     "short_prec": 0.524
+    },
+    "test_old": {
+     "f1": 0.5945,
+     "p": 0.7271,
+     "r": 0.5029,
+     "count_ratio": 0.677,
+     "pred_segs": 504,
+     "gold_segs": 745,
+     "mae": 1.463,
+     "pm1": 0.729,
+     "short_recall": 0.388,
+     "short_prec": 0.513
+    },
+    "dev": {
+     "f1": 0.6441,
+     "p": 0.663,
+     "r": 0.6263,
+     "count_ratio": 0.925,
+     "pred_segs": 285,
+     "gold_segs": 308,
+     "mae": 1.456,
+     "pm1": 0.679,
+     "short_recall": 0.453,
+     "short_prec": 0.544
+    }
+   }
+  },
+  "train_cost": "每 seed 約 646 秒、11,520 steps、train funds 72、samples 2,302"
+ },
+ "ensembles": {
+  "current_ens": {
+   "test": {
+    "f1": 0.6012,
+    "p": 0.7899,
+    "r": 0.4852,
+    "count_ratio": 0.606,
+    "pred_segs": 482,
+    "gold_segs": 796,
+    "mae": 1.373,
+    "pm1": 0.757,
+    "short_recall": 0.443,
+    "short_prec": 0.664
+   },
+   "test_old": {
+    "f1": 0.5932,
+    "p": 0.7844,
+    "r": 0.4769,
+    "count_ratio": 0.599,
+    "pred_segs": 446,
+    "gold_segs": 745,
+    "mae": 1.406,
+    "pm1": 0.75,
+    "short_recall": 0.436,
+    "short_prec": 0.656
+   },
+   "dev": {
+    "f1": 0.6851,
+    "p": 0.7323,
+    "r": 0.6436,
+    "count_ratio": 0.864,
+    "pred_segs": 266,
+    "gold_segs": 308,
+    "mae": 1.398,
+    "pm1": 0.699,
+    "short_recall": 0.461,
+    "short_prec": 0.676
+   }
+  },
+  "cw13_ens": {
+   "test": {
+    "f1": 0.6117,
+    "p": 0.791,
+    "r": 0.4987,
+    "count_ratio": 0.621,
+    "pred_segs": 494,
+    "gold_segs": 796,
+    "mae": 1.244,
+    "pm1": 0.769,
+    "short_recall": 0.438,
+    "short_prec": 0.634
+   },
+   "test_old": {
+    "f1": 0.603,
+    "p": 0.7916,
+    "r": 0.487,
+    "count_ratio": 0.605,
+    "pred_segs": 451,
+    "gold_segs": 745,
+    "mae": 1.272,
+    "pm1": 0.767,
+    "short_recall": 0.433,
+    "short_prec": 0.631
+   },
+   "dev": {
+    "f1": 0.6594,
+    "p": 0.6962,
+    "r": 0.6263,
+    "count_ratio": 0.883,
+    "pred_segs": 272,
+    "gold_segs": 308,
+    "mae": 1.586,
+    "pm1": 0.712,
+    "short_recall": 0.422,
+    "short_prec": 0.605
+   }
+  },
+  "cw13_seed0": {
+   "test": {
+    "f1": 0.6055,
+    "p": 0.7643,
+    "r": 0.5013,
+    "count_ratio": 0.644,
+    "pred_segs": 513,
+    "gold_segs": 796,
+    "mae": 1.422,
+    "pm1": 0.742,
+    "short_recall": 0.429,
+    "short_prec": 0.624
+   },
+   "test_old": {
+    "f1": 0.5997,
+    "p": 0.7622,
+    "r": 0.4942,
+    "count_ratio": 0.636,
+    "pred_segs": 474,
+    "gold_segs": 745,
+    "mae": 1.433,
+    "pm1": 0.734,
+    "short_recall": 0.426,
+    "short_prec": 0.623
+   },
+   "dev": {
+    "f1": 0.6655,
+    "p": 0.6702,
+    "r": 0.6609,
+    "count_ratio": 0.964,
+    "pred_segs": 297,
+    "gold_segs": 308,
+    "mae": 1.538,
+    "pm1": 0.688,
+    "short_recall": 0.482,
+    "short_prec": 0.508
+   }
+  }
+ },
+ "per_seed_f1": {
+  "test": {
+   "current_per_seed": [
+    0.6158,
+    0.5967,
+    0.6078
+   ],
+   "cw13_per_seed": [
+    0.6049,
+    0.6076,
+    0.6054
+   ],
+   "six_ens": 0.6045,
+   "five_ens": 0.6238
+  },
+  "dev": {
+   "current_per_seed": [
+    0.6427,
+    0.6594,
+    0.6555
+   ],
+   "cw13_per_seed": [
+    0.663,
+    0.6509,
+    0.6588
+   ],
+   "six_ens": 0.6924,
+   "five_ens": 0.6853
+  }
+ },
+ "decision": {
+  "adopted": false,
+  "reason": "cw13 3 種子 ensemble 把 test F1 由 0.6012 抬到 0.6117、MAE 1.373→1.244、±1 75.7%→76.9%，但 dev F1 由 0.6851 掉到 0.6594（−0.026）。逐種子 dev 其實與現行持平（cw13 0.663/0.651/0.659 vs 現行 0.643/0.659/0.656），顯示 dev 的落差主要是「現行 3 種子平均在 dev 特別好」而非 cw13 真的更差；不過把 6 個模型一起平均（現行 3 + cw13 3）test 只有 0.6045、5 個模型（現行 3 + cw13 seed0）test 0.6238 但 dev 與現行相同 → 增益在模型組合之間劇烈跳動，屬雜訊等級，不具穩健性。依「整體不虧才換」原則，不更換官方權重。"
+ },
+ "artifacts": {
+  "official": "artifacts/stage2_slice_seed{0,1,2}_params.npz 不變",
+  "cw13_weights": "data/.tmp/r_cw13_seed{0,1,2}.npz（僅供重跑）"
+ },
+ "suggestion": "若仍要往召回走，下一步應改方向監督本身（例如對 5–15 日的中段加權、或在 loss 上做 Tversky 於方向類別），而不是單純放大 up/down 倍率——cw15（更激進）反而全面變差。"
+}
