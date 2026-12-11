@@ -230,63 +230,106 @@ python -X utf8 scripts\fetch_stock.py --list-record
 - **抓取記錄**：`--list-record` 讀同一份 `data/stock_record.csv`，**會同時列出 A 股、港股、美股**（用 `source` 欄分辨 `tencent` / `yahoo`）。記錄鍵是 `(代碼, 復權, 起, 迄)`，同鍵重抓只會覆寫該列。
 - **測試**：`tests/test_fetch_us.py`（離線，98 checks，假 `_http_bytes` + 假 Yahoo payload）、`tests/test_stockfetch.py`（含美股分流，94 checks）、`tests/test_fetch_stock.py`（37 checks）。美股的 `full_history` / `get_range` / `plan_windows` / `fetch_and_record` 與 A 股共用同一條路徑，只有「抓哪個來源」由 `fetch_us.is_us_symbol()` 分流。
 
-## 5. 目前進度
+## 5. 模型：GBDT 與膨脹卷積神經網路
 
-### 已完成：標注基礎設施
+這一節講兩條模型路線本身：各自是甚麼、怎麼訓練、訓練成果，以及為什麼正式推論要用 3 個種子。逐鍵設定與逐日標籤契約見 [`docs/ml_training_architecture.md`](docs/ml_training_architecture.md)，調參與消融的完整記錄在 `docs/*.json`。
 
-| 區塊 | 狀態 | 證據 |
-|---|---|---|
-| 淨值抓取 | ✅ | 累計淨值、本地快取、自動取「該基金真實區間」交集；交集 0 筆時 exit 3 且不寫空檔、不覆蓋舊檔 |
-| 多窗口 | ✅ | 一檔可存多個區間；`--list` 一列一窗口；`n/b` 在窗口間切換 |
-| 檔名契約 | ✅ | 全面改用 `<代碼>_<起>_<迄>.csv`，`migrate_filenames.py` 已完成一次性改名 |
-| 標注 GUI | ✅ | 空白／預標候選／進行中／既有標注四種來源；滑鼠拖曳＋鍵盤；即時驗證；autosave；`.bak` 備份 |
-| 存檔流程 | ✅ | `Ctrl+S` 只寫 `in_progress`；`Ctrl+E` 全驗證＋`raw_data_span`／`retire_blockers` 預檢，通過才寫 `labelled` 並歸檔原始淨值 |
-| 方向與長度規則 | ✅ | `min_len = 5`（2026-12-09 由 10 下修）／`warn_len = 20` 只套 `up`/`down`；`label_endpoint` 已升為 error |
-| 預標器 | ✅ | HMM＋二元分割＋斜率規則三路集成，輸出 `confidence` |
-| 文件 | ✅ | `labeling_spec.md`、`docs/fund_analyzer_整合開發說明.md`（可選整合）、本 README 中英雙版 |
-| 測試 | ✅ | **21 套全綠，共 1,648 checks**：42 / 149 / 166 / 86 / 37 / 98 / 105 / 327 / 72（既有＋股票抓取）＋ 43 / 41 / 27 / 23 / 40 / 98 / 36 / 30 / 48 / 42 / 44 / 94（`train_data` / `train_arch` / `decode` / `eval` / `baseline` / `stage1` / `stage2` / `stage2_predict` / `predict_logic` / `export` / `postprocess` / `stockfetch`） |
+### 5.1 兩條路線的共同前提
 
-### 部分完成
+- **輸入相同**：`build_dataset()` 產出 **2,715 個樣本 × 200 日 × 8 個特徵**（183 窗、84 檔）。8 個特徵全部只用當天以前的資訊：`log_nav_z`、`ret_z`、`ret5_z`、`std20`、`std60`、`ma20_gap`、`ma60_gap`、`dd60`。
+- **切分相同**：以「標的」為單位分組（不是按樣本），test 8 檔／25 窗／796 個邊界、dev 4 檔／12 窗／308 個、train 72 檔／146 窗。
+- **輸出相同**：兩個模型都輸出「逐日方向機率（3 類）＋逐日邊界機率（1 條 edge）」，交給同一支 `decode_segments()` 動態規劃解碼（`[decode]`：percentile q70/q95、`boundary_weight=0.05`、`refine_band=4`、`merge_short_span=2`）。
+- 因此兩者分數的差距反映的是**模型本身**，不是解碼或後處理不同。
 
-| 項目 | 現況 | 缺口 |
-|---|---|---|
-| 標注資料 | **184 個標注檔／183 個可用窗口、5,347 段、84 檔標的**、**test 796 個切分邊界目標（25 窗）** | `source=model` 還有 35 段（候選草稿未逐段確認），分布在新補標窗口 |
-| 評估器 | `trendseg/eval.py` 已建立；Stage 0／1／2 都有正式分數（見下方 ML 段）。Stage 0 只在 135 窗語料量測過（HMM 0.335、規則斜率 0.286），最新 183 窗語料尚未重跑 | 語料每次擴充都要重跑 Stage 0 才有可比的下限 |
-| fund_analyzer 整合（**可選**） | 對方專案已實作入口（`fa/gui/trend_label.py` 呼叫本專案標注器）；本專案反向不依賴對方，沒有它也能完整運作 | 資料契約已改為多窗口檔名，`docs/` 內規格待同步 |
+### 5.2 Stage 1：梯度提升樹（GBDT）
 
-### ML 訓練架構（Stage 1／Stage 2 已實訓，權重與結果已產出）
+**模型**：`sklearn.ensemble.HistGradientBoostingClassifier`（直方圖分箱的梯度提升樹，純 CPU、不需要 GPU），依任務訓練**兩個獨立分類器**：
 
-`trendseg/train_data.py`、`model.py`、`train.py`、`decode.py`、`eval.py`、`baseline.py`、`stage1.py` 已建立並全部通過測試：標注段 → 逐日特徵／標籤（200 日滑窗、stride 20）→ 模型輸出（逐日方向機率＋邊界機率）→ segment 級 DP 還原合法段 → 邊界 P/R/F1 與方向一致率。**訓練與權重**：Stage 1（特徵模型）與 Stage 2（numpy CNN）都已實際訓練並產出權重（`artifacts/stage1_model.pkl`、`artifacts/stage2_*_params.npz`）；`python -m trendseg.train`（以及 `train.bat`）仍保留 `TRENDSEG_ALLOW_TRAIN=1` 守門，避免誤跑訓練。Stage 0 baseline、Stage 1、Stage 2 都已實跑並量測（見下）。
+| 頭 | 樣本 | 特徵 | 標籤 |
+|---|---|---|---|
+| 方向 | 每一天 | 8 維（當日特徵） | up／down／range |
+| 邊界 | 每一條 edge（`t`→`t+1`） | 32 維（`x_t` 8 ＋ `x_{t+1}` 8 ＋ 差值 8 ＋ 絕對差值 8） | 是否切點 |
 
-- **資料集**：`build_dataset()` 目前得到 **2,715 個樣本 × 200 日 × 8 特徵**（84 檔、183 窗；只有 `018147_20230317_20231205` 因不足 200 日被跳過；`[training].window` 已由 250 改為 200，讓 1 年期約 245 交易日的窗口也能切樣本，可用窗 118→134），`save_dataset()` 存 `.npz`。
-- **切分協議**：切分單位是**標的**，不是樣本——同一標的的同一天可能同時出現在兩個滑窗裡，按樣本切會洩漏。test 固定 8 檔（3 指數＋5 基金，B 組標注後展開為 25 窗／796 個邊界目標）、dev 4 檔（2 指數＋2 基金、12 窗／308 邊界）、train 72 檔（146 窗）；報「每檔 F1 的中位數」與「最差 5 檔」，不看 pooled 總分（pooled 會被段多或天數多的標的綁架）。
-- **三階段路線**：Stage 0 baseline（全 `range`／HMM 預標／規則斜率）先量下限 → Stage 1 現有 8 特徵＋sklearn 樹模型（方向頭＋邊界頭）＋同一個 DP 解碼 → Stage 2 現有 numpy CNN（hidden 32、weight decay、早停）當對照。
-- **Stage 0 結果**（新語料 135 窗、3,003 段；±5 交易日容差）：全 `range` **0.000**（不預測任何邊界，段數比 0.05）；HMM 整合輸出 micro **0.335**（P 0.633／R 0.228）、median 0.333、方向一致率 0.608；規則斜率 micro **0.286**（P 0.360／R 0.237）、median 0.286、方向一致率 0.627。在 **test**（8 檔、464 邊界）分別是 0.000／0.335／0.286。→ 兩個真 baseline 的召回率都 **<0.30**，所以 **micro F1 0.32 仍是門檻線**；dev（4 檔／237 邊界）也不要做模型選擇。完整數字在 `docs/baseline_stage0.json`，可重跑 `python -X utf8 scripts\run_baseline.py`。
-- **Stage 1 結果**（`trendseg/stage1.py`：方向 HGB＋邊界 HGB，純 sklearn；`docs/stage1_results.json`）：test（8 檔 / 22 窗 / 464 邊界）micro F1 **0.578**（P 0.530／R 0.635；方向＋邊界、`boundary_weight=1.0` 最好），比 Stage 0 最好的 0.335 高 **+0.243**、**已過 0.32 門檻線**；median F1 0.571、方向一致率 0.694、段數比 1.16。另外兩個設定：只方向 0.546（段數比 1.55，過度切段）、權重 0.5 是 0.565（段數比 1.25）。dev 0.600、train 0.621——test 與 train 差距小、**沒有明顯過擬合**。重跑 `python -X utf8 scripts\run_stage1.py`（約 120 秒）。推論端會補一片貼齊窗口尾端的切片（修掉舊版「最後 ≤19 天沒有機率、被 DP 當均勻分布」的問題）。
-- **模型存檔與推論**：`scripts/run_stage1.py` 預設把訓練好的模型寫成 `artifacts/stage1_model.pkl`（pickle、version 1、含 `features/window/stride/trained_at/train_instruments/n_train_samples` 六項 meta，約 1.74 MB；`--model-out PATH` 可改路徑、`--no-save` 跳過），`docs/stage1_results.json` 也記 `model_file`。`scripts/predict_stage1.py` 把模型套到**未標注**窗口：`--window <代碼>_<起>_<迄>`（可重複）或 `--fund/--start/--end`，印每段 `start/end/label/span_days` 與方向輸出比例、解碼門檻，`--out-json` 可另存；推論與 `run_stage1.py` 共用同一條 200/20 切片路徑（窗長由 `[training].window` 決定），不另寫一套。`scripts/predict_stage2.py` 是 Stage 2 的對應工具：參數、輸出格式都與 `predict_stage1.py` 一致，另加 `--model`（預設 `artifacts/stage2_slice_seed0_params.npz`）與 `--mode slice|causal`（切片標準化方式必須與模型一致），兩支推論腳本共用同一支 `window_probs()` 與 `decode_segments()`。
-- **互動式推論 GUI**（`tools/predict_gui.py`＋`tools/predict_logic.py`，雙擊入口 `predict_gui.bat`）：資料來源二選一＝基金代碼＋起迄日，或載入任意淨值 CSV；模型可切 Stage 2 神經網路／Stage 1 特徵模型；邊界權重預設跟 `config.toml` 的 0.05（`[decode].boundary_norm="percentile"`＋`refine_band=4`），可即時調整，也可按「重新解碼」只重跑 DP、不重載模型；右側顯示段數／上漲／下跌／盤整／交易日與方向一致率，log(NAV) 走勢圖用底色標出預測段，下方分段明細可捲動（5 列）；`Ctrl+Enter` 直接開始推論。推論完成後可按 footer 右側「匯出結果」（`Ctrl+E`）把結果寫到本機：四個內容可勾選——分段摘要 CSV（`segment_id,fund,start_date,end_date,label,span_days,direction_share,mean_boundary_prob`）、逐日資料 CSV（`date,nav,log_nav,label`，可加勾 `p_up/p_down/p_range/p_boundary` 機率欄）、JSON（含參數與門檻）與走勢圖 PNG（`log(NAV)`＋段底色）；檔名 `<代碼>_<起>_<迄>_predict.*`，預設資料夾 `outputs/`，同一 stem 的逐日 CSV 會自動加 `_1` 後綴。命令列等價入口：`scripts/predict_stage1.py`／`predict_stage2.py` 的 `--export --out-dir DIR`（另可 `--out-csv`／`--out-daily`／`--no-daily-probs`）。最小版面 1000×700，15 吋 125% 縮放下仍完整可見；`--selftest` 會實際跑一次推論，並用螢幕座標檢查「開始推論」按鈕與分段表沒有被父容器裁掉。資料也可即時抓取：勾選「本機沒有時即時抓取淨值（需網路）」（預設開）後，若本機窗口缺頭／缺尾或完全沒有，會用 `trendseg.fetch` 抓全歷史並寫入 `data/.cache/<代碼>_cumulative.csv`（**不寫** `data/non_labelled`，標注佇列不受影響），抓完直接推論；狀態列會註明來源（js／ak）與是否新抓，抓取失敗則退回本機資料並提示。模型區另有「3 種子平均（較準，慢約 2 倍）」勾選：勾選後同時載入官方 seed0/1/2 三份權重、把逐日方向與邊界機率算術平均再解碼（test F1 0.639 → 0.648、邊界 MAE 1.71 → 1.57 日、±1 日 67.5% → 70.6%、短段精確率 0.538 → 0.586），勾選時權重檔欄位與「瀏覽」會變灰，Stage 1 不支援（只會自動取消勾選）。
-- **Stage 2 結果**（`trendseg/model.py`＋`train.py`：3 層膨脹卷積 residual 網路、Adam、weight decay 1e-4；`scripts/run_stage2.py`、`docs/stage2_results.json`、`artifacts/stage2_*_params.npz`）：**舊語料**（91 窗、test 5 檔 = 13 窗 / 259 邊界、hidden 32／40 epochs）`dir_boundary_w05` micro F1 slice 均值 **0.600**、causal 0.599。**新語料＋擴大 test**：135 窗／58 檔、test **8 檔 = 22 窗 / 464 邊界**、dev 4 檔 = 11 窗 / 237 邊界、設定 D（hidden 64／80 epochs）、`window=200`、`[model].bnd_target_sigma=0.75`。**2026-12-09 修好邊界頭 mask bug 後重訓三個種子**（`boundary_head_fix=true`，見下一條）：報告用的 `dir_boundary_w05`（raw 機率、bw 0.5）test 0.660／0.650／0.643（均值 **0.651 ± 0.009**）、dev 0.618／0.682／0.603（均值 0.634）、train 0.827／0.829／0.757，段數比 0.95–1.28。**正式推論設定**（`percentile(q70/q95)`＋bw 0.05＋`refine_band=4`＋`merge_short_span=5`）test F1 **0.686 ± 0.006**、邊界 MAE **1.65 交易日**、±1 日 **68.5%**、段數比 **0.90**（舊部署 raw bw 0.15：F1 0.676、MAE 2.00、±1 34%）。2026-12-09 起部署 `[scale.main].min_len=5`，同三個模型只換解碼下限：test F1 **0.665**／dev 0.681（見下一條）。單 run 500–764 秒；重跑 `python -X utf8 scripts\run_stage2.py --mode slice --seed 0 --hidden 64 --epochs 80`。
-- **邊界頭 mask bug 修正（2026-12-09）**：`model.loss_and_grads` 舊版用 `0.5·(direction_mask[:-1]+direction_mask[1:])` 當邊界 loss 遮罩，而真邊界兩側 `ignore_band_days=3` 天在方向 mask 裡是 0 → **所有正例被濾掉**，邊界頭只學到「永遠不是邊界」（test AUC **0.466**、機率均值 2.4e-4）。修法：新增 `train_data.boundary_mask`（只要求兩天都有標籤）、`loss_and_grads(..., bnd_mask=...)`（`None` 回退舊行為），`build_dataset` 會帶 `bnd_mask`。修好後 test AUC **0.84**、切點平均機率 0.24 vs 非切點 0.07；配 `normalize_boundary_probs`（`[decode].boundary_norm="percentile"`、q70/q95）與 `refine_band=4`（切點移到 ±4 日內峰值）後，邊界 ±1 日命中率 **34%→69.5%**、MAE **2.00→1.73**、段數比 0.90→1.14，代價是 F1 −0.025（0.676→0.651）；refine 在原始機率上找峰（`[decode].refine_score="raw"`）比正規化後再找更準。`docs/boundary_fix_results.md`；`tests/test_decode.py` 27 checks、`tests/test_train_data.py` 40、`tests/test_train_arch.py` 29。
-- **段結構回測：`merge_short_span=5` 已採用（2026-12-09）**（`data/.tmp/_segstruct_sweep.py`、`data/.tmp/_merge_short.py`、`docs/merge_short_results.json`）：`switch_penalty` 幾乎無效（0→0.5 只動小數第三位）；`min_len` 12 只 +0.004～0.007（在雜訊內）故不採用。真正的問題是 **短 `range` 碎片**：把 span < 5 交易日的段併入較長鄰段後，test micro F1 **0.651→0.686**（P 0.614→0.731、R 0.693→0.646）、dev **0.653→0.706**、段數比 1.14→0.90、配對 MAE 1.74→1.65、±1 68.5%、誠實 MAE 4.81→4.98（略升）；逐窗 test 49 勝／16 敗、dev 30 勝／1 敗，逐種子 test 0.689／0.680／0.690。→ `[decode].merge_short_span=5` 已進 `decode_segments` 與推論路徑（L=2 時 dev/test 也全面變好，代表方向不是「合越多越好」的過擬合）。
-- **Stage 2 超參數掃描**（`docs/stage2_sweep.json`／`docs/stage2_sweep.md`，12 run＝6 設定×2 seed，固定 `slice`）：hidden 32→64 與 epochs 40→80 各自都有效、合併最好——`dir_boundary_w05` micro F1 **0.600 → 0.626**（設定 D：hidden 64＋80 epochs，兩 seed 平均 0.626、最佳 0.630），`w1` **0.503 → 0.576**；方向一致率 0.797–0.813（略升）、段數比 0.55–0.71（仍偏保守）。`lr` 減半 0.5006／0.4853（變差）、加倍 0.5415 優於基準但不如 B、D；**epochs 80 單獨（C 0.526）比 hidden 64 單獨（B 0.557）弱 → 算力優先給 hidden**。單 run 84–472 秒（D 兩 run 各約 470 秒）。→ 下一步以設定 D 重跑正式結果，再往上主要靠補標注。
-- **Stage 2 穩健性與解碼調參（σ=0 時期量測）**：**新語料（3 seeds，設定 D）** test **0.637 ± 0.017**、dev 0.658 ± 0.014、train 0.809（seed0）→ train−test 差距穩定在 **≈0.19**，過擬合不是某個 seed 的意外。**解碼重掃**（`docs/decode_tuning_results.json` 的 `new_corpus` 段；seed0 模型、test 22 窗／dev 11 窗）：`boundary_weight` 0.5→0.15 讓 test **0.623→0.647**、dev **0.642→0.682**，段數比 0.69／0.74 → **0.89／0.87**（under-segmentation 仍在、低權重可修）；test 最佳 0.15、dev 最佳 0.20，故 **config 預設改為 0.15**（`run_stage2.py` 的 w1／w05 仍固定 1.0／0.5 以維持歷史可比，推論端預設跟 config 走）。舊語料的 4-seed 0.634 ± 0.027 與 fund-disjoint 10 折 CV pooled 0.637 僅供歷史參考（`docs/stage2_seed_stability.json`、`docs/stage2_cv_results.json` 已標 `corpus_note`）。
-- **最短段放寬到 5 日（2026-12-09 使用者指定，`[scale.main].min_len=5`）**：手動標注與解碼同步放寬（`decode`、`postprocess`、`prelabel`、`labeling` 全部讀同一個 config 值）。既有 135 窗語料**沒有** 5–9 日段，所以放寬不會多出 up/down 訓練訊號——dataset 遮罩只多解開 **181 個 range 日**（up/down 各 0，`docs/min_len5_mask.json`）。量測（既有 3 個 σ 種子模型、部署解碼鏈只把下限換成 5）：test F1 **0.686→0.665**（MAE 1.65→1.77、±1 68.2%→65.3%、預測段數 21.2 vs 金標 22.1）、dev **0.706→0.681**（MAE 1.62→1.66）、Stage 1 GBDT test **0.563→0.549**、Stage 0 斜率規則 baseline 反而 **0.286→0.392**（`docs/min_len5_stage1.json`、`docs/min_len5_stage0.json`）。用 min_len=5 重訓 seed0（751 秒）沒有更好（test 0.661／dev 0.710 vs 既有 artifacts 的 0.689／0.692，`docs/min_len5_retrain.json`），故 artifacts 不動。這次放寬也挖出一個潛在 bug：`merge_short_segments` 把短 range 併進鄰段後，若兩側鄰段同標籤會留下兩個相鄰同標籤的段（下限改 5 後才頻繁觸發），已修掉並加回歸測試（`tests/test_postprocess.py` 44 checks）。**要真的拿到 5–9 日短趨勢的準度，還是得補標這種窗口再重訓。**
-- **混合語料 3 種子（2026-12-10，採用）**：補標的 5 個窗口（`000001`×2、`000002`、`601088`、`601899`，共 381 段，其中 **174 段是 5–9 日 up/down**）讓語料成長為 **140 窗／62 檔／3,384 段**，`000001` 落 test、其餘三檔落 train。同語料、同部署解碼（`min_len=5`、bw 0.05、percentile q70/q95、refine band 4 raw、merge 5）下，**舊 σ 3 種子 vs 混合語料 3 種子**：test F1 **0.631 ± 0.008 → 0.636 ± 0.005**、dev **0.676 → 0.680**；短段（任一側 ≤9 日）邊界**精確率 test 0.462 → 0.523、dev 0.477 → 0.519**，召回 dev 0.423 → 0.487（test 0.391 → 0.387 持平）；邊界 MAE test 1.72 → 1.81 日略差。整體差異在誤差內、短段精確率有實質改善，**官方 artifacts 換成混合語料版本**（`docs/mixed_corpus_3seed.json`）。注意 test 因 `000001` 這種高密度金標（金標 27.9 段/窗 vs 預測 22.7 段）由 22 窗變 23 窗，分數與 12-09 的 0.665 不可直接比。
-- **正式分數（部署解碼 percentile + refine）**：`[decode]` 目前 `boundary_norm="percentile"`（q70/q95）、`boundary_weight=0.05`、`refine_band=4`；`[decode]` 再加 `merge_short_span=5`（併掉 <5 交易日的碎片段）；三個修正後種子平均——test／dev micro F1 **0.686 ± 0.006**／**0.706 ± 0.025**、邊界 MAE **1.65／1.62 交易日**、±1 日命中率 **68.5%／66.1%**、誠實 MAE（含漏切）4.98／5.12；段數比 **0.90／0.93**（不再過切）。(refine 單獨上線、尚未段合併時：F1 0.651、MAE 1.73、±1 69.5%、段數比 1.14。)`refine_score="raw"`：DP 仍用正規化機率，但 refine 在原始機率上找峰——百分位映射會壓縮峰值差異，raw 讓切點更貼極值（test 配對 MAE 1.847→1.726、±1 66%→69.5%，F1 持平）。舊的 σ=0 raw bw 0.15 數字（0.676 ± 0.008、MAE 2.00、±1 34%、`docs/stage2_results.json` 的 `decode_015_superseded`）保留作歷史對照。（以上是 `min_len=10` 的解碼量測；2026-12-09 起部署 `min_len=5`：test／dev **0.665／0.681**、MAE 1.77／1.66、±1 65.3%／66.2%，見上一條。）
-- **第二輪混合語料 3 種子（2026-12-10 晚，採用）**：再補 3 個窗口（`600276`／`600519` 的 2010–2012 各 78／69 段、`601088` 2010–2012 73 段；合計 220 段，其中 **57 段是 5–9 日 up/down**），語料成長為 **143 窗／64 檔／3,604 段**；三檔全落 train，test 仍 8 檔 23 窗。在 143 窗上以同一套部署解碼與現行官方版本對照：**test F1 0.636 ± 0.005 → 0.639 ± 0.009**、dev 0.680 → 0.688；短段（任一側 ≤9 日）**精確率 test 0.523 → 0.536、dev 0.519 → 0.556**，召回 test 0.387 → 0.407、dev 0.487 → 0.509；逐種子 test 為 +0.0085／+0.0019／−0.0008（2 升 1 平）。整體增益仍在誤差內，但短段四項指標一致上升，**官方 artifacts 換成此版**（`docs/mixed_corpus_3seed.json`；訓練語料 142 窗，因 `018147` 過短被跳過）。（2026-12-11 起已被 band=1 重訓版取代，見「3 種子平均推論」之後的「邊界忽略帶 3→1」條。）
-- **3 種子平均推論（ensemble，2026-12-10）**：`tools/predict_logic.py` 的 `load_ensemble()`／`infer(..., ensemble=True)` 同時載入官方 seed0/1/2 權重，逐日方向（softmax）與邊界（sigmoid）機率算術平均後交給同一套解碼鏈；命令列 `scripts/predict_stage2.py --ensemble`，GUI 勾選「3 種子平均（較準，慢約 2 倍）」。實測（143 窗語料、部署解碼 bw 0.05／percentile q70/q95／refine band 4 raw／merge 5）：單 seed0 test F1 0.6497、三種子平均 0.6392，**ensemble 0.6484**（dev 0.7258）；但邊界位置與短段明顯變好——**MAE 1.706 → 1.567 交易日**、**±1 日 0.675 → 0.706**、**短段精確率 0.538 → 0.586**、段數比 0.905。代價是推論約 2 倍時間（特徵計算共用、只有模型部分 3 倍，566 交易日實測 0.07 → 0.14 秒）。訓練層再調參（hidden 96、epochs 140、bnd_weight 0.2，含 3 種子與 hidden 96 三種子）都沒有可靠增益（`hidden 96` 單 seed test 0.6433、`epochs 140` 0.6552 但三種子平均僅 0.6400），所以目前最佳推論就是「現行三個模型取平均」。邊界頭修好後把上述訓練層調整與解碼參數全部重測（Tversky／local feats／offset aux、6 模型 ensemble、54 組 bw×low×band×merge grid）**都沒超過現行設定**（偏差在雜訊內），完整表格見 `docs/tuning_20261210.md`。
-- **邊界忽略帶 3→1 與 173 窗重訓（2026-12-11，採用）**：`min_len=5` 之後 5–6 日段在兩端各忽略 3 日邊界後已無殘餘日數，`trendseg/train_data.py:direction_mask` 對它們全為 False——實測 518 個 5–9 日段中有 **65 段零監督**，受監督天數 train 598→1,915、test 217→728（dev 68→247）。把 `[labeling].ignore_band_days` 改為 **1**，在第三輪標注後的 **173 窗／78 檔／4,741 段**語料上重訓 3 種子（`--mode slice`、hidden 64、80 epochs）並換成官方 artifacts（`artifacts/stage2_slice_seed{0,1,2}_params.npz`）。部署分數（同一條解碼鏈、`min_len=5`、`merge_short_span=2`）：test micro F1 **0.612**（舊權重在同一測試集 0.581）、邊界 MAE **1.422**（舊 1.44）交易日、短段召回 0.428／精確率 0.630、段數比 0.669、dev **0.6649**；逐種子 test 0.5994／0.5872／0.6044（單模型，未平均）。粒度掃描把 `merge_short_span` 由 5 降到 2（test 0.6058→0.612、dev 0.6579→0.6649），並確認提高 `boundary_weight`、放寬 refine band、密度自適應權重、以及「長段平台處插入 range」的後處理規則都沒有更好（後者 F1 +0.005 但 MAE 變差，`docs/band1_retrain.json` 的 `granularity_sweep_20261211`）。要注意 **test 集本身變難**：第三輪標注讓 test 由 23 窗／608 邊界變成 **28 窗／847 邊界**，舊的 0.639 系列分數不可直接比較。窄感受野（`[1,1,1]` 0.5026／`[1,2,2]` 0.5598）、`[1,2,6]`（ensemble 0.5949）、多尺度支路（`multiscale_span=3`／`5` 皆無增益）全部沒有超過預設，維持 `[model].dilations=[1,2,4]`、`[model].multiscale_span=0`（`docs/band1_retrain.json`）。
-- **A 組標注、a5 重訓陰性、細分模式（2026-12-11）**：第三輪之後又標了 A 組 5 窗（`600276`／`600519` 的 2015–2017、`601899` 2010–2012、`TSLA` 2010／2015，共 280 段），語料長到 **178 窗／78 檔／5,021 段**（train 141 窗／3,940 段、dev 9 窗／234 段、test 28 窗／847 邊界）。三種子重訓（`data/.tmp/a5_seed*.npz`）在部署解碼下的對照：test F1 **0.6053** vs 現行 **0.612**、dev 0.6615 vs 0.6649（邊界 MAE 1.422→**1.379**、短段精確率 0.630→**0.646** 略好，但整體分數沒升）→ **不換官方權重**。因此把「要更細」做成分支而不是預設：**細分模式**（`granularity="fine"`）會關掉 `merge_short_span` 並把 `boundary_weight` 至少提到 0.08，GUI 在「03 解碼」有勾選框「細分模式（更多切點，短趨勢更敏感）」，CLI 用 `--fine`，程式用 `predict_logic.infer(..., granularity="fine")` 或 `redecode(..., granularity="fine")`；實測 005223 由 41 段變 **47 段**、001092 由 34 段變 **40 段**（短段數 8→14、7→12）。語料診斷另顯示「中段被切開」的金標樣本其實已經很多（up–range–up 482、down–range–down 432、V 型 194／204，共 914 個），瓶頸不是標注不足，而是模型把 5–15 日的中段判成 range；詳見 `docs/label_plan_20261211.md`。
-- **B 組標注（2026-12-11）：語料 183 窗，重訓陰性、不換權重**：新增 6 個窗（QQQ／SPY／GOOGL／AAPL／600028／002415）共 **326 段**、其中 **149 個 ≤9 日短段**，6 檔驗證 0 error 0 warn；語料成長為 **183 窗／84 檔（17 指數＋67 基金）／2,715 樣本**，`600028` 落入 test（test 由 23 窗／745 邊界變成 **25 窗／796 邊界**）。以新語料重訓 3 種子（`data/.tmp/b6_seed*.npz`）與現行官方 ensemble／部署解碼（balanced：`min_len=5`、percentile q70/q95、bw 0.05、refine band 4 raw、`merge_short_span=2`）比較：新 test F1 **0.601→0.603**、MAE **1.373→1.282** 日、±1 日 **75.7%→76.9%**，舊 test 子集 F1 0.5932→0.5927 持平（MAE 1.406→1.322、±1 75.0%→76.1%）；但 dev F1 **0.685→0.677**、短段精確率 **0.664→0.636** → **不更換官方權重**，b6 權重留在 `data/.tmp/`。註：官方 test 分數因 test 加 600028，由 23 窗的 **0.613** 改記為 29 窗的 **0.601**，兩者不可直接比較。詳見 `docs/b6_corpus_3seed.json`。
-- **召回導向解碼掃描（2026-12-11，陰性、設定不變）**：因為模型段數比只有 0.61（切得比金標少約 4 成），掃了 48 組 `boundary_weight ∈ {0.05,0.08,0.10,0.12}` × `merge_short_span ∈ {2,1,0}` × `boundary_norm_low ∈ {70,55}` × `refine_band ∈ {4,6}`（機率用現行 3 種子 ensemble 快取，test 25 窗／dev 12 窗）。最佳召回候選（low 55、bw 0.05、merge 2、band 4）把 test 召回 0.485→0.497、F1 0.6012→**0.6031**、舊 test 子集 0.5932→0.5954，但 **dev F1 0.6851→0.6703（−0.015）**、MAE 1.373→1.413、短段精確率 0.664→0.619；把 `merge_short_span` 關到 0 可把召回推到 0.547、短段精確率 0.793，但 F1 掉到 0.592、precision 0.645（過切）。沒有任何組合在 dev 不虧的前提下超過現行設定 → **維持 `bw 0.05`／`percentile q70/q95`／`merge 2`／`band 4`**，48 組完整表格見 `docs/recall_sweep_20261211.json`。
-- **召回導向訓練（class_weight 偏 up/down，2026-12-11，陰性、設定不變）**：把 `[model].class_weight` 由 `[1,1,1]` 改成把 up/down 加倍、range 減半（`[1.3,1.3,0.6]` = cw13、`[1.5,1.5,0.4]` = cw15；class 順序 0=up 1=down 2=range）並重訓 3 種子（183 窗語料、每 seed 約 646 秒）。單 seed0：cw13 test F1 **0.6055**（現行 seed0 0.6035、現行 3 種子平均 0.6012）、cw15 掉到 0.5952；3 種子平均後 cw13 **test F1 0.6117**（現行 0.6012）、MAE **1.244**（1.373）、±1 **76.9%**（75.7%）、召回 0.485→0.499，但 **dev F1 0.6851→0.6594**。逐種子 dev 其實持平（cw13 0.663／0.651／0.659 vs 現行 0.643／0.659／0.656），落差來自「現行 3 種子平均在 dev 特別好」；而換模型組合時 test 在 0.6045（6 模型平均）到 0.6238（現行 3＋cw13 seed0）之間跳動 → 增益屬雜訊等級，**不更換官方權重**（cw13 權重留在 `data/.tmp/r_cw13_seed{0,1,2}.npz`）。cw15 更激進反而全面變差，說明單純放大 up/down 倍率不是有效方向；完整表格見 `docs/recall_train_20261211.json`。
-- **短段方向加權（short boost，2026-12-11，採用）**：診斷顯示瓶頸是「模型把 5–15 日的中段判成 range」，所以把這些段的每日方向 loss 放大：`[model].short_boost_max_days=15`（標注段長 ≤15 交易日的整段）與 `[model].short_boost_weight=2.0`（倍率）。機制在資料端先算好 `dir_weight`（`train_data.short_segment_weight`），經 `build_window` → `build_dataset` → `train.batch_loss` → `loss_and_grads(..., dir_weight=...)`，只乘進 `per_token_w`（與 `class_weight` 同型的純倍率，除數不變；`dir_weight=None` 時與舊行為逐位元相同）。變體掃描（seed0，`data/.tmp/_train_variant.py sb15/sb20`）：×1.5 test 0.6092、×2.0 **0.6393**（同期 seed0 為 0.6035）→ 採 ×2.0。3 種子重訓（183 窗語料，每 run 856–876 秒；權重 `data/.tmp/r_sb20_seed{0,1,2}.npz` → 官方 artifacts）在部署解碼下：**test F1 0.6012→0.6259**（P 0.790→0.780、**R 0.485→0.523**）、**邊界 MAE 1.373→1.247 日**、舊 test 子集（23 窗）**0.5932→0.6130**、**dev 0.6851→0.6836**（差 0.0015，在種子雜訊內）；短段召回 0.443→**0.464**、短段精確率 0.664→0.648（小代價）、段數比 0.606→0.658（仍偏保守）。→ 採用並寫入 `config.toml` 預設，完整表見 `docs/short_boost_results.json`。
-- **短段方向加權（short boost，2026-12-11，採用）**：診斷顯示瓶頸是「模型把 5–15 日的中段判成 range」，所以把這些段的每日方向 loss 放大：`[model].short_boost_max_days=15`（標注段長 ≤15 交易日的整段）與 `[model].short_boost_weight=2.0`（倍率）。機制在資料端先算好 `dir_weight`（`train_data.short_segment_weight`），經 `build_window` → `build_dataset` → `train.batch_loss` → `loss_and_grads(..., dir_weight=...)`，只乘進 `per_token_w`（與 `class_weight` 同型的純倍率，除數不變；`dir_weight=None` 時與舊行為逐位元相同）。變體掃描（seed0，`data/.tmp/_train_variant.py sb15/sb20`）：×1.5 test 0.6092、×2.0 **0.6393**（同期 seed0 為 0.6035）→ 採 ×2.0。3 種子重訓（183 窗語料，每 run 856–876 秒；權重 `data/.tmp/r_sb20_seed{0,1,2}.npz` → 官方 artifacts）在部署解碼下：**test F1 0.6012→0.6259**（P 0.790→0.780、**R 0.485→0.523**）、**邊界 MAE 1.373→1.247 日**、舊 test 子集（23 窗）**0.5932→0.6130**、**dev 0.6851→0.6836**（差 0.0015，在種子雜訊內）；短段召回 0.443→**0.464**、短段精確率 0.664→0.648（小代價）、段數比 0.606→0.658（仍偏保守）。→ 採用並寫入 `config.toml` 預設，完整表見 `docs/short_boost_results.json`。
-- **Stage 2 因果標準化對照（σ=0 時期量測）**（設定 D、seeds 0/1/2、`--mode causal`，`docs/stage2_causal_results.json`）：test **0.624 ± 0.010**、dev **0.636 ± 0.012**、train **0.837 ± 0.004**；對照 slice 版（test 0.637 ± 0.017、dev 0.658 ± 0.014、train 0.812 ± 0.012）→ causal 在 test／dev **一致變差**（−0.013／−0.022）、train 變好（+0.024），train−test gap 由 0.175 擴到 **0.212**。→ 切片式 look-ahead 不是虛胖，而是把三個切分拉齊的隱性正則；**正式結果維持 `slice`**，causal 只作穩健性對照（`artifacts/stage2_causal_seed{0,1,2}_params.npz`）。因果模式三 seeds 的標準差反而較小（0.010 vs 0.017），但平均較低。
-- **`[model].bnd_weight` 掃描與設定更新（σ=0 時期量測）**（`docs/stage2_bnd_sweep.md`、`docs/stage2_bnd_sweep_decode015.json`）：先修好 `train_loop` 沒有把 `cfg` 下傳 `batch_loss` 的 bug——先前 `[model].bnd_weight`／`class_weight` **從未生效**（loss 一直用內建 0.3）。再掃 0.0–0.8 六個權重（seed0、設定 D、window 200），以部署解碼 `boundary_weight=0.15` 重評：test F1 = 0.649／**0.663**／0.649／0.647／0.656／0.656（0.0/0.1/0.2/0.3/0.5/0.8）、dev = 0.646／0.658／**0.684**／0.682／0.670／0.662、train = 0.826／**0.843**／0.843／0.831／0.836／0.824、段數比 0.83–1.15（0.0 會 over-segment）。bnd 0.1 在 test/train 最好且段數比 0.92；seed1 確認方向一致（test 0.691 vs bnd 0.3 的 0.672），故 **`[model].bnd_weight` 由 0.3 改為 0.1**，預設權重 `artifacts/stage2_slice_seed0_params.npz` 同步換成 bnd 0.1 版（test 0.663／dev 0.658／train 0.843）。`run_stage2.py` 的 w1／w05 仍固定 1.0／0.5，維持歷史可比。
-- **邊界頭四項升級實驗：σ=0.75 已採用為預設；其餘無效**（`scripts/experiment_bnd.py`、`docs/bnd_experiment.md`／`.json`、`tests/test_train_arch.py` 27 checks）：(1) `bnd_target_sigma=0.75`（高斯軟標籤）在實驗組 dev 0.661→0.671、test 0.658→0.673，seed1 同向（+0.0105），兩平均 **+0.0129**；**接著用 3 個官方種子重訓驗證**：test w05 **0.637 → 0.670（+0.033）**、bw 0.15 **0.654 → 0.676（+0.022）**、train−test gap 0.19→0.15 → **2026-12-09 起設為 config 預設，`artifacts/stage2_slice_seed{0,1,2}_params.npz` 全部換成 σ 版**；(2) Tversky（α 0.3／β 0.7）換到 recall +0.089（0.626→0.715），代價 precision −0.08、F1 僅 +0.003、段數比 1.09 過切；(3) local feats +0.0039；(4) offset 輔助頭 −0.0011——三項不採用。**四項都沒移動邊界誤差中位（一律 2.00 交易日）→ 「邊界位置偏移」仍未解**；σ 改善的是「切不切／切幾段」的取捨。（註：本條的 F1 量測是在邊界頭尚未修正的模型上；修正後重訓結果見上面「邊界頭 mask bug 修正」條。）
-- **解碼後處理實驗：不採用**（`trendseg/postprocess.py`、`scripts/tune_postprocess.py`、`docs/postprocess_results.json`／`.md`）：針對邊界位置偏差與 under-segmentation 實作了三種後處理並在 seed0 模型上量測——(1) 切點在 ±3 交易日內找 `boundary` 峰值（`refine_boundaries`）：dev 反而變差（0.625／0.612／0.549）；(2) 對段長 >60 的長段補切（`split_long_segments`）：**無效**（92 個長段中 91 個的兩半 `argmax` 標籤相同）；(3) 依目標段密度自適應調權重（`adaptive_boundary_weight`）：dev **0.658 → 0.668**、test **0.663 → 0.669**（+0.006，P 0.707／R 0.635、段數比 0.908→0.897、邊界誤差中位 2.00、IoU 0.566→0.559）。三項合併沒有超過單純把 `boundary_weight` 從 0.15 降到 0.10（test 0.669 vs 0.675）。根因診斷：`boundary_probs` 的平均只有 **1.84e-4**、p99 2.69e-3、最大 0.092——切點機率本身是噪聲，後處理只是在噪聲上做啟發式。→ **不進 `config.toml` 預設、不進推論路徑**，模組保留為可重跑的實驗工具與負面證據。**2026-12-09 補記**：當時的 boundary 機率是 bug 造成的常數；修好邊界頭後 refine 翻身——seed0 上 `refine_band=4` 讓 test 邊界 MAE 2.22→**1.78**、±1 49%→**66%**、F1 僅 0.666→0.656，故 `refine_band=4` 已寫入 `config.toml` 並進推論路徑（`decode_segments` 自動套用）；split/temperature/adaptive 未重測、維持不採用。
-- **因果標準化對照**（新語料 Stage 1；`[training].zscore_mode`＝`slice`（預設）／`causal`、`causal_lookback=250`）：把「每片用該片自身 mean/std」換成「第 t 天只用 `[max(0,t-L+1), t]` 的均值／標準差」後——test w05 **0.565 → 0.538**（−0.027，相對 −4.8%）、dir_only 0.546 → 0.518、dev 0.570 → **0.553**（−0.017）、train 0.614 → **0.666**（+0.052）。→ 原本 look-ahead 給的分數只有約 **0.03 絕對**；而且因果化後 train 升、dev 反而掉，說明「統計量看到切片後段」比較像把三個切分拉齊的隱性正則，不是單純虛胖。完整數字在 `docs/stage1_results_causal.json`，重跑加 `--zscore-mode causal`。
+**訓練設定**：120 棵樹（`max_iter=120`）、`learning_rate=0.1`、`max_depth=6`、`min_samples_leaf=20`、`class_weight="balanced"`（補償 `range` 佔多數）、`random_state=0`。方向樣本只取「監督有效的日子」（排除邊界 ±1 日與短段外的日），邊界樣本只取「兩天都有標籤」的 edge。
+
+**訓練情況**：單次訓練約 **2 分鐘**，模型 **1.78 MB**，方向頭約 6.4 萬個「日列」樣本。重跑：`python -X utf8 scripts\run_stage1.py`（預設寫出 `artifacts/stage1_model.pkl` 與 `docs/stage1_results.json`）。
+
+**目前表現**（2026-12-11 重跑、183 窗語料、容差 ±5 日）：
+
+| 設定 | test F1 | P | R | 方向一致率 | 段數比 |
+|---|---|---|---|---|---|
+| 只方向（`dir_only`） | **0.577** | 0.504 | 0.673 | 0.622 | 1.69 |
+| 方向＋邊界 w1.0 | 0.550 | 0.539 | 0.562 | 0.593 | 1.43 |
+| 方向＋邊界 w0.5 | 0.554 | 0.534 | 0.577 | 0.587 | 1.46 |
+
+dev 0.499（只方向）、train 0.543。**判讀**：召回不差（0.67），但段數比 1.69 表示它切得比人工多約七成——樹模型沒有時序概念，只能靠 pair 特徵猜轉折，所以容易過切。它在本專案的角色是**便宜、可解釋的對照組**。
+
+### 5.3 Stage 2：膨脹卷積神經網路（主力）
+
+**架構**（`trendseg/model.py`，純 numpy 手寫，無 PyTorch／TensorFlow）：
+
+```
+X (B,200,8)
+ → Conv1d(8→64,  核 5, 膨脹 1) + ReLU   看前後 2 日
+ → Conv1d(64→64, 核 5, 膨脹 2) + ReLU   累積看前後 6 日
+ → Conv1d(64→64, 核 5, 膨脹 4) + ReLU   累積看前後 14 日
+ → 殘差：hidden = h3 + X @ res_w        原始訊號的線性捷徑
+ → 方向頭 64→3（逐日）      → 邊界頭 128→1（逐 edge）
+```
+
+- **膨脹卷積**（dilated convolution）：核中間插空格子（dilation 1／2／4），參數不變但感受野由 5 日擴到 **29 日**；三層等於「幾天／十幾天／一個月」三個時間尺度，正是人工標段的尺度。
+- **雙輸出頭共享主幹**：邊界頭看到的是左右各 14 日的表徵，而不是只有相鄰兩天的差分——這是它比 GBDT 準的主因。
+- **實作**：卷積用 `im2col`（`sliding_window_view` ＋依 dilation 取樣），反向傳播與 Adam 全部手寫；權重只 **169 KB**，推論 566 個交易日約 **0.07 秒**（單模型）。
+
+**損失函數**（三項相加，全部逐日／逐 edge）：
+
+1. 方向交叉熵（乘類別權重）；另有**短段加權**：標注段長 ≤15 日的整段再乘 `[model].short_boost_weight=2.0`（`short_boost_max_days=15`）——直接針對「模型把 5–15 日中段判成 `range`」這個主要錯誤。
+2. 邊界二元交叉熵，答案先做**高斯柔化**（`bnd_target_sigma=0.75`：真切點 1.0、前後一天 0.62、再遠 0.11），權重 `bnd_weight=0.1`。
+3. 邊界 ±1 日的方向不計分（`ignore_band_days=1`；人工標注本身就有 1 日的模糊）。
+
+**訓練情況**：Adam（`lr=1e-3`、`weight_decay=1e-4`、bias correction）、batch 16、最多 80 epochs、`patience=8` 早停（監控 dev loss）。**一個種子一輪約 9–15 分鐘**（CPU、183 窗語料實測 640–876 秒，隨機器負載變動）；重跑 `python -X utf8 scripts\run_stage2.py --mode slice --seed 0 --hidden 64 --epochs 80`。權重存 `artifacts/stage2_slice_seed{0,1,2}_params.npz`（各約 169 KB）。
+
+**目前表現**（官方部署解碼、容差 ±10 日、3 種子平均）：test F1 **0.626**（P 0.780／R 0.523）、邊界 MAE **1.25 交易日**、±1 日 75.1%、短段召回 0.464／精確率 0.648、段數比 0.658；dev F1 **0.684**。完整表見 `docs/short_boost_results.json`。
+
+### 5.4 三個種子（為什麼正式推論要跑 3 個模型）
+
+**種子指甚麼**：`[train].seed` 只影響兩件事——權重初始化與每輪 batch 的洗牌順序。同一個架構、同一份資料、同一組超參數，換一個種子就是**另一次獨立訓練**，最後會停在不同的區域極小值。
+
+**怎麼訓練**：`--seed 0/1/2` 各跑一次，總共三次、互不共享權重（訓練成本 ×3，約 30–45 分鐘）。
+
+**怎麼合併**：推論時不是投票，而是**在機率空間平均**——每個模型算出的逐日方向 softmax 與邊界 sigmoid 各取算術平均，再交給同一支 DP 解碼。平均後仍是合法機率分佈，解碼器不必改。
+
+**同一測試集上的對照**（183 窗語料、部署解碼、容差 ±5 日、test 25 窗）：
+
+| | test F1 | P | R | 邊界 MAE | dev F1 |
+|---|---|---|---|---|---|
+| seed0 | **0.634** | 0.775 | 0.536 | 1.35 | 0.643 |
+| seed1 | 0.602 | 0.756 | 0.500 | 1.49 | 0.625 |
+| seed2 | 0.606 | 0.766 | 0.501 | 1.64 | 0.648 |
+| **3 種子平均** | 0.623 | **0.795** | 0.512 | **1.30** | **0.694** |
+
+**怎麼判讀**：
+
+- 單一 seed 之間就差 **0.03 F1**（0.602–0.634），比任何一次調參帶來的差異都大——所以不能只跑一個種子就宣稱「模型進步」。
+- 平均後 F1 不是最高（0.623 < seed0 的 0.634），但**精確率最高（0.795）、邊界 MAE 最低（1.30）、dev 最高（0.694）**；seed0 在 test 的高分沒有在 dev 重現，屬於測試集的運氣。
+- 正式推論選「3 種子平均」的理由是它在**未參與調參的 dev** 上明顯更好，而不是 test 分數最高。
+
+**代價**：訓練 ×3；推論時特徵只算一次、模型部分 ×3（566 交易日實測 0.07 → 0.14 秒）。用法：GUI「3 種子平均（較準，慢約 2 倍）」勾選框、`scripts/predict_stage2.py --ensemble`、程式 `predict_logic.infer(..., ensemble=True)`。
+
+### 5.5 目前表現總表（2026-12-11，官方權重）
+
+| 模型 | test F1 | P | R | 邊界 MAE | 段數比 | 備註 |
+|---|---|---|---|---|---|---|
+| Stage 0 規則斜率 | 0.392\* | 0.360 | 0.237 | — | — | 不學習的下限 |
+| Stage 0 HMM | 0.335\* | 0.633 | 0.228 | — | — | 召回極低 |
+| Stage 1 GBDT | 0.577 | 0.504 | 0.673 | — | 1.69 | 過切、無時序 |
+| Stage 2 單一 seed0 | 0.634 | 0.775 | 0.536 | 1.35 | — | 容差 ±5 日 |
+| **Stage 2 3 種子平均（預設）** | **0.623** | **0.795** | 0.512 | **1.30** | — | 容差 ±5 日 |
+| 同上（官方報表口徑） | **0.626** | 0.780 | 0.523 | 1.25 | 0.658 | 容差 ±10 日 |
+
+\* Stage 0 分數量測於 135 窗舊語料，只作下限參考。段數比 <1 表示比人工切得少（保守）、>1 表示過切。
+
+**一句話總結**：GBDT 是快、可解釋、但會過切的下限對照；膨脹卷積網路把 test F1 由 0.58 推到 0.62–0.63，邊界誤差壓到 1.3 個交易日內；3 個種子平均的價值不在拉高 F1，而在把邊界位置與 dev 表現變穩。
 
 介面、`config.toml` 各鍵、逐日標籤與資料集契約見 [`docs/ml_training_architecture.md`](docs/ml_training_architecture.md)。
 
@@ -327,8 +370,8 @@ data/retired_raw 175
 
 1. **Stage 0 baseline 已完成**：全 `range`／3 狀態 HMM（預標器整合輸出）／規則斜率，用固定切分（md5 排序，3 指數＋5 基金當 test）量邊界 F1、方向一致率、段數比 → 全 `range` 0.000、HMM **0.312**、規則斜率 **0.323**，結果在 `docs/baseline_stage0.json`。
 2. **補標注已完成（2026-12-08）**：`non_labelled` 的 **39 個窗口全部標完並歸檔**（`non_labelled` 現為 0 檔），語料由 98 窗／54 檔成長到 **135 窗／58 檔／3,003 段**；新補的 4 檔指數（`SH000016`／`SH000928`／`SH000930`／`SH000935`）過去完全沒有標注資料。優先序文件 [`docs/label_priority.md`](docs/label_priority.md)、[`docs/label_queue_suggested.md`](docs/label_queue_suggested.md) 保留為歷史紀錄。
-3. **Stage 1 特徵模型已完成**：8 個特徵＋HGB（方向頭＋邊界頭）＋同一個 `decode.py` DP 解碼 → test micro F1 **0.578**（P 0.530／R 0.635、median 0.571、方向一致率 0.694、段數比 1.16），比 Stage 0 最好的 0.335 高 **+0.243**、已過 0.32 門檻；結果在 `docs/stage1_results.json`，重跑 `python -X utf8 scripts\run_stage1.py`。模型已存 `artifacts/stage1_model.pkl`，對未標注窗口推論用 `scripts/predict_stage1.py`。剩下要先處理的是：**補標注**（讓 train/test 更多標的、尤其 2010–2014 指數）。
-4. **Stage 2 神經網路已完成，並在修好邊界頭後重訓**：設定 D（hidden 64／80 epochs）＋`[model].bnd_target_sigma=0.75`，**新語料**（135 窗／58 檔、test 8 檔 = 22 窗 / 464 邊界、`window=200`）。**2026-12-09 修好邊界頭 mask bug 後重訓三個種子** → 報告用 `dir_boundary_w05` test **0.651 ± 0.009**、dev 0.634、train 0.804；**正式部署解碼**（percentile q70/q95＋bw 0.05＋`refine_band=4`＋`refine_score="raw"`＋`merge_short_span=5`）test **0.686 ± 0.006**、邊界 MAE **1.65** 交易日、±1 日 **68.5%**、段數比 0.90。舊語料 0.609 → 新語料 0.637 → σ 死頭版 0.670 → 修好邊界頭 0.651（邊界位置改善）→ **段合併後 0.686**。結果在 `docs/stage2_results.json`、診斷在 `docs/boundary_fix_results.md`；推論用 `scripts/predict_stage2.py`。**最新官方分數（2026-12-11，183 窗語料＋短段方向加權 ×2.0，3 種子 ensemble）**：test F1 **0.626**、召回 **0.523**、精確 0.780、邊界 MAE **1.247 日**、dev 0.684、段數比 0.658（`docs/short_boost_results.json`）。**最新官方分數（2026-12-11，183 窗語料＋短段方向加權 ×2.0，3 種子 ensemble）**：test F1 **0.626**、召回 **0.523**、精確 0.780、邊界 MAE **1.247 日**、dev 0.684、段數比 0.658（`docs/short_boost_results.json`）。
+3. **Stage 1 特徵模型已完成（2026-12-11 於 183 窗語料重跑）**：8 個特徵＋HGB（方向頭＋邊界頭）＋同一個 `decode.py` DP 解碼 → test micro F1 **0.577**（只方向；P 0.504／R 0.673、方向一致率 0.622、段數比 1.69）、dev 0.499，比 Stage 0 最好的 0.335 高 **+0.24**、已過 0.32 門檻；結果在 `docs/stage1_results.json`，重跑 `python -X utf8 scripts\run_stage1.py`。模型已存 `artifacts/stage1_model.pkl`，對未標注窗口推論用 `scripts/predict_stage1.py`。剩下要先處理的是：**補標注**（讓 train/test 更多標的、尤其 2010–2014 指數）。
+4. **Stage 2 神經網路已完成，並在修好邊界頭後重訓**：設定 D（hidden 64／80 epochs）＋`[model].bnd_target_sigma=0.75`，**新語料**（135 窗／58 檔、test 8 檔 = 22 窗 / 464 邊界、`window=200`）。**2026-12-09 修好邊界頭 mask bug 後重訓三個種子** → 報告用 `dir_boundary_w05` test **0.651 ± 0.009**、dev 0.634、train 0.804；**正式部署解碼**（percentile q70/q95＋bw 0.05＋`refine_band=4`＋`refine_score="raw"`＋`merge_short_span=5`）test **0.686 ± 0.006**、邊界 MAE **1.65** 交易日、±1 日 **68.5%**、段數比 0.90。舊語料 0.609 → 新語料 0.637 → σ 死頭版 0.670 → 修好邊界頭 0.651（邊界位置改善）→ **段合併後 0.686**。結果在 `docs/stage2_results.json`、診斷在 `docs/boundary_fix_results.md`；推論用 `scripts/predict_stage2.py`。**最新官方分數（2026-12-11，183 窗語料＋短段方向加權 ×2.0，3 種子 ensemble）**：test F1 **0.626**、召回 **0.523**、精確 0.780、邊界 MAE **1.247 日**、dev 0.684、段數比 0.658（`docs/short_boost_results.json`）。模型與三種子說明見 §5。
 5. 之後：合成資料（regime-switching，參數用實際統計校準）、多尺度（`main`＋`sub`）、online（因果）模式、`shock` 第二層。
 
 ### 驗收標準（暫定）
