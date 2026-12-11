@@ -86,6 +86,10 @@ _ZSCORE_MODES = ("slice", "causal")
 _DEFAULT_ZSCORE_MODE = "slice"
 #: `[training].causal_lookback` 的保底值（= 一個訓練窗的長度）。
 _DEFAULT_CAUSAL_LOOKBACK = 250
+#: `[model].short_boost_max_days` 的保底值（「中短段」的交易日數上限，兩端含）。
+_DEFAULT_SHORT_BOOST_MAX_DAYS = 15
+#: `[model].short_boost_weight` 的保底值（中短段每日方向 loss 的倍率）。
+_DEFAULT_SHORT_BOOST_WEIGHT = 1.5
 
 _NPZ_KEYS = (
     "X",
@@ -93,6 +97,7 @@ _NPZ_KEYS = (
     "y_bnd",
     "mask",
     "bnd_mask",
+    "dir_weight",
     "fund",
     "window_key",
     "start_pos",
@@ -112,6 +117,72 @@ def _min_len(cfg: dict | None, scale: str) -> int:
 def _band_days(cfg: dict | None) -> int:
     """邊界忽略帶半徑：``[labeling].ignore_band_days``（缺鍵用 3）。"""
     return int(cfg_get(cfg, "labeling", "ignore_band_days", default=_DEFAULT_BAND_DAYS))
+
+
+def short_boost_settings(cfg: dict | None) -> tuple[int, float]:
+    """讀 `[model].short_boost_max_days` 與 `[model].short_boost_weight`。
+
+    Returns
+    -------
+    tuple[int, float]
+        ``(max_days, weight)``。關閉時一律回 ``(0, 1.0)``：``max_days <= 0``
+        （0 = 關閉）或 ``weight <= 1.0``（1.0 等於沒放大）都視同關閉。
+    """
+    max_days = int(
+        cfg_get(
+            cfg,
+            "model",
+            "short_boost_max_days",
+            default=_DEFAULT_SHORT_BOOST_MAX_DAYS,
+        )
+    )
+    weight = float(
+        cfg_get(cfg, "model", "short_boost_weight", default=_DEFAULT_SHORT_BOOST_WEIGHT)
+    )
+    if max_days <= 0 or weight <= 1.0:
+        return 0, 1.0
+    return max_days, weight
+
+
+def short_segment_weight(day_labels, max_days: int, weight: float) -> np.ndarray:
+    """逐日方向 loss 權重：段長（兩端含）``<= max_days`` 的標注段設成 ``weight``。
+
+    「段」的切法與 `direction_mask()` 完全一致：同標籤連續天，被 ``-1``
+    （未標注）打斷就分段；``-1`` 本身永遠不計入任何段。關閉
+    （``max_days <= 0`` 或 ``weight <= 1.0``）時回全 1.0，與未啟用時逐位相同。
+
+    Parameters
+    ----------
+    day_labels
+        逐日方向標籤（`day_label_array()` 的輸出），``-1`` 代表未標注。
+    max_days
+        段長上限（交易日數，兩端含）。
+    weight
+        中短段的每日倍率。
+
+    Returns
+    -------
+    np.ndarray
+        ``(T,)`` float32；預設全 1.0。
+    """
+    labels = np.asarray(day_labels).reshape(-1)
+    out = np.ones(labels.shape[0], dtype=np.float32)
+    if max_days <= 0 or weight <= 1.0:
+        return out
+    boost = np.float32(weight)
+    n = labels.shape[0]
+    i = 0
+    while i < n:
+        if labels[i] < 0:
+            i += 1
+            continue
+        j = i
+        while j + 1 < n and labels[j + 1] == labels[i]:
+            j += 1
+        if (j - i + 1) <= max_days:
+            out[i : j + 1] = boost
+        i = j + 1
+    return out
 
 
 def zscore_settings(cfg: dict | None) -> tuple[str, int]:
@@ -435,8 +506,10 @@ def build_window(
         ``fund`` (str)、``window`` (str，``<code>_<起>_<迄>``)、
         ``index`` (DatetimeIndex)、``X`` ``(T, F)`` float32、
         ``y_dir`` ``(T,)`` int64、``y_bnd`` ``(T-1,)`` float32、
-        ``mask`` ``(T,)`` float32，以及 ``truncated``：標注段有超出 NAV
-        index 的部分（資料被截斷）時為 True。
+        ``mask`` ``(T,)`` float32、``dir_weight`` ``(T,)`` float32（逐日方向
+        loss 倍率：段長 <= ``[model].short_boost_max_days`` 的標注段設成
+        ``[model].short_boost_weight``，關閉時全 1.0），以及 ``truncated``：
+        標注段有超出 NAV index 的部分（資料被截斷）時為 True。
     """
     code = str(fund).strip()
     nav_df = dio.load_window_nav(code, start, end, cfg=cfg)
@@ -460,6 +533,9 @@ def build_window(
                 truncated = True
                 break
 
+    boost_max_days, boost_weight = short_boost_settings(cfg)
+    dir_weight = short_segment_weight(y_dir, boost_max_days, boost_weight)
+
     return {
         "fund": code,
         "window": _window_key(code, start, end),
@@ -468,6 +544,7 @@ def build_window(
         "y_dir": y_dir,
         "y_bnd": boundary_target(y_dir),
         "bnd_mask": boundary_mask(y_dir),
+        "dir_weight": dir_weight,
         "mask": direction_mask(y_dir, _min_len(cfg, scale), _band_days(cfg)),
         "truncated": bool(truncated),
     }
@@ -542,6 +619,7 @@ def build_dataset(
     y_dirs: list[np.ndarray] = []
     y_bnds: list[np.ndarray] = []
     bnd_masks: list[np.ndarray] = []
+    dir_weights: list[np.ndarray] = []
     masks: list[np.ndarray] = []
     funds: list[str] = []
     keys: list[str] = []
@@ -591,6 +669,7 @@ def build_dataset(
             y_bnds.append(np.ascontiguousarray(y_bnd[a : b - 1]))
             bnd_masks.append(np.ascontiguousarray(bnd_mask[a : b - 1]))
             masks.append(np.ascontiguousarray(mask[a:b]))
+            dir_weights.append(np.ascontiguousarray(win["dir_weight"][a:b]))
             funds.append(fund_code)
             keys.append(key)
             starts.append(int(a))
@@ -620,6 +699,11 @@ def build_dataset(
         ),
         "mask": (
             np.stack(masks).astype(np.float32, copy=False)
+            if n
+            else np.zeros((0, w), dtype=np.float32)
+        ),
+        "dir_weight": (
+            np.stack(dir_weights).astype(np.float32, copy=False)
             if n
             else np.zeros((0, w), dtype=np.float32)
         ),

@@ -800,6 +800,99 @@ def _():
 
 
 # --------------------------------------------------------------------------- #
+# 12. short_boost：dir_weight（短段方向監督加權）
+# --------------------------------------------------------------------------- #
+def mixed_segment_setup(periods: int = 200, fund: str = "000009"):
+    """200 天窗口：短段（10／15 日）夾著長段（50／120 日）＋一段 -1 缺口。"""
+    idx = pd.bdate_range("2020-01-01", periods=periods)
+    lab = label_frame(
+        idx,
+        [(0, 9, "up"), (10, 59, "down"), (65, 79, "range"), (80, periods - 1, "up")],
+        fund,
+    )
+    return (
+        [fake_entry(fund, idx[0], idx[-1])],
+        {fund: nav_frame(periods, seed=31)},
+        {fund: lab},
+    )
+
+
+@check("build_window: dir_weight 形狀 (T,)、dtype float32、預設／關閉時全 1.0")
+def _():
+    entries, navs, labs = fake_setup()
+    # fake_setup 的三段長度是 60／80／160 日 → 都 > 15，預設值不該動到任何一天
+    for cfg in (
+        {},
+        {"model": {"short_boost_max_days": 0}},  # 0 = 關閉
+        {"model": {"short_boost_max_days": -3}},  # 負數 = 關閉
+        {"model": {"short_boost_weight": 1.0}},  # <= 1.0 = 關閉
+        {"model": {"short_boost_weight": 0.5}},
+    ):
+        with fake_data(navs, labs):
+            win = build_window(
+                entries[0].fund, entries[0].start, entries[0].end, cfg=cfg
+            )
+        dw = win["dir_weight"]
+        assert dw.shape == (len(win["index"]),), (cfg, dw.shape)
+        assert dw.dtype == np.float32, (cfg, dw.dtype)
+        assert np.all(dw == 1.0), f"{cfg}：dir_weight 不是全 1.0"
+
+
+@check("build_window: dir_weight 只放大 <= 15 日的標注段，長段／-1 缺口不動")
+def _():
+    entries, navs, labs = mixed_segment_setup()
+    cfg = {"model": {"short_boost_max_days": 15, "short_boost_weight": 2.5}}
+    with fake_data(navs, labs):
+        win = build_window(entries[0].fund, entries[0].start, entries[0].end, cfg=cfg)
+    dw, y = win["dir_weight"], win["y_dir"]
+    assert dw.shape == (200,), dw.shape
+    # 0..9（10 日）與 65..79（15 日，剛好在上限）是短段
+    assert np.all(dw[0:10] == np.float32(2.5)), dw[0:10]
+    assert np.all(dw[65:80] == np.float32(2.5)), dw[65:80]
+    # 10..59（50 日）與 80..199（120 日）是長段
+    assert np.all(dw[10:60] == 1.0), dw[10:60]
+    assert np.all(dw[80:] == 1.0), dw[80:]
+    # 60..64 是 -1 未標注缺口：既不加權，也不會把兩側段黏成一段
+    assert np.all(y[60:65] == -1), y[60:65]
+    assert np.all(dw[60:65] == 1.0), dw[60:65]
+    # 只給上限時，倍率用預設 1.5
+    with fake_data(navs, labs):
+        win15 = build_window(
+            entries[0].fund,
+            entries[0].start,
+            entries[0].end,
+            cfg={"model": {"short_boost_max_days": 15}},
+        )
+    assert np.all(win15["dir_weight"][0:10] == np.float32(1.5)), win15["dir_weight"][:10]
+    assert np.all(win15["dir_weight"][65:80] == np.float32(1.5))
+    assert np.all(win15["dir_weight"][10:60] == 1.0)
+
+
+@check("build_dataset: dir_weight 逐日切片一致、npz round-trip")
+def _():
+    entries, navs, labs = mixed_segment_setup()
+    cfg = {"model": {"short_boost_max_days": 15, "short_boost_weight": 2.0}}
+    with fake_data(navs, labs):
+        ds = build_dataset(entries, cfg=cfg, window=50, stride=50)
+        whole = build_window(
+            entries[0].fund, entries[0].start, entries[0].end, cfg=cfg
+        )["dir_weight"]
+    assert ds["dir_weight"].shape == ds["X"].shape[:2], ds["dir_weight"].shape
+    assert ds["dir_weight"].dtype == np.float32, ds["dir_weight"].dtype
+    assert ds["dir_weight"].shape[0] == len(window_slices(200, 50, 50))
+    for i, a in enumerate(ds["start_pos"].tolist()):
+        assert np.array_equal(ds["dir_weight"][i], whole[a : a + 50]), (i, a)
+    # 切片後仍看得到短段加權（不是整片被乘掉）
+    assert np.any(ds["dir_weight"] == np.float32(2.0)), ds["dir_weight"]
+    with tempfile.TemporaryDirectory() as tmp:
+        p = save_dataset(ds, Path(tmp) / "ds")
+        ds2 = load_dataset(p)
+    assert "dir_weight" in ds2, sorted(ds2)
+    assert np.array_equal(ds2["dir_weight"], ds["dir_weight"])
+    assert ds2["dir_weight"].dtype == ds["dir_weight"].dtype
+
+
+# --------------------------------------------------------------------------- #
 # main
 # --------------------------------------------------------------------------- #
 def main() -> int:

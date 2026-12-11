@@ -638,6 +638,7 @@ def loss_and_grads(
     class_weight=None,
     bnd_weight=None,
     bnd_mask=None,
+    dir_weight=None,
 ) -> tuple[float, dict]:
     """計算損失與全部參數的解析梯度。
 
@@ -663,7 +664,8 @@ def loss_and_grads(
       每一天的 CE 先乘上 ``mask``（當權重）與 ``class_weight[y]``，最後除以
       **未加權的有效日數** ``sum(mask * valid)``。因為除數不含權重，
       ``class_weight`` 是純倍率：把某類權重加倍，該類對 loss 的貢獻就剛好加倍
-      （不會被歸一化抵銷掉）。
+      （不會被歸一化抵銷掉）。``dir_weight``（逐日倍率，短段加權）同理，
+      只乘進 ``per_token_w``、不進除數，所以也是純倍率。
     * **bnd_bce**：逐日邊界 BCE（``y_bnd ∈ [0,1]``）。有效性優先看 ``bnd_mask``
       （逐 edge 的 0/1，來自 ``train_data.boundary_mask``：兩天都有標籤的
       edge 才計 loss）；沒給 ``bnd_mask`` 時回退舊行為（相鄰兩天 mask 平均
@@ -692,6 +694,9 @@ def loss_and_grads(
         bnd_mask: (B,T-1) float，>0 的 edge 才計邊界 loss；None=舊的
             pair_mask 行為。訓練路徑（``train.batch_loss``）會傳資料集的
             ``bnd_mask``。
+        dir_weight: (B,T) float，逐日方向 loss 的倍率（``train_data`` 的短段
+            加權，>1 放大中短段）；None=舊行為（全 1.0）。除數仍是未加權的
+            有效日數，所以它和 ``class_weight`` 一樣是純倍率。
 
     Returns:
         ``(loss: float, grads: dict)``；grads 的 key 與 params 完全一致、dtype 相同。
@@ -705,6 +710,15 @@ def loss_and_grads(
     y_dir = np.asarray(y_dir).reshape(batch, length).astype(np.int64)
     y_bnd_raw = np.asarray(y_bnd, dtype=dtype).reshape(batch, length - 1)
     y_bnd = y_bnd_raw  # sigma>0 時會被換成高斯軟標籤；raw 留給 offset 目標
+
+    # 逐日方向監督倍率（短段加權；None = 舊行為）
+    dw = None
+    if dir_weight is not None:
+        dw = np.asarray(dir_weight, dtype=dtype)
+        if dw.shape != (batch, length):
+            raise ValueError(
+                f"dir_weight 必須是 (B,T)={(batch, length)}，收到 {dw.shape}"
+            )
 
     cw_cfg = _cfg_val(cfg, "model", "class_weight", default=None)
     weight = _as_float_array(
@@ -735,6 +749,9 @@ def loss_and_grads(
     logp = _log_softmax(dir_logits)
     picked = np.take_along_axis(logp, safe_y[..., None], axis=-1)[..., 0]
     per_token_w = np.where(valid, mask * weight[safe_y], 0.0).astype(dtype)
+    if dw is not None:
+        # 逐日方向監督倍率（中短段加權）；denom 仍是未加權的有效日數 → 純倍率
+        per_token_w = (per_token_w * dw).astype(dtype)
     # 除數用「未加權的有效日數」，不是 sum(per_token_w)：這樣 class_weight 才是
     # 純倍率（某類權重加倍 → 該類對 loss 的貢獻剛好加倍），而不是被重新歸一化。
     denom = float(np.sum(np.where(valid, mask, 0.0)))

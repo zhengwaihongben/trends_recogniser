@@ -91,7 +91,7 @@ data/labelled/<fund>_<start>_<end>.csv   ← 人工標注（段：start, end, la
 | `init_params(rng, in_features, hidden=48, cfg=None) -> dict` | 初始化 11 個參數陣列（3 層 dilated Conv1d＋殘差＋兩個線性頭），回傳 dict。 |
 | `forward(params, X) -> tuple[np.ndarray, np.ndarray]` | `X (B,T,F)` → `(dir_logits (B,T,3), bnd_logits (B,T-1))`；`T=1` 時第二個是 `(B,0)`。 |
 | `softmax(logits) -> np.ndarray` | 沿最後一軸的數值穩定 softmax。 |
-| `loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=None, class_weight=None, bnd_weight=None, bnd_mask=None) -> tuple[float, dict]` | 方向 CE（只看 `mask>0`）＋ `bnd_weight`×邊界 BCE，並回傳全部梯度。`bnd_mask` 決定哪些 edge 算邊界 loss（`None` 時回退舊的 `pair_mask` 行為）。`cfg` 會讀四項升級鍵（σ 軟標籤、Tversky、local feats、offset aux），全部預設關＝與舊行為逐位相同。 |
+| `loss_and_grads(params, X, y_dir, y_bnd, mask, cfg=None, class_weight=None, bnd_weight=None, bnd_mask=None, dir_weight=None) -> tuple[float, dict]` | 方向 CE（只看 `mask>0`）＋ `bnd_weight`×邊界 BCE，並回傳全部梯度。`bnd_mask` 決定哪些 edge 算邊界 loss（`None` 時回退舊的 `pair_mask` 行為）。`cfg` 會讀四項升級鍵（σ 軟標籤、Tversky、local feats、offset aux），全部預設關＝與舊行為逐位相同。 |
 | `soften_boundary_targets(y_bnd, mask, sigma) -> np.ndarray` | 金標邊界換成高斯軟標籤（多邊界取 max 後正規化）；`sigma<=0` 原樣回傳。 |
 | `bnd_head_dim(in_features, hidden, cfg=None) -> int` | 邊界頭輸入寬：預設 `2H`，`bnd_local_feats=true` 時 `2H+2F`；train 端用它對齊參數維度。 |
 | `param_norm(params) -> float` | 所有參數的 L2 norm（測試／監控用）。 |
@@ -193,6 +193,8 @@ bp_norm = normalize_boundary_probs(boundary_probs, cfg)
 | `dilations` | `[1, 2, 4]` | 三層膨脹卷積的膨脹率（決定感受野）。窄感受野 `[1,1,1]`（test 0.5026）與 `[1,2,2]`（0.5598）明顯更差，`[1,2,6]` 的 ensemble 0.5949 也低於預設的 0.6058，故維持 `[1,2,4]`（`docs/band1_retrain.json`）。 |
 | `multiscale_span` | `0` | >0 時啟用雙解析度支路（`multiscale_span` 為粗解析度的 block 日數）；`0`＝關閉。實測 `3`／`5` 皆無增益。 |
 | `class_weight` | `[1.0, 1.0, 1.0]` | `up`/`down`/`range` 的交叉熵倍率（純倍率，不是類別頻率重加權）；除數仍是未加權有效日數。 |
+| `short_boost_max_days` | `15` | 標注段長 ≤ 此交易日數時，整段的每日方向 loss 乘上 `short_boost_weight`；`0` = 關閉。2026-12-11 起預設 15（`train_data.short_segment_weight` 算成 `dir_weight`，經 `build_dataset` → `batch_loss` → `loss_and_grads(dir_weight=...)`）。 |
+| `short_boost_weight` | `2.0` | 中短段每日方向 loss 的倍率（與 `class_weight` 同型的純倍率，除數不變）；`<=1.0` = 關閉。3 種子重訓後 test F1 0.6012→0.6259、召回 0.485→0.523、邊界 MAE 1.373→1.247，dev 0.6851→0.6836（`docs/short_boost_results.json`）。 |
 | `bnd_weight` | `0.1` | 邊界 BCE 相對方向 CE 的權重。2026-12-09 掃描 0.0–0.8 後由 0.3 改為 0.1（`docs/stage2_bnd_sweep.md`）。 |
 | `bnd_target_sigma` | `0.75` | >0 時把金標邊界換成高斯軟標籤（σ 以 edge 索引為單位）。**2026-12-09 起預設 0.75**：3 個官方種子重訓後 test w05 0.637→0.670、bw 0.15 0.654→0.676，train−test gap 0.19→0.15（`docs/bnd_experiment.md`）；**這些 F1 是邊界頭 mask bug 修正前量測的**，修正後重訓見 §7(d) 與 `docs/boundary_fix_results.md`（部署解碼 test 0.650、邊界 MAE 1.85）。`0.0` 可回到舊的硬標籤行為。 |
 | `bnd_loss` | `"bce"` | `"bce"`（預設）或 `"tversky"`；Tversky `= 1 - TP/(TP + α·FP + β·FN)`。實驗顯示 `α=0.3/β=0.7` 換到 recall +0.089，但 precision −0.08、F1 雜訊級、段數比 1.09（過切），**預設不用**。 |
@@ -282,7 +284,7 @@ python -X utf8 tests/test_eval.py
 | 測試檔 | checks | 涵蓋重點 |
 |---|---|---|
 | `tests/test_train_data.py` | **26** | 切窗、8 欄特徵、逐日標籤、邊界目標、方向遮罩、資料集組裝、`.npz` roundtrip、LOFO 折；另有以 `161725` 與全部 29 個窗口跑的真實資料端到端檢查。 |
-| `tests/test_train_arch.py` | **12** | 參數形狀、`T=1` 邊界、數值梯度檢查（**最大相對誤差 6.4e-09**）、mask／class_weight 語意、兩道訓練守門、Adam 下降、存讀參數、softmax 與 batching。 |
+| `tests/test_train_arch.py` | **41** | 參數形狀、`T=1` 邊界、數值梯度檢查（**最大相對誤差 6.4e-09**）、mask／class_weight／`dir_weight` 語意、兩道訓練守門、Adam 下降、存讀參數、softmax 與 batching。 |
 | `tests/test_decode.py` | **27** | 精確還原、全 `range`、短 `up` 不成段、`boundary_probs` 修正偏移、DP 優於貪婪、`switch_penalty` 效果、空／單日邊界、DataFrame 與 ndarray 等價、隨機合法性；T=300 連續解 200 次實測 0.33s（約 1.6–1.7ms／次）。 |
 | `tests/test_eval.py` | **23** | 段↔逐日轉換、邊界位置對齊、一對一配對、容差邊界、空集合約定、段數比與 F1 共用同一份「合併＋裁切＋去不可見切點」視圖、方向一致率忽略帶、`evaluate_window`、micro vs macro、`merged_pairs` 統計、相鄰同標籤合併規則（含週五→週一跨週末）、超出 NAV 與零交易日段的裁切、`evaluate_all` 的 oracle 與真實金標檢查。 |
 

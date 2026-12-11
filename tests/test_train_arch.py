@@ -1172,6 +1172,117 @@ def check_multiscale_off_identical():
 
 
 # --------------------------------------------------------------------------- #
+# 19~ [model].short_boost_*：dir_weight 逐日方向監督加權（預設關閉＝舊行為）
+# --------------------------------------------------------------------------- #
+@check("dir_weight 全 1.0：loss/梯度與不傳逐位相同（含 None 回退）")
+def check_dir_weight_ones_noop():
+    params, X, y_dir, y_bnd, mask = _grad_problem(seed=83)
+    base, base_grads = loss_and_grads(params, X, y_dir, y_bnd, mask)
+
+    ones = np.ones_like(y_dir, dtype=np.float64)
+    loss, grads = loss_and_grads(params, X, y_dir, y_bnd, mask, dir_weight=ones)
+    assert loss == base, f"全 1.0 竟改變 loss：{loss!r} != {base!r}"
+    for key in PARAM_KEYS:
+        assert np.array_equal(grads[key], base_grads[key]), f"{key} 與舊路徑不同"
+
+    # 舊資料集（npz 沒有 dir_weight → None）也必須完全回退舊行為
+    none_loss, none_grads = loss_and_grads(params, X, y_dir, y_bnd, mask, dir_weight=None)
+    assert none_loss == base, (none_loss, base)
+    assert np.allclose(none_loss, loss, atol=1e-14)
+    for key in PARAM_KEYS:
+        assert np.allclose(none_grads[key], grads[key], atol=1e-14), (
+            f"{key}：None 與全 1.0 不一致"
+        )
+    print(f"      dir_weight 全 1.0 的 loss={loss:.12f}，{len(PARAM_KEYS)} 個梯度逐位相同")
+
+
+@check("dir_weight：加大某天權重 → loss 變大、該天對梯度/損失的貢獻按比例放大")
+def check_dir_weight_scales():
+    params, X, y_dir, y_bnd, mask = _grad_problem(seed=89, off_w_scale=0.0)
+    dir_only = {"model": {"bnd_weight": 0.0}}  # 只看方向 CE
+    ones = np.ones_like(y_dir, dtype=np.float64)
+    base, base_grads = loss_and_grads(
+        params, X, y_dir, y_bnd, mask, cfg=dir_only, dir_weight=ones
+    )
+
+    boost = ones.copy()
+    boost[:, 5] = 2.0
+    up, up_grads = loss_and_grads(
+        params, X, y_dir, y_bnd, mask, cfg=dir_only, dir_weight=boost
+    )
+    assert up > base, f"加大權重後 loss 應變大：{base!r} → {up!r}"
+
+    # 只留第 5 天有效 → 拿到「那一天單獨」的 CE 與梯度（此時 denom=1）
+    only5 = np.zeros_like(mask)
+    only5[:, 5] = 1.0
+    solo, solo_grads = loss_and_grads(
+        params, X, y_dir, y_bnd, only5, cfg=dir_only, dir_weight=ones
+    )
+    # 除數刻意用未加權的有效日數 → 權重是純倍率，貢獻等於單日貢獻 / 有效日數
+    denom = float((mask > 0).sum())
+    assert np.allclose(up - base, solo / denom, atol=1e-9), (up - base, solo / denom)
+    for key in PARAM_KEYS:
+        delta = up_grads[key] - base_grads[key]
+        assert np.allclose(delta, solo_grads[key] / denom, atol=1e-9), (
+            f"{key}：權重加倍的梯度增量不等於單日貢獻的 1/{denom:.0f}"
+        )
+    # bnd_*/off_* 在 bnd_weight=0 時梯度本來就是 0；主幹與方向頭必須有梯度
+    assert np.any(np.abs(solo_grads["dir_w"]) > 1e-12), "單日方向梯度為 0，檢查沒意義"
+    print(
+        f"      loss {base:.6f} → {up:.6f}（第 5 天×2）；"
+        f"梯度增量 = 單日貢獻/{denom:.0f}"
+    )
+
+
+@check("dir_weight 形狀不是 (B,T) → ValueError（訊息含期望與實際形狀）")
+def check_dir_weight_shape():
+    params, X, y_dir, y_bnd, mask = _grad_problem(seed=91)
+    bad = np.ones((y_dir.shape[0], y_dir.shape[1] + 1), dtype=np.float64)
+    try:
+        loss_and_grads(params, X, y_dir, y_bnd, mask, dir_weight=bad)
+    except ValueError as exc:
+        msg = str(exc)
+        assert "dir_weight" in msg, f"訊息沒提到 dir_weight：{msg}"
+        assert str(y_dir.shape) in msg, f"訊息沒有期望形狀 {y_dir.shape}：{msg}"
+        assert str(bad.shape) in msg, f"訊息沒有實際形狀 {bad.shape}：{msg}"
+    else:
+        raise AssertionError(f"dir_weight{bad.shape} 應該丟 ValueError")
+    print(f"      擋下形狀 {bad.shape}（期望 {y_dir.shape}）")
+
+
+@check("batch_loss：會把資料集的 dir_weight 傳進 loss，缺鍵時回退舊行為")
+def check_batch_loss_passes_dir_weight():
+    from trendseg.train import batch_loss
+
+    params, X, y_dir, _, _ = _small_problem(seed=93)
+    batch, length = y_dir.shape
+    ds = {
+        "X": X,
+        "y_dir": y_dir,
+        "y_bnd": np.zeros((batch, length - 1)),
+        "mask": np.ones((batch, length)),
+        "dir_weight": np.ones((batch, length)),
+    }
+    idx = np.arange(batch)
+    cfg = {"model": {"bnd_weight": 0.0}}
+    loss_plain, _ = batch_loss(params, ds, idx, cfg=cfg)
+    ds["dir_weight"][:, 2] = 3.0
+    loss_boost, _ = batch_loss(params, ds, idx, cfg=cfg)
+    assert loss_boost > loss_plain, (
+        f"batch_loss 沒接 dir_weight：全 1.0 {loss_plain:.6f} → 第 2 天×3 {loss_boost:.6f}"
+    )
+
+    # 舊資料集（沒有 dir_weight 鍵）→ dir_weight=None，與全 1.0 完全相同
+    del ds["dir_weight"]
+    loss_old, _ = batch_loss(params, ds, idx, cfg=cfg)
+    assert loss_old == loss_plain, (loss_old, loss_plain)
+    print(
+        f"      loss：全 1.0 {loss_plain:.6f} → 第 2 天×3 {loss_boost:.6f}；"
+        f"缺鍵 {loss_old:.6f}"
+    )
+
+
+# --------------------------------------------------------------------------- #
 # 收集器
 # --------------------------------------------------------------------------- #
 def main_checks() -> int:

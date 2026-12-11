@@ -45,6 +45,8 @@ hidden = 64
 dilations = [1, 2, 4]       # 三層卷積的膨脹率（感受野）；1,1,1 只有 13 日、1,2,4 約 29 日
 multiscale_span = 0          # 0 = 關閉；>=2 = 以該天數做粗解析度支路（block-mean 池化→2 層粗卷積→最近鄰上採樣加回 hidden）
 class_weight = [1.0, 1.0, 1.0]
+short_boost_max_days = 15    # 段長 <= 此交易日數（兩端含）的標注段，方向 loss 逐日加倍；0 = 關閉
+short_boost_weight = 2.0     # 中短段每日方向 loss 的倍率（class_weight 之外的純倍率）；<=1.0 = 關閉
 bnd_weight = 0.1             # 2026-12-09 掃描（六權重、decode 0.15）：0.1 在 test/train 最好（test 0.663 vs 0.3 的 0.647；seed1 亦 0.691 vs 0.672），見 docs/stage2_bnd_sweep.md
 dropout = 0.0                # 目前未實作（純 numpy 模型沒有 dropout）；保留為未來旋鈕
 # --- 邊界頭的四項可選升級（**預設值＝現行行為**；全部關閉時與舊模型逐位相同）---

@@ -27653,33 +27653,37 @@
    "artifacts/stage2_slice_seed2_params.npz"
   ],
   "corpus": {
-   "windows": 173,
-   "segments": 4741,
-   "instruments": 78,
-   "trained_windows": 172,
-   "samples": 2435
+   "windows": 183,
+   "segments": 5347,
+   "instruments": 84,
+   "trained_windows": 182,
+   "samples": 2715,
+   "note": "含 B 組 6 窗 326 段；018147_20230317_20231205 不足 200 日窗被 build_dataset 跳過"
   },
   "decode": "deployment chain: boundary_weight 0.05, percentile q70/q95, refine band 4 raw, merge_short 2",
   "min_len": 5,
   "ignore_band_days": 1,
   "scores": {
-   "test_f1": 0.612,
-   "test_f1_per_seed": [
-    0.5994,
-    0.5872,
-    0.6044
-   ],
-   "test_mae_days": 1.422,
-   "dev_f1": 0.6649,
-   "dev_f1_per_seed": [
-    0.6457,
-    0.6396,
-    0.6472
-   ],
-   "dev_mae_days": 1.543
+   "test_f1": 0.6259,
+   "test_precision": 0.7796,
+   "test_recall": 0.5228,
+   "test_mae_days": 1.247,
+   "test_pm1": 0.751,
+   "test_count_ratio": 0.658,
+   "dev_f1": 0.6836,
+   "dev_mae_days": 1.389,
+   "short_recall_test": 0.464,
+   "short_prec_test": 0.648,
+   "windows_test": 25,
+   "gold_boundaries_test": 796,
+   "note": "3 種子 ensemble（short_boost 15 日 / ×2.0 重訓）；tol_days=10"
   },
-  "doc": "docs/band1_retrain.json",
-  "updated": "2026-12-11"
+  "doc": "docs/short_boost_results.json",
+  "updated": "2026-12-11",
+  "training": {
+   "short_boost_max_days": 15,
+   "short_boost_weight": 2.0
+  }
  },
  "mixed_corpus_20261210_v2": {
   "date": "2026-12-10",
@@ -27934,5 +27938,23 @@
    ]
   },
   "note": "B 組 6 窗（QQQ／SPY／GOOGL／AAPL／600028／002415，326 段、149 段 ≤9 日）使語料成長為 183 窗／84 檔／2,715 樣本；600028 落入 test，test 由 23 窗／745 邊界增至 29 窗／796 邊界。3 種子重訓（data/.tmp/b6_seed*.npz）與現行官方比較：新 test F1 0.6012→0.6031、MAE 1.373→1.282、±1 0.757→0.769，但 dev F1 0.6851→0.6765、短段精確率 0.664→0.636 → 不更換官方權重。官方 test 分數因 test 加 600028，由 23 窗的 0.613 改記為 29 窗的 0.601，兩者不可直接比較。"
+ },
+ "short_boost_20261211": {
+  "adopted": true,
+  "why": "test F1 0.6012→0.6259、召回 0.485→0.523、邊界 MAE 1.373→1.247；dev 0.6851→0.6836（差 0.0015，在種子雜訊內）；精度 0.790→0.780、短段精確 0.664→0.648 是小代價。段數比 0.606→0.658 仍偏保守。",
+  "artifacts": [
+   "artifacts/stage2_slice_seed0_params.npz (r_sb20_seed0.npz)",
+   "artifacts/stage2_slice_seed1_params.npz (r_sb20_seed1.npz)",
+   "artifacts/stage2_slice_seed2_params.npz (r_sb20_seed2.npz)"
+  ],
+  "config": {
+   "short_boost_max_days": 15,
+   "short_boost_weight": 2.0
+  },
+  "trained_seconds": [
+   869.7,
+   856.0,
+   875.9
+  ]
  }
 }

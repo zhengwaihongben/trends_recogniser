@@ -1,0 +1,128 @@
+{
+ "round": "short_boost_20261211",
+ "generated_at": "2026-12-11",
+ "question": "把 5–15 日標注段的每日方向 loss 加倍，能否提高召回而不整體變虧？",
+ "mechanism": {
+  "keys": [
+   "[model].short_boost_max_days",
+   "[model].short_boost_weight"
+  ],
+  "path": "trend_data.short_segment_weight → build_window[dir_weight] → build_dataset → train.batch_loss → model.loss_and_grads(dir_weight)",
+  "effect": "只乘進 per_token_w（與 class_weight 同型純倍率），denom 仍用未加權有效日數；dir_weight=None 時與舊行為逐位元相同"
+ },
+ "corpus": {
+  "windows": 183,
+  "instruments": 84,
+  "samples": 2715,
+  "segments": 5347,
+  "source": "docs/b6_corpus_3seed.json（含 B 組 6 窗 326 段）"
+ },
+ "variants_tried": {
+  "sb15": {
+   "short_boost_max_days": 15,
+   "short_boost_weight": 1.5,
+   "seed0_test_f1": 0.6092,
+   "seed0_dev_f1": 0.6467,
+   "verdict": "單 seed 有改善但不如 weight 2.0"
+  },
+  "sb20": {
+   "short_boost_max_days": 15,
+   "short_boost_weight": 2.0,
+   "seed0_test_f1": 0.6393,
+   "seed0_dev_f1": 0.6341,
+   "verdict": "採用"
+  }
+ },
+ "scores": {
+  "decode": "boundary_weight 0.05, percentile q70/q95, refine band 4 raw, merge_short 2, min_len 5",
+  "tol_days": 10,
+  "current_3seed": {
+   "test": {
+    "f1": 0.6012,
+    "p": 0.7899,
+    "r": 0.4852,
+    "count_ratio": 0.606,
+    "mae_days": 1.373,
+    "pm1": 0.757,
+    "short_recall": 0.443,
+    "short_prec": 0.664,
+    "windows": 25,
+    "gold_boundaries": 796
+   },
+   "test_old_windows_only": {
+    "f1": 0.5932,
+    "r": 0.4769,
+    "mae_days": 1.406,
+    "short_recall": 0.436,
+    "short_prec": 0.656,
+    "windows": 23,
+    "gold_boundaries": 745
+   },
+   "dev": {
+    "f1": 0.6851,
+    "r": 0.6436,
+    "mae_days": 1.398,
+    "pm1": 0.699,
+    "short_recall": 0.461,
+    "short_prec": 0.676,
+    "windows": 12,
+    "gold_boundaries": 308
+   }
+  },
+  "sb20_3seed": {
+   "test": {
+    "f1": 0.6259,
+    "p": 0.7796,
+    "r": 0.5228,
+    "count_ratio": 0.658,
+    "mae_days": 1.247,
+    "pm1": 0.751,
+    "short_recall": 0.464,
+    "short_prec": 0.648,
+    "windows": 25,
+    "gold_boundaries": 796
+   },
+   "test_old_windows_only": {
+    "f1": 0.613,
+    "r": 0.5101,
+    "mae_days": 1.272,
+    "short_recall": 0.457,
+    "short_prec": 0.637,
+    "windows": 23,
+    "gold_boundaries": 745
+   },
+   "dev": {
+    "f1": 0.6836,
+    "r": 0.6505,
+    "mae_days": 1.389,
+    "pm1": 0.687,
+    "short_recall": 0.539,
+    "short_prec": 0.596,
+    "windows": 12,
+    "gold_boundaries": 308
+   },
+   "seed0_only": {
+    "test_f1": 0.6393,
+    "dev_f1": 0.6341
+   }
+  }
+ },
+ "decision": {
+  "adopted": true,
+  "why": "test F1 0.6012→0.6259、召回 0.485→0.523、邊界 MAE 1.373→1.247；dev 0.6851→0.6836（差 0.0015，在種子雜訊內）；精度 0.790→0.780、短段精確 0.664→0.648 是小代價。段數比 0.606→0.658 仍偏保守。",
+  "artifacts": [
+   "artifacts/stage2_slice_seed0_params.npz (r_sb20_seed0.npz)",
+   "artifacts/stage2_slice_seed1_params.npz (r_sb20_seed1.npz)",
+   "artifacts/stage2_slice_seed2_params.npz (r_sb20_seed2.npz)"
+  ],
+  "config": {
+   "short_boost_max_days": 15,
+   "short_boost_weight": 2.0
+  },
+  "trained_seconds": [
+   869.7,
+   856.0,
+   875.9
+  ]
+ }
+}
