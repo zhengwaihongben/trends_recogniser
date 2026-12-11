@@ -1,0 +1,32 @@
+{
+ "source": "range_wide B_split → zigzag 2% 切段建議（未套用）",
+ "totals": {
+  "files": 1,
+  "segments": 1,
+  "legs": 1
+ },
+ "files": [
+  {
+   "fund": "600276",
+   "window": "600276_20100104_20121231.csv",
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\600276_20100104_20121231.csv",
+   "items": [
+    {
+     "row": 14,
+     "start": "2010-05-31",
+     "end": "2010-06-21",
+     "move": -0.058647,
+     "legs": [
+      {
+       "start": "2010-05-31",
+       "end": "2010-06-21",
+       "days": 13,
+       "move": -0.058647,
+       "label": "down"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

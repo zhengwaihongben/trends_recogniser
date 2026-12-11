@@ -1,6 +1,5 @@
 ﻿fund,start_date,end_date,label,scale,source,note
-SH000300,2012-01-04,2012-02-16,range,main,human_edited,
-SH000300,2012-02-17,2012-03-02,up,main,human_edited,
+SH000300,2012-01-04,2012-03-02,up,main,human_edited,
 SH000300,2012-03-05,2012-03-12,range,main,human_edited,
 SH000300,2012-03-13,2012-03-29,down,main,human_edited,
 SH000300,2012-03-30,2012-05-03,up,main,human_edited,

@@ -13,6 +13,10 @@ tmp*/
 .tmp_*/
 .dedupe/
 *.csv.bak
+*.csv.splitbak
+*.csv.relabelbak
+*.csv.bapplybak
+*.csv.endpointbak
 
 # 可重新抓取 / 可重算的資料（不入庫；需要時用 scripts/fetch_nav.py 重抓）
 data/non_labelled/

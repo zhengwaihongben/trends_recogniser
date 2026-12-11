@@ -1,5 +1,5 @@
 ﻿fund,start_date,end_date,label,scale,source,note
-SH000001,2024-01-02,2024-02-01,range,main,human_edited,
+SH000001,2024-01-02,2024-02-01,down,main,human_edited,
 SH000001,2024-02-02,2024-03-18,up,main,human_edited,
 SH000001,2024-03-19,2024-04-22,range,main,human_edited,
 SH000001,2024-04-23,2024-05-20,up,main,human_edited,

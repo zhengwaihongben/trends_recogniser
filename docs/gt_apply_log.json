@@ -1,0 +1,1183 @@
+{
+ "applied_at": "2026-12-11T22:44:44",
+ "files": [
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\161226_20260105_20261210.csv",
+   "merged": [
+    {
+     "row": 3,
+     "label": "up",
+     "start": "2026-01-09",
+     "old_end": "2026-01-21",
+     "new_end": "2026-01-29"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 4,
+     "label": "up",
+     "start": "2026-01-23",
+     "end": "2026-01-29",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\160216_20210104_20211231.csv",
+   "merged": [
+    {
+     "row": 31,
+     "label": "up",
+     "start": "2021-12-20",
+     "old_end": "2021-12-24",
+     "new_end": "2021-12-31"
+    },
+    {
+     "row": 5,
+     "label": "up",
+     "start": "2021-02-01",
+     "old_end": "2021-02-09",
+     "new_end": "2021-02-25"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 32,
+     "label": "up",
+     "start": "2021-12-27",
+     "end": "2021-12-31",
+     "source": "human_edited",
+     "note": ""
+    },
+    {
+     "row": 6,
+     "label": "up",
+     "start": "2021-02-10",
+     "end": "2021-02-25",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\513500_20200102_20201231.csv",
+   "merged": [
+    {
+     "row": 26,
+     "label": "range",
+     "start": "2020-08-11",
+     "old_end": "2020-08-18",
+     "new_end": "2020-08-25"
+    },
+    {
+     "row": 10,
+     "label": "up",
+     "start": "2020-04-03",
+     "old_end": "2020-04-10",
+     "new_end": "2020-04-20"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 27,
+     "label": "range",
+     "start": "2020-08-19",
+     "end": "2020-08-25",
+     "source": "human_edited",
+     "note": ""
+    },
+    {
+     "row": 11,
+     "label": "up",
+     "start": "2020-04-13",
+     "end": "2020-04-20",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\588000_20220104_20221230.csv",
+   "merged": [
+    {
+     "row": 28,
+     "label": "down",
+     "start": "2022-08-11",
+     "old_end": "2022-08-17",
+     "new_end": "2022-08-26"
+    },
+    {
+     "row": 19,
+     "label": "up",
+     "start": "2022-05-09",
+     "old_end": "2022-05-13",
+     "new_end": "2022-05-23"
+    },
+    {
+     "row": 5,
+     "label": "down",
+     "start": "2022-01-24",
+     "old_end": "2022-01-28",
+     "new_end": "2022-02-11"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 29,
+     "label": "down",
+     "start": "2022-08-18",
+     "end": "2022-08-26",
+     "source": "human_edited",
+     "note": ""
+    },
+    {
+     "row": 20,
+     "label": "up",
+     "start": "2022-05-16",
+     "end": "2022-05-23",
+     "source": "human_edited",
+     "note": ""
+    },
+    {
+     "row": 6,
+     "label": "down",
+     "start": "2022-02-07",
+     "end": "2022-02-11",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\TSLA_20100629_20121231.csv",
+   "merged": [
+    {
+     "row": 37,
+     "label": "range",
+     "start": "2011-09-19",
+     "old_end": "2011-09-19",
+     "new_end": "2011-09-26"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 38,
+     "label": "range",
+     "start": "2011-09-20",
+     "end": "2011-09-26",
+     "source": "human",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\000001_20150105_20171229.csv",
+   "merged": [
+    {
+     "row": 20,
+     "label": "down",
+     "start": "2015-07-10",
+     "old_end": "2015-07-22",
+     "new_end": "2015-07-30"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 21,
+     "label": "down",
+     "start": "2015-07-23",
+     "end": "2015-07-30",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\000002_20100104_20121225.csv",
+   "merged": [
+    {
+     "row": 53,
+     "label": "down",
+     "start": "2011-07-06",
+     "old_end": "2011-07-18",
+     "new_end": "2011-07-28"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 54,
+     "label": "down",
+     "start": "2011-07-19",
+     "end": "2011-07-28",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\159920_20250102_20251231.csv",
+   "merged": [
+    {
+     "row": 13,
+     "label": "up",
+     "start": "2025-04-09",
+     "old_end": "2025-04-15",
+     "new_end": "2025-04-23"
+    },
+    {
+     "row": 11,
+     "label": "down",
+     "start": "2025-03-19",
+     "old_end": "2025-03-31",
+     "new_end": "2025-04-08"
+    },
+    {
+     "row": 6,
+     "label": "up",
+     "start": "2025-01-23",
+     "old_end": "2025-02-10",
+     "new_end": "2025-02-21"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 14,
+     "label": "up",
+     "start": "2025-04-16",
+     "end": "2025-04-23",
+     "source": "human_edited",
+     "note": ""
+    },
+    {
+     "row": 12,
+     "label": "down",
+     "start": "2025-04-01",
+     "end": "2025-04-08",
+     "source": "human_edited",
+     "note": ""
+    },
+    {
+     "row": 7,
+     "label": "up",
+     "start": "2025-02-11",
+     "end": "2025-02-21",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\159949_20240102_20241231.csv",
+   "merged": [
+    {
+     "row": 21,
+     "label": "down",
+     "start": "2024-06-19",
+     "old_end": "2024-06-25",
+     "new_end": "2024-07-08"
+    },
+    {
+     "row": 18,
+     "label": "range",
+     "start": "2024-05-29",
+     "old_end": "2024-06-03",
+     "new_end": "2024-06-11"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 22,
+     "label": "down",
+     "start": "2024-06-26",
+     "end": "2024-07-08",
+     "source": "human_edited",
+     "note": ""
+    },
+    {
+     "row": 19,
+     "label": "range",
+     "start": "2024-06-04",
+     "end": "2024-06-11",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\270042_20191001_20220228.csv",
+   "merged": [
+    {
+     "row": 4,
+     "label": "up",
+     "start": "2019-12-10",
+     "old_end": "2020-01-23",
+     "new_end": "2020-02-19"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 5,
+     "label": "up",
+     "start": "2020-02-03",
+     "end": "2020-02-19",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\515790_20240102_20241231.csv",
+   "merged": [
+    {
+     "row": 20,
+     "label": "down",
+     "start": "2024-08-06",
+     "old_end": "2024-08-14",
+     "new_end": "2024-08-22"
+    },
+    {
+     "row": 6,
+     "label": "down",
+     "start": "2024-03-11",
+     "old_end": "2024-03-15",
+     "new_end": "2024-03-25"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 21,
+     "label": "down",
+     "start": "2024-08-15",
+     "end": "2024-08-22",
+     "source": "human_edited",
+     "note": ""
+    },
+    {
+     "row": 7,
+     "label": "down",
+     "start": "2024-03-18",
+     "end": "2024-03-25",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\588000_20260105_20261209.csv",
+   "merged": [
+    {
+     "row": 17,
+     "label": "up",
+     "start": "2026-06-12",
+     "old_end": "2026-06-22",
+     "new_end": "2026-06-30"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 18,
+     "label": "up",
+     "start": "2026-06-23",
+     "end": "2026-06-30",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\TSLA_20200102_20221230.csv",
+   "merged": [
+    {
+     "row": 17,
+     "label": "up",
+     "start": "2020-08-11",
+     "old_end": "2020-08-18",
+     "new_end": "2020-08-31"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 18,
+     "label": "up",
+     "start": "2020-08-19",
+     "end": "2020-08-31",
+     "source": "human",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\004320_20170512_20190930.csv",
+   "merged": [
+    {
+     "row": 12,
+     "label": "range",
+     "start": "2019-06-24",
+     "old_end": "2019-08-16",
+     "new_end": "2019-09-30"
+    },
+    {
+     "row": 5,
+     "label": "down",
+     "start": "2018-01-24",
+     "old_end": "2018-04-23",
+     "new_end": "2018-10-08"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 13,
+     "label": "range",
+     "start": "2019-08-19",
+     "end": "2019-09-30",
+     "source": "human",
+     "note": ""
+    },
+    {
+     "row": 6,
+     "label": "down",
+     "start": "2018-04-24",
+     "end": "2018-10-08",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\159915_20180102_20181228.csv",
+   "merged": [
+    {
+     "row": 16,
+     "label": "down",
+     "start": "2018-06-05",
+     "old_end": "2018-06-11",
+     "new_end": "2018-06-19"
+    },
+    {
+     "row": 8,
+     "label": "up",
+     "start": "2018-02-09",
+     "old_end": "2018-02-22",
+     "new_end": "2018-03-12"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 17,
+     "label": "down",
+     "start": "2018-06-12",
+     "end": "2018-06-19",
+     "source": "human_edited",
+     "note": ""
+    },
+    {
+     "row": 9,
+     "label": "up",
+     "start": "2018-02-23",
+     "end": "2018-03-01",
+     "source": "human_edited",
+     "note": ""
+    },
+    {
+     "row": 10,
+     "label": "up",
+     "start": "2018-03-02",
+     "end": "2018-03-12",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\601088_20100104_20121231.csv",
+   "merged": [
+    {
+     "row": 20,
+     "label": "up",
+     "start": "2010-09-21",
+     "old_end": "2010-10-12",
+     "new_end": "2010-10-25"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 21,
+     "label": "up",
+     "start": "2010-10-13",
+     "end": "2010-10-25",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\601088_20150105_20171229.csv",
+   "merged": [
+    {
+     "row": 41,
+     "label": "up",
+     "start": "2016-06-21",
+     "old_end": "2016-07-04",
+     "new_end": "2016-07-15"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 42,
+     "label": "up",
+     "start": "2016-07-05",
+     "end": "2016-07-15",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\GOOGL_20150102_20171229.csv",
+   "merged": [
+    {
+     "row": 12,
+     "label": "range",
+     "start": "2015-07-20",
+     "old_end": "2015-07-21",
+     "new_end": "2015-08-14"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 13,
+     "label": "range",
+     "start": "2015-07-22",
+     "end": "2015-08-14",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\QQQ_20150102_20171229.csv",
+   "merged": [
+    {
+     "row": 33,
+     "label": "range",
+     "start": "2016-02-26",
+     "old_end": "2016-03-23",
+     "new_end": "2016-03-24"
+    },
+    {
+     "row": 18,
+     "label": "range",
+     "start": "2015-07-21",
+     "old_end": "2015-07-22",
+     "new_end": "2015-08-14"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 34,
+     "label": "range",
+     "start": "2016-03-24",
+     "end": "2016-03-24",
+     "source": "human_edited",
+     "note": ""
+    },
+    {
+     "row": 19,
+     "label": "range",
+     "start": "2015-07-23",
+     "end": "2015-08-14",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SH000001_20180102_20191231.csv",
+   "merged": [
+    {
+     "row": 20,
+     "label": "down",
+     "start": "2019-07-02",
+     "old_end": "2019-07-19",
+     "new_end": "2019-08-07"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 21,
+     "label": "down",
+     "start": "2019-07-22",
+     "end": "2019-08-07",
+     "source": "human",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\USO_20200102_20201231.csv",
+   "merged": [
+    {
+     "row": 2,
+     "label": "range",
+     "start": "2020-01-02",
+     "old_end": "2020-01-06",
+     "new_end": "2020-01-17"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 3,
+     "label": "range",
+     "start": "2020-01-07",
+     "end": "2020-01-17",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\000216_20190102_20191231.csv",
+   "merged": [
+    {
+     "row": 18,
+     "label": "up",
+     "start": "2019-05-30",
+     "old_end": "2019-06-06",
+     "new_end": "2019-06-14"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 19,
+     "label": "up",
+     "start": "2019-06-10",
+     "end": "2019-06-14",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\000216_20260105_20261204.csv",
+   "merged": [
+    {
+     "row": 3,
+     "label": "up",
+     "start": "2026-01-08",
+     "old_end": "2026-01-14",
+     "new_end": "2026-01-29"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 4,
+     "label": "up",
+     "start": "2026-01-15",
+     "end": "2026-01-21",
+     "source": "human_edited",
+     "note": ""
+    },
+    {
+     "row": 5,
+     "label": "up",
+     "start": "2026-01-22",
+     "end": "2026-01-29",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\002910_20170125_20190630.csv",
+   "merged": [
+    {
+     "row": 2,
+     "label": "range",
+     "start": "2017-01-25",
+     "old_end": "2017-01-25",
+     "new_end": "2017-04-06"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 3,
+     "label": "range",
+     "start": "2017-01-26",
+     "end": "2017-04-06",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\005669_20200601_20220729.csv",
+   "merged": [
+    {
+     "row": 2,
+     "label": "range",
+     "start": "2020-06-01",
+     "old_end": "2020-06-24",
+     "new_end": "2020-09-09"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 3,
+     "label": "range",
+     "start": "2020-06-29",
+     "end": "2020-09-09",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\014127_20220104_20241205.csv",
+   "merged": [
+    {
+     "row": 6,
+     "label": "down",
+     "start": "2023-01-20",
+     "old_end": "2023-03-28",
+     "new_end": "2023-05-30"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 7,
+     "label": "down",
+     "start": "2023-03-29",
+     "end": "2023-05-30",
+     "source": "human",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\050025_20141101_20170331.csv",
+   "merged": [
+    {
+     "row": 7,
+     "label": "range",
+     "start": "2015-03-03",
+     "old_end": "2015-07-06",
+     "new_end": "2015-08-11"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 8,
+     "label": "range",
+     "start": "2015-07-07",
+     "end": "2015-08-11",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\050025_20170401_20190930.csv",
+   "merged": [
+    {
+     "row": 15,
+     "label": "up",
+     "start": "2018-04-03",
+     "old_end": "2018-05-25",
+     "new_end": "2018-07-25"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 16,
+     "label": "up",
+     "start": "2018-05-29",
+     "end": "2018-07-25",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\159949_20180102_20181228.csv",
+   "merged": [
+    {
+     "row": 20,
+     "label": "down",
+     "start": "2018-06-05",
+     "old_end": "2018-06-11",
+     "new_end": "2018-06-21"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 21,
+     "label": "down",
+     "start": "2018-06-12",
+     "end": "2018-06-21",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\161125_20181201_20201130.csv",
+   "merged": [
+    {
+     "row": 16,
+     "label": "up",
+     "start": "2019-12-03",
+     "old_end": "2020-01-23",
+     "new_end": "2020-02-18"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 17,
+     "label": "up",
+     "start": "2020-02-03",
+     "end": "2020-02-18",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\161125_20230101_20241231.csv",
+   "merged": [
+    {
+     "row": 6,
+     "label": "range",
+     "start": "2023-06-15",
+     "old_end": "2023-07-27",
+     "new_end": "2023-09-12"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 7,
+     "label": "range",
+     "start": "2023-07-28",
+     "end": "2023-09-12",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\161226_20240102_20241231.csv",
+   "merged": [
+    {
+     "row": 8,
+     "label": "range",
+     "start": "2024-03-11",
+     "old_end": "2024-03-12",
+     "new_end": "2024-03-26"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 9,
+     "label": "range",
+     "start": "2024-03-13",
+     "end": "2024-03-26",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\270042_20120815_20141231.csv",
+   "merged": [
+    {
+     "row": 14,
+     "label": "range",
+     "start": "2014-03-06",
+     "old_end": "2014-04-10",
+     "new_end": "2014-10-15"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 15,
+     "label": "range",
+     "start": "2014-04-11",
+     "end": "2014-07-04",
+     "source": "human_edited",
+     "note": ""
+    },
+    {
+     "row": 16,
+     "label": "range",
+     "start": "2014-07-07",
+     "end": "2014-10-15",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\513500_20220104_20221230.csv",
+   "merged": [
+    {
+     "row": 10,
+     "label": "up",
+     "start": "2022-03-15",
+     "old_end": "2022-03-23",
+     "new_end": "2022-03-31"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 11,
+     "label": "up",
+     "start": "2022-03-24",
+     "end": "2022-03-31",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\600276_20150105_20171229.csv",
+   "merged": [
+    {
+     "row": 8,
+     "label": "range",
+     "start": "2015-05-28",
+     "old_end": "2015-06-01",
+     "new_end": "2015-06-10"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 9,
+     "label": "range",
+     "start": "2015-06-02",
+     "end": "2015-06-10",
+     "source": "human",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\601899_20150105_20171229.csv",
+   "merged": [
+    {
+     "row": 11,
+     "label": "down",
+     "start": "2015-06-05",
+     "old_end": "2015-06-12",
+     "new_end": "2015-06-26"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 12,
+     "label": "down",
+     "start": "2015-06-15",
+     "end": "2015-06-26",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\ARKK_20220103_20221230.csv",
+   "merged": [
+    {
+     "row": 42,
+     "label": "range",
+     "start": "2022-11-23",
+     "old_end": "2022-12-01",
+     "new_end": "2022-12-12"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 43,
+     "label": "range",
+     "start": "2022-12-02",
+     "end": "2022-12-12",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SH000300_20130104_20141231.csv",
+   "merged": [
+    {
+     "row": 22,
+     "label": "range",
+     "start": "2014-08-01",
+     "old_end": "2014-08-27",
+     "new_end": "2014-10-24"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 23,
+     "label": "range",
+     "start": "2014-08-28",
+     "end": "2014-10-24",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SH000930_20120517_20131231.csv",
+   "merged": [
+    {
+     "row": 18,
+     "label": "range",
+     "start": "2013-02-18",
+     "old_end": "2013-04-26",
+     "new_end": "2013-05-29"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 19,
+     "label": "range",
+     "start": "2013-05-02",
+     "end": "2013-05-29",
+     "source": "human",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SH000933_20130104_20141231.csv",
+   "merged": [
+    {
+     "row": 16,
+     "label": "range",
+     "start": "2014-04-29",
+     "old_end": "2014-05-16",
+     "new_end": "2014-06-18"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 17,
+     "label": "range",
+     "start": "2014-05-19",
+     "end": "2014-06-18",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SPY_20150102_20171229.csv",
+   "merged": [
+    {
+     "row": 9,
+     "label": "range",
+     "start": "2015-03-23",
+     "old_end": "2015-03-26",
+     "new_end": "2015-06-22"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 10,
+     "label": "range",
+     "start": "2015-03-27",
+     "end": "2015-06-22",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\SZ399006_20200102_20211231.csv",
+   "merged": [
+    {
+     "row": 14,
+     "label": "range",
+     "start": "2020-08-21",
+     "old_end": "2020-09-01",
+     "new_end": "2020-11-26"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 15,
+     "label": "range",
+     "start": "2020-09-02",
+     "end": "2020-11-26",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  },
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\TSLA_20150102_20171229.csv",
+   "merged": [
+    {
+     "row": 46,
+     "label": "range",
+     "start": "2016-11-04",
+     "old_end": "2016-12-01",
+     "new_end": "2016-12-09"
+    }
+   ],
+   "dropped": [
+    {
+     "row": 47,
+     "label": "range",
+     "start": "2016-12-02",
+     "end": "2016-12-09",
+     "source": "human_edited",
+     "note": ""
+    }
+   ],
+   "written": true
+  }
+ ]
+}

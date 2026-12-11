@@ -1,0 +1,12 @@
+{
+ "generated_at": "2026-12-11T23:13:20",
+ "source": "labeling.validate() flip_flop / 相鄰同標籤 run",
+ "totals": {
+  "entries": 184,
+  "files_with_flipflop": 0,
+  "runs": 0,
+  "delete_boundaries": 0,
+  "by_label": {}
+ },
+ "files": []
+}

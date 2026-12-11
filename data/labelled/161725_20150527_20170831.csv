@@ -1,10 +1,10 @@
 ﻿fund,start_date,end_date,label,scale,source,note
 161725,2015-05-27,2015-06-23,range,main,human_edited,
 161725,2015-06-24,2015-07-08,down,main,human_edited,
-161725,2015-07-09,2015-08-14,range,main,human_edited,
-161725,2015-08-17,2015-09-15,range,main,human_edited,原標 up 但淨值方向相反，標籤已清除待重標
+161725,2015-07-09,2015-08-14,up,main,human_edited,
+161725,2015-08-17,2015-09-15,down,main,human_edited,原標 up 但淨值方向相反，標籤已清除待重標
 161725,2015-09-16,2015-11-06,up,main,human_edited,
-161725,2015-11-09,2015-11-27,range,main,human_edited,
+161725,2015-11-09,2015-11-27,down,main,human_edited,
 161725,2015-11-30,2015-12-21,up,main,human_edited,
 161725,2015-12-22,2016-01-28,down,main,human_edited,
 161725,2016-01-29,2016-02-26,range,main,human_edited,

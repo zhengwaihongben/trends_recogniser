@@ -1,0 +1,31 @@
+{
+ "source": "range_wide / range_tol_log",
+ "totals": {
+  "files": 1,
+  "segments": 1,
+  "A_relabel": 0,
+  "B_split": 1
+ },
+ "files": [
+  {
+   "fund": "600276",
+   "window": "600276_20100104_20121231.csv",
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\600276_20100104_20121231.csv",
+   "items": [
+    {
+     "row": 14,
+     "start": "2010-05-31",
+     "end": "2010-06-21",
+     "days": 13,
+     "move": -0.058647,
+     "target_label": "down",
+     "kind": "B_split",
+     "reversals": 1,
+     "reversal_moves": [
+      0.1226
+     ]
+    }
+   ]
+  }
+ ]
+}

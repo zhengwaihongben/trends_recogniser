@@ -1,7 +1,6 @@
 ﻿fund,start_date,end_date,label,scale,source,note
 260112,2011-01-04,2011-01-24,down,main,human_edited,
-260112,2011-01-25,2011-02-21,up,main,human_edited,
-260112,2011-02-22,2011-03-25,up,main,human_edited,
+260112,2011-01-25,2011-03-25,up,main,human_edited,
 260112,2011-03-28,2011-05-27,down,main,human_edited,
 260112,2011-05-30,2011-07-14,up,main,human_edited,
 260112,2011-07-15,2011-10-20,down,main,human_edited,

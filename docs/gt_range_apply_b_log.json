@@ -1,0 +1,22 @@
+{
+ "mode": "apply",
+ "files": [
+  {
+   "path": "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\data\\labelled\\600276_20100104_20121231.csv",
+   "changes": [
+    {
+     "row": 14,
+     "mode": "relabel",
+     "to": "down"
+    }
+   ]
+  }
+ ],
+ "totals": {
+  "files": 1,
+  "relabelled_1leg": 1,
+  "split": 0,
+  "new_rows": 0,
+  "merged_neighbors": 1
+ }
+}
