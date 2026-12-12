@@ -14,6 +14,7 @@ from __future__ import annotations
 import copy
 import sys
 import tempfile
+import threading
 import traceback
 from contextlib import contextmanager
 from datetime import date
@@ -485,7 +486,7 @@ def _():
 def _():
     exc = raises(
         FileNotFoundError,
-        lambda: L.load_window("NO_SUCH_FUND", "1900-01-01", "1900-12-31"),
+        lambda: L.load_window("999999", "1900-01-01", "1900-12-31"),
         "找不到基金",
     )
     text = str(exc)
@@ -957,6 +958,162 @@ def _():
     starts = [frame.index.get_loc(s[0]) for s in segs]
     for turn in (40, 80):
         assert any(abs(p - turn) <= 3 for p in starts), (turn, starts)
+
+
+# --------------------------------------------------------------------------- #
+# 背景工作的互斥、取消與失敗回報（GUI 只顯示，邏輯在這裡測）
+# --------------------------------------------------------------------------- #
+def exportable_result() -> dict:
+    """可以真的寫出 CSV 的假結果（`fund` 由 GUI/DAL 補上，這裡直接給）。"""
+    _cfg, _frame, _params, result = fake_result()
+    result = dict(result)
+    result["fund"] = "TESTFUND"
+    return result
+
+
+class CountingCancel:
+    """第 `after` 次 `is_set()` 之後才說「已取消」，用來卡在寫入途中。"""
+
+    def __init__(self, after: int):
+        self.after = after
+        self.calls = 0
+
+    def is_set(self) -> bool:
+        self.calls += 1
+        return self.calls > self.after
+
+
+@check("RunGuard：真實 lock 在並行競爭下只放行一個執行者")
+def _():
+    guard = L.RunGuard()
+    winners: list[str] = []
+    barrier = threading.Barrier(8)
+
+    def contender() -> None:
+        barrier.wait()
+        if guard.try_begin():
+            winners.append(threading.current_thread().name)
+
+    threads = [threading.Thread(target=contender) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(winners) == 1, winners
+    assert guard.busy and guard.state == L.RUN_RUNNING
+    assert guard.try_begin() is False
+    guard.finish()
+    assert not guard.busy
+
+
+@check("RunGuard：非 RUNNING 不能宣告完成，reset 一律回 idle")
+def _():
+    guard = L.RunGuard()
+    raises(RuntimeError, lambda: guard.finish())
+    raises(RuntimeError, lambda: guard.fail(ValueError("x")))
+    assert guard.try_begin() is True
+    assert guard.finish() == L.RUN_DONE
+    raises(RuntimeError, lambda: guard.fail(ValueError("x")))
+    assert guard.reset() == L.RUN_IDLE
+    assert guard.state == L.RUN_IDLE and guard.error is None
+
+
+@check("worker 失敗：錯誤被記錄、busy 解除，錯誤狀態不被 ready／busy 蓋掉")
+def _():
+    guard = L.RunGuard()
+    assert guard.try_begin() is True
+    boom = ValueError("模型檔壞了")
+    assert guard.fail(boom) == L.RUN_ERROR
+    assert guard.state == L.RUN_ERROR
+    assert guard.error is boom
+    assert guard.busy is False
+    # 狀態列：error 是終態，只有新的完成／錯誤能蓋掉它。
+    assert L.status_decision("error", "ready") is False
+    assert L.status_decision("error", "busy") is False
+    assert L.status_decision("error", "progress") is False
+    assert L.status_decision("error", "done") is True
+    assert L.status_decision("ready", "busy") is True
+    raises(ValueError, lambda: L.status_decision("ready", "unknown"))
+    guard.reset()
+    assert guard.state == L.RUN_IDLE and guard.error is None
+
+
+@check("匯出取消：事件先設好 → 一個檔都不寫，回 cancelled 且不假報成功")
+def _():
+    result = exportable_result()
+    with tempfile.TemporaryDirectory() as raw:
+        out_dir = Path(raw)
+        cancel = threading.Event()
+        cancel.set()
+        report = L.export_result(
+            result, out_dir=out_dir, kinds=("segments", "daily", "json"), cancel=cancel
+        )
+        assert report["cancelled"] is True
+        assert report["cancelled_at"] == "segments"
+        assert report["written"] == []
+        assert report["partial"] == []
+        assert list(out_dir.iterdir()) == []
+
+
+@check("匯出取消：逐列檢查，停在寫入途中並回報部分檔案")
+def _():
+    result = exportable_result()
+    with tempfile.TemporaryDirectory() as raw:
+        out_dir = Path(raw)
+        # 第 2 次檢查就取消：segments CSV 開檔後、第一列之前停住。
+        cancel = CountingCancel(after=2)
+        report = L.export_result(
+            result, out_dir=out_dir, kinds=("segments", "daily"), cancel=cancel
+        )
+        assert report["cancelled"] is True
+        assert report["cancelled_at"] == "segments"
+        assert report["written"] == []
+        assert len(report["partial"]) == 1
+        partial = report["partial"][0]
+        assert partial.exists()
+        # 部分檔可能只有 BOM／表頭，重點是它存在且一定不是完整內容
+        text = partial.read_text(encoding="utf-8-sig").strip()
+        lines = text.splitlines() if text else []
+        assert len(lines) < len(L.segments_dataframe(result)) + 1
+        # daily 沒被寫、json 沒被寫
+        assert len(list(out_dir.iterdir())) == 1
+
+
+@check("write_csv_cancellable：取消後留下部分檔，且逐列寫出的內容與 to_csv 一致")
+def _():
+    frame = pd.DataFrame({"a": list(range(200)), "b": [i / 3 for i in range(200)]})
+    with tempfile.TemporaryDirectory() as raw:
+        out_dir = Path(raw)
+        whole = out_dir / "whole.csv"
+        L.write_csv_cancellable(frame, whole)
+        frame.to_csv(out_dir / "ref.csv", index=False, encoding="utf-8-sig")
+        assert whole.read_bytes() == (out_dir / "ref.csv").read_bytes()
+
+        partial = out_dir / "partial.csv"
+        raises(
+            L.ExportCancelled,
+            lambda: L.write_csv_cancellable(
+                frame, partial, cancel=CountingCancel(after=3)
+            ),
+        )
+        lines = partial.read_text(encoding="utf-8-sig").strip().splitlines()
+        assert 1 < len(lines) < len(frame) + 1, len(lines)
+        # 部分檔的前幾列就是完整檔的前幾列
+        assert lines[: len(lines)] == whole.read_text("utf-8-sig").splitlines()[
+            : len(lines)
+        ]
+
+
+@check("export_png：取消事件已設 → 丟 ExportCancelled、不寫檔")
+def _():
+    from matplotlib.figure import Figure
+
+    with tempfile.TemporaryDirectory() as raw:
+        target = Path(raw) / "x.png"
+        cancel = threading.Event()
+        cancel.set()
+        raises(L.ExportCancelled, lambda: L.export_png(Figure(), target, cancel=cancel))
+        assert not target.exists()
 
 
 if FAILED:

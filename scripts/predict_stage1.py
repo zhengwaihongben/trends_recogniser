@@ -39,6 +39,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import re
 import sys
 import traceback
 from datetime import date, datetime
@@ -55,6 +56,7 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
+from trendseg import dataio  # noqa: E402
 from trendseg import decode as decode_mod  # noqa: E402
 from trendseg import stage1  # noqa: E402
 from trendseg.dataio import cfg_get, load_config, load_window_nav  # noqa: E402
@@ -62,6 +64,33 @@ from trendseg.decode import decode_segments  # noqa: E402
 from run_stage1 import window_probs  # noqa: E402
 
 LABELS = ("up", "down", "range")
+
+#: 基金代碼白名單（review #17）：與 `trendseg.dataio` 的檔名解析規則同一條。
+#: `dataio.validate_fund` 由另一 lane 補上；還沒合併時退回這裡的同一條 regex，
+#: 重點是**絕不**讓 `..\..\x` 這種字串流進檔名／路徑。
+_FUND_FALLBACK_RE = re.compile(r"^(?:\d+|[A-Za-z]{2}\d{6}|[A-Za-z]{1,6})$")
+
+
+def validate_fund(code, *, where: str = "基金代碼") -> str:
+    """驗證基金代碼；合法回正規化後的字串，非法丟 ``ValueError``。
+
+    有 ``trendseg.dataio.validate_fund`` 就用它（單一真相），沒有時用本檔等價的
+    regex，錯誤訊息一律是中文且帶原值。
+    """
+    fn = getattr(dataio, "validate_fund", None)
+    if callable(fn):
+        try:
+            return str(fn(code))
+        except ValueError as exc:
+            raise ValueError(f"{where}不合法：{code!r}（{exc}）") from exc
+    text = str(code).strip()
+    if not text or not _FUND_FALLBACK_RE.match(text):
+        raise ValueError(
+            f"{where}不合法：{code!r}（只接受數字代碼、6 位股票代碼或 1-6 個英文字母；"
+            "不可含路徑分隔符號）"
+        )
+    return text
+
 
 
 # --------------------------------------------------------------------------- #
@@ -82,6 +111,10 @@ def parse_window(text: str) -> tuple[str, date, date]:
     fund, start_s, end_s = (p.strip() for p in parts)
     if not fund:
         raise ValueError(f"窗口格式錯誤：{raw!r} 的基金代碼是空的")
+    try:
+        fund = validate_fund(fund)
+    except ValueError as exc:
+        raise ValueError(f"窗口格式錯誤：{raw!r} 的基金代碼不合法（{exc}）") from exc
     days = []
     for value in (start_s, end_s):
         if len(value) != 8 or not value.isdigit():
@@ -173,19 +206,61 @@ def export_payload(
     }
 
 
-def _csv_target(value, payload: dict, kind: str, out_dir):
+def _export_roots(out_dir=None) -> tuple[Path, ...]:
+    """匯出允許落在哪些目錄底下（review #17）。
+
+    ``REPO_ROOT/outputs``、目前工作目錄，以及使用者明確給的 ``--out-dir``。
+    其他位置（例如 ``--out-csv ../../x.csv``）一律拒絕，避免把檔案寫到專案外。
+    """
+    roots = [REPO_ROOT / "outputs", Path.cwd()]
+    if out_dir is not None:
+        p = Path(str(out_dir)).expanduser()
+        roots.append(p if p.is_absolute() else REPO_ROOT / p)
+    return tuple(roots)
+
+
+def _inside_any(target: Path, roots) -> bool:
+    """``target``（已 resolve）是否落在 ``roots`` 任一個目錄底下。"""
+    for root in roots:
+        try:
+            root_r = Path(root).resolve()
+        except OSError:  # 路徑不存在時 resolve 仍可用；保險起見跳過壞路徑
+            continue
+        if target == root_r or root_r in target.parents:
+            return True
+    return False
+
+
+def _checked_target(path: Path, roots, *, flag: str) -> Path:
+    """把候選輸出路徑 resolve 後檢查必須在允許範圍內，否則丟 ``ValueError``。"""
+    target = Path(path).expanduser().resolve()
+    if not _inside_any(target, roots):
+        allowed = "、".join(str(Path(r).resolve()) for r in roots)
+        raise ValueError(
+            f"{flag} 指向專案外：{target}（只允許寫在 {allowed} 底下）"
+        )
+    return target
+
+
+def _csv_target(value, payload: dict, kind: str, out_dir=None, *, flag: str = "輸出"):
     """`--out-csv` / `--out-daily` 的值 → 實際檔案路徑。
 
     以 ``.csv`` 結尾視為檔案路徑（相對路徑以專案根目錄為基準）；否則視為目錄，
-    交給 `suggest_export_path()` 命名（同名不覆寫）。
+    交給 `suggest_export_path()` 命名（同名不覆寫）。resolve 後必須落在
+    ``REPO_ROOT/outputs``、目前工作目錄或 ``--out-dir`` 之內（review #17）。
     """
     from tools.predict_logic import suggest_export_path
 
+    roots = _export_roots(out_dir)
     path = Path(value).expanduser()
     if path.suffix.lower() != ".csv":
-        target_dir = path if path.is_absolute() else REPO_ROOT / path
+        target_dir = _checked_target(
+            path if path.is_absolute() else REPO_ROOT / path, roots, flag=flag
+        )
         return suggest_export_path(payload, kind, target_dir)
-    target = path if path.is_absolute() else REPO_ROOT / path
+    target = _checked_target(
+        path if path.is_absolute() else REPO_ROOT / path, roots, flag=flag
+    )
     target.parent.mkdir(parents=True, exist_ok=True)
     return target
 
@@ -214,11 +289,11 @@ def export_cli(
         written.extend(report["written"])
         skipped.extend(report["skipped"])
     if out_csv:
-        path = _csv_target(out_csv, payload, "segments", out_dir)
+        path = _csv_target(out_csv, payload, "segments", out_dir, flag="--out-csv")
         segments_dataframe(payload).to_csv(path, index=False, encoding="utf-8-sig")
         written.append(path)
     if out_daily:
-        path = _csv_target(out_daily, payload, "daily", out_dir)
+        path = _csv_target(out_daily, payload, "daily", out_dir, flag="--out-daily")
         daily_dataframe(payload, include_probs=include_daily_probs).to_csv(
             path, index=False, encoding="utf-8-sig"
         )

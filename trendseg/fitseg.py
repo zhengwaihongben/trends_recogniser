@@ -151,9 +151,13 @@ def _solve(pfx, total: int, min_len: int, penalty: float) -> list[tuple[int, int
 
 
 def _merge_same(pfx, spans, min_move: float) -> list[tuple[int, int]]:
-    """合併相鄰同標籤的段（`decode_segments()` 也保證相鄰標籤不同）。"""
+    """合併相鄰同標籤的段（`decode_segments()` 也保證相鄰標籤不同）。
+
+    review #15：舊版最多跑 4 輪，長段合併後新相鄰面可能還是同標籤（4 輪不夠
+    就留下相鄰同標籤）。改成跑到沒有變化為止（單調收斂，最多 len(spans) 輪）。
+    """
     out = list(spans)
-    for _ in range(4):
+    while True:
         merged: list[tuple[int, int]] = []
         for span in out:
             if (
@@ -165,8 +169,34 @@ def _merge_same(pfx, spans, min_move: float) -> list[tuple[int, int]]:
             else:
                 merged.append(span)
         if merged == out:
-            break
+            return out
         out = merged
+
+
+def _repair_min_len(spans, min_len: int) -> list[tuple[int, int]]:
+    """把短於 ``min_len`` 的段併進較短的鄰居（review #15）。
+
+    ``_solve`` 本身保證 ``min_len``，但 ``decode_fused`` 的融合切點是 CNN 切點
+    ∪ 擬合切點，融合後兩者可能相距很近，切出 1-2 天的碎段。這裡反覆把「最短
+    且 < min_len 的段」併進相鄰較短的一段，直到沒有碎段或只剩一段。
+    """
+    out = list(spans)
+    min_len = max(1, int(min_len))
+    while len(out) > 1:
+        short = [(j - i + 1, k) for k, (i, j) in enumerate(out) if j - i + 1 < min_len]
+        if not short:
+            break
+        _length, k = min(short)
+        if k == 0:
+            other = 1
+        elif k == len(out) - 1:
+            other = k - 1
+        else:
+            left_len = out[k - 1][1] - out[k - 1][0]
+            right_len = out[k + 1][1] - out[k + 1][0]
+            other = k - 1 if left_len <= right_len else k + 1
+        a, b = min(k, other), max(k, other)
+        out[a : b + 1] = [(out[a][0], out[b][1])]
     return out
 
 
@@ -246,6 +276,9 @@ def decode_fused(values, index, cnn_segments, cfg: dict | None = None) -> list[t
     merged = fuse_positions(base_positions, fit_positions(y, cfg), total, int(params["fuse_min_gap"]))
     bounds = [0] + merged + [total]
     spans = [(bounds[k], bounds[k + 1] - 1) for k in range(len(bounds) - 1)]
+    # review #15：融合切點可能切出 1-2 天的碎段 → 先用 `[scale.main].min_len`
+    # 修復，再合併同標籤（合併只會讓段變長，不會破壞 min_len）。
+    spans = _repair_min_len(spans, int(params["min_len"]))
     spans = _merge_same(pfx, spans, float(params["min_move"]))
     return _emit(pfx, spans, idx, float(params["min_move"]))
 

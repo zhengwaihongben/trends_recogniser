@@ -629,6 +629,7 @@ class AnnotateApp:
         """該窗口的已標注段數＝`data/labelled/<同窗口>.csv` 的列數。
 
         沒有標注檔回 0（＝未標注）；檔案壞掉回 None（顯示未標注，不讓清單爆掉）。
+        解析在 `annotate_common.label_segment_count()`，CLI 用的是同一份。
         """
         path = dataio.label_path_for(
             self._row_field(entry, "fund"),
@@ -636,31 +637,21 @@ class AnnotateApp:
             self._row_field(entry, "end"),
             cfg=self.cfg,
         )
-        if not path.exists():
-            return 0
-        try:
-            return len(pd.read_csv(path, encoding="utf-8-sig"))
-        except Exception:  # noqa: BLE001 - 壞檔顯示未標注，不讓清單爆掉
-            return None
+        return common.label_segment_count(path)
 
     def _label_has_model(self, entry) -> bool:
-        """labelled 檔是否仍含 `source="model"` 的列（＝已開啟、還沒審完）。"""
+        """labelled 檔是否仍含 `source="model"` 的列（＝已開啟、還沒審完）。
+
+        判定在 `annotate_common.label_has_model()`：與 CLI `--list` 的審核狀態
+        共用同一份 predicate，壞檔一律回 False（段數會是 None，仍不算審核過）。
+        """
         path = dataio.label_path_for(
             self._row_field(entry, "fund"),
             self._row_field(entry, "start"),
             self._row_field(entry, "end"),
             cfg=self.cfg,
         )
-        if not path.exists():
-            return False
-        try:
-            frame = pd.read_csv(path, encoding="utf-8-sig")
-        except Exception:  # noqa: BLE001 - 壞檔一律當成沒有 model 列
-            return False
-        if "source" not in frame.columns:
-            return False
-        sources = frame["source"].astype(str).str.strip().str.lower()
-        return bool((sources == logic.MODEL_SOURCE).any())
+        return common.label_has_model(path)
 
     def _ready_text(self, prefix: str = "就緒") -> str:
         """底部狀態列：`就緒（N 個窗口，進行中 M）`。"""

@@ -739,6 +739,13 @@ def _() -> None:
             _frame = G.LabelerApp._frame
             save = G.LabelerApp.save
 
+            def _review_gate(self):
+                # 這個單元測試沒有真的原始檔（entry.path 不存在），所以只跑純邏輯
+                # 那半段；原始檔能不能退休由別的測試（finish）負責。
+                return L.window_review_gate(
+                    self.segs, self.index, self.cfg, nav=None, fund=self.fund, issues=self.issues
+                )
+
             def refresh_validation(self) -> None:
                 self.issues = []
 
@@ -758,6 +765,7 @@ def _() -> None:
         p.entry = blank_entry
         p.fund = "000902"
         p.window_name = blank_entry.name
+        p.index = blank_index
         p.segs = L.seed_blank(blank_index)
         p.sel = 0
         p.mod_count = 0
@@ -1660,7 +1668,10 @@ def _label_app_probe(cfg: dict, entry, index: pd.DatetimeIndex, *, segs=None):
     from tools import labeler as G
 
     class Probe:
+        save = G.LabelerApp.save
         save_progress = G.LabelerApp.save_progress
+        _save_in_progress_only = G.LabelerApp._save_in_progress_only
+        _review_gate = G.LabelerApp._review_gate
         finish = G.LabelerApp.finish
         _frame = G.LabelerApp._frame
         _show_finish_errors = G.LabelerApp._show_finish_errors
@@ -1705,6 +1716,7 @@ def _label_app_probe(cfg: dict, entry, index: pd.DatetimeIndex, *, segs=None):
     p._state_cache = {}
     p.window_name = entry.name
     p.root = _FakeRoot()
+    p.decided = L.human_touched(p.segs)
     return p
 
 
@@ -2084,6 +2096,263 @@ def test_load_priority() -> None:
         assert sig.parameters["source"].default == G.SOURCE_AUTO, sig
         assert G._parse_args(["--source", "progress"]).source == G.SOURCE_PROGRESS
         assert dataio.list_in_progress_entries(cfg)[0].fund == "000913"
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+@check("存檔：閘門沒過只寫進度、不寫 labelled，狀態列說明原因")
+def test_save_blocked_writes_progress_only() -> None:
+    """回歸測試：「存檔」不能是繞過驗證的後門（存檔＝完成用同一個閘門）。"""
+    import shutil
+    import types
+
+    from tools import labeler as G
+
+    base = _tmp_base("_tmp_save_gate_blocked")
+    shutil.rmtree(base, ignore_errors=True)
+    old_mb = G.messagebox
+    try:
+        cfg = _progress_cfg(base)
+        raw, index = _write_window(cfg, "000941", "2024-01-02", "2024-06-28")
+        entry = G.WindowEntry("000941", raw, index[0], index[-1], len(index))
+        lp = entry.label_file(cfg)
+        ip = G.in_progress_path("000941", index[0], index[-1], cfg)
+        # 全是 model 段、沒有任何人工動作：驗證沒 error，但閘門仍然不過
+        p = _label_app_probe(
+            cfg, entry, index, segs=L.seed_evenly(index, 2, label="range", source=L.MODEL)
+        )
+        p.decided = False
+        p.refresh_validation = types.MethodType(
+            lambda self: (setattr(self, "issues", []), setattr(self, "min_len_eff", 10)), p
+        )
+        gate = p._review_gate()
+        assert gate.ok is False and "尚未確認任何一段" in gate.reason, gate
+        assert p.save() is True, p.msgs  # 存檔成功，但只落在進度
+        assert not lp.exists(), f"閘門沒過不可以寫 labelled：{lp}"
+        assert ip.exists(), f"閘門沒過應該改寫進度：{ip}"
+        assert any("尚未確認任何一段" in m for m in p.msgs), p.msgs
+        assert p.memory_from_file is False, "進度檔不是 labelled，不能算已審核"
+        assert p.entry.status(cfg) != G.REVIEWED, p.entry.status(cfg)
+        # 完成走同一道閘門：不寫 labelled、不刪原始檔、不關窗
+        assert p.finish() is False
+        assert not lp.exists(), "沒有通過閘門就不該有 labelled"
+        assert raw.exists(), "沒有通過閘門就不該刪原始檔"
+        assert p.root.destroyed is False
+        assert any("尚未標注" in m or "無法完成" in m for m in p.msgs), p.msgs
+    finally:
+        G.messagebox = old_mb
+        shutil.rmtree(base, ignore_errors=True)
+
+
+@check("未觸碰守衛：只切分／移邊界不算標過；狀態列說明為什麼不能完成")
+def test_untouched_canvas_guard() -> None:
+    """回歸測試：空白畫布按一次 `s` 曾被當成「審核完成」。"""
+    import shutil
+    import types
+
+    from tools import labeler as G
+
+    base = _tmp_base("_tmp_untouched_guard")
+    shutil.rmtree(base, ignore_errors=True)
+    old_mb = G.messagebox
+    try:
+        cfg = _progress_cfg(base)
+        raw, index = _write_window(cfg, "000942", "2024-01-02", "2024-03-29")
+        entry = G.WindowEntry("000942", raw, index[0], index[-1], len(index))
+        p = _label_app_probe(cfg, entry, index)
+        p.refresh_validation = types.MethodType(
+            lambda self: (setattr(self, "issues", []), setattr(self, "min_len_eff", 10)), p
+        )
+        # 空白開始 + 只按 s 切一段：沒有任何人工判斷 → 仍然不能完成
+        assert L.window_review_gate(
+            L.seed_blank(index), index, cfg, issues=[], decided=False
+        ).reason.startswith("空白畫布")
+        p.segs = L.split_at(L.seed_blank(index), index, 0, index[10]).segs
+        assert len(p.segs) >= 2, p.segs
+        p.decided = False
+        gate = p._review_gate()
+        assert gate.ok is False and "尚未確認任何一段" in gate.reason, gate
+        assert p.save() is True
+        assert not entry.label_file(cfg).exists(), "空白畫布不可以寫成 labelled"
+        assert any("尚未確認任何一段" in m for m in p.msgs), p.msgs
+        # 載入 model 候選後只切一刀，也一樣不算標過（切分不改 decided）
+        p.segs = L.split_at(
+            L.seed_evenly(index, 2, label="range", source=L.MODEL), index, 0, index[20]
+        ).segs
+        p.decided = False
+        gate = p._review_gate()
+        assert gate.ok is False and "尚未確認任何一段" in gate.reason, gate
+        # 真的按一次 1 標籤 → 純邏輯層的閘門才放行
+        marked = L.set_label(p.segs, index, 0, "up").segs
+        assert L.human_touched(marked) is True
+        assert L.window_review_gate(marked, index, cfg, issues=[], decided=False).ok is False
+        assert L.window_review_gate(marked, index, cfg, issues=[], decided=True).ok is True
+    finally:
+        G.messagebox = old_mb
+        shutil.rmtree(base, ignore_errors=True)
+
+
+@check("load_entry 全有或全無：壞標注檔／缺原始檔都不留半切換狀態")
+def test_load_entry_atomic() -> None:
+    import shutil
+
+    from tools import labeler as G
+
+    base = _tmp_base("_tmp_load_atomic")
+    shutil.rmtree(base, ignore_errors=True)
+    old_mb = G.messagebox
+
+    class MB:
+        def __init__(self) -> None:
+            self.errs: list = []
+
+        def showerror(self, *args, **kwargs) -> None:
+            self.errs.append(args)
+
+    class Root:
+        def title(self, *args, **kwargs) -> None:
+            pass
+
+    mb = MB()
+    G.messagebox = mb
+    try:
+        cfg = _progress_cfg(base)
+        raw_a, idx_a = _write_window(cfg, "000951", "2024-01-02", "2024-06-28")
+        raw_b, idx_b = _write_window(cfg, "000952", "2024-01-02", "2024-06-28")
+        ent_a = G.WindowEntry("000951", raw_a, idx_a[0], idx_a[-1], len(idx_a))
+        ent_b = G.WindowEntry("000952", raw_b, idx_b[0], idx_b[-1], len(idx_b))
+        G.save_labels(
+            L.to_frame(L.seed_evenly(idx_a, 2, label="range", source=L.HUMAN), "000951"),
+            ent_a.label_file(cfg),
+        )
+        lp_b = ent_b.label_file(cfg)
+        lp_b.parent.mkdir(parents=True, exist_ok=True)
+        lp_b.write_bytes(b"not-a-label-file\n")  # 壞檔：解析一定失敗
+
+        class Probe:
+            load_entry = G.LabelerApp.load_entry
+            _load_entry_apply = G.LabelerApp._load_entry_apply
+            _snapshot_view = G.LabelerApp._snapshot_view
+            _restore_view = G.LabelerApp._restore_view
+            _clip_extra = G.LabelerApp._clip_extra
+            _VIEW_STATE = G.LabelerApp._VIEW_STATE
+
+            def flash(self, msg: str) -> None:
+                self.msgs.append(msg)
+
+            def _set_status_saved(self, how: str = "存檔", target=None) -> None:
+                pass
+
+            def _refresh_all(self) -> None:
+                pass
+
+            def set_label_mode(self, mode: str) -> None:
+                self.label_mode = mode
+
+            def _autosave_now(self) -> None:
+                pass
+
+            def __getattr__(self, name: str):
+                # 其餘 GUI 黏著（游標、狀態列、面板）都不影響「載入是否原子」，
+                # 一律當成 no-op；但狀態欄位要照實回 AttributeError，快照才正確。
+                if name in type(self)._VIEW_STATE:
+                    raise AttributeError(name)
+                return lambda *args, **kwargs: None
+
+            def _refresh_progress(self) -> None:
+                pass
+
+            def _rel(self, path) -> str:
+                return str(path)
+
+        p = Probe()
+        p.cfg = cfg
+        p.root = Root()
+        p.msgs = []
+        p.funds = []  # 不碰基金下拉選單
+        p._state_cache = {}
+        p.status_target = None
+        p.decided = False
+        p.segs = []
+        p.view = None
+        assert p.load_entry(ent_a, source=G.SOURCE_LABELLED) is True, p.msgs
+        before = {k: id(getattr(p, k)) for k in G.LabelerApp._VIEW_STATE}
+        # 壞檔 → 失敗，而且整個畫面狀態原封不動（不會 half-switched 到 B）
+        assert p.load_entry(ent_b, source=G.SOURCE_LABELLED) is False
+        assert mb.errs, "壞檔要顯示錯誤，不能靜默失敗"
+        assert {k: id(getattr(p, k)) for k in G.LabelerApp._VIEW_STATE} == before
+        assert p.entry is ent_a and p.fund == "000951"
+        assert p.segs[0].start == idx_a[0]
+        # 原始檔不存在 → 同樣是全有或全無
+        ghost = base / "raw" / "nope.csv"
+        ent_c = G.WindowEntry("000953", ghost, idx_a[0], idx_a[-1], len(idx_a))
+        assert p.load_entry(ent_c, source=G.SOURCE_BLANK) is False
+        assert {k: id(getattr(p, k)) for k in G.LabelerApp._VIEW_STATE} == before
+        assert p.entry is ent_a and p.segs[0].start == idx_a[0]
+    finally:
+        G.messagebox = old_mb
+        shutil.rmtree(base, ignore_errors=True)
+
+
+@check("完成：草稿比匯出的標注新時保留（搬到 data/.tmp/），不刪掉最後的判斷")
+def test_finish_keeps_newer_draft() -> None:
+    import os
+    import shutil
+
+    from tools import labeler as G
+
+    base = _tmp_base("_tmp_finish_draft")
+    shutil.rmtree(base, ignore_errors=True)
+    try:
+        cfg = _progress_cfg(base)
+        raw, index = _write_window(cfg, "000961", "2024-01-02", "2024-06-28")
+        fund = "000961"
+        start, end = index[0], index[-1]
+        lp = G.label_path_for(fund, start, end, cfg)
+        G.save_labels(
+            L.to_frame(L.seed_evenly(index, 2, label="range", source=L.HUMAN), fund), lp
+        )
+        baseline = lp.stat()
+        exported = lp.read_bytes()
+        dp = G.draft_path(fund, start, end, cfg)
+        dp.parent.mkdir(parents=True, exist_ok=True)
+        G.save_labels(
+            L.to_frame(L.seed_evenly(index, 3, label="range", source=L.HUMAN_EDITED), fund), dp
+        )
+        # 模擬「存完 labelled 之後又改了」：草稿的 mtime 比舊 labelled 新
+        future = baseline.st_mtime_ns + 10**9
+        os.utime(dp, ns=(future, future))
+        assert G.draft_holds_newer_edits(dp, baseline, exported) is True
+        progress_removed, draft_removed, kept = G.clear_progress(
+            fund, start, end, cfg, baseline=baseline, exported_bytes=exported
+        )
+        assert draft_removed is False and kept is not None, (draft_removed, kept)
+        assert not dp.exists(), "較新的草稿不能被刪掉"
+        assert kept.exists() and kept.parent == G.scratch_dir(cfg), (kept, G.scratch_dir(cfg))
+        assert kept.name.startswith(dp.name), kept.name
+        assert lp.exists(), "清草稿不該動到 labelled"
+        # 反過來：草稿內容＝這次匯出的內容 → 安全刪除
+        dp.write_bytes(exported)
+        assert G.draft_holds_newer_edits(dp, baseline, exported) is False
+        assert G.clear_progress(
+            fund, start, end, cfg, baseline=baseline, exported_bytes=exported
+        )[1] is True
+        assert not dp.exists()
+        # 真的走一次完成路徑：commit_window 保留較新的草稿，labelled 仍寫入
+        newer = L.to_frame(
+            L.seed_evenly(index, 4, label="range", source=L.HUMAN_EDITED), fund
+        )
+        G.save_labels(newer, dp)
+        st = os.stat(lp)
+        future2 = st.st_mtime_ns + 10**9
+        os.utime(dp, ns=(future2, future2))
+        rep = G.commit_window(fund, start, end, L.to_frame(
+            L.seed_evenly(index, 3, label="range", source=L.HUMAN), fund
+        ), cfg)
+        assert rep.draft_kept is not None, rep
+        assert not dp.exists(), "已搬到 data/.tmp/ 就不該留在 .autosave"
+        assert rep.draft_kept.exists() and rep.draft_kept.parent == G.scratch_dir(cfg)
+        assert rep.labelled.exists()
     finally:
         shutil.rmtree(base, ignore_errors=True)
 

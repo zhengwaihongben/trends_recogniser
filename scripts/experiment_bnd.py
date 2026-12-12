@@ -66,7 +66,7 @@ from trendseg.eval import (  # noqa: E402
 from trendseg.labeling import load_labels  # noqa: E402
 from trendseg.model import PARAM_KEYS  # noqa: E402
 from trendseg.postprocess import segment_iou  # noqa: E402
-from trendseg.train import TrainConfig, train_loop  # noqa: E402
+from trendseg.train import TRAIN_ENV_VAR, TrainConfig, train_loop  # noqa: E402
 from trendseg.train_data import build_dataset  # noqa: E402
 
 import scripts.run_stage2 as rs2  # noqa: E402  （重用同一套切片/推論/彙總）
@@ -664,11 +664,15 @@ def main(argv=None) -> int:
         "（配合 --groups '' 可只做合併與出表）",
     )
     parser.add_argument("--quiet", action="store_true")
+    parser.add_argument(
+        "--i-know-this-trains",
+        action="store_true",
+        help=(
+            "確認「這支腳本會真的訓練模型」（每組 × 每個 seed 都訓練）；"
+            "未設 TRENDSEG_ALLOW_TRAIN=1 時必填"
+        ),
+    )
     args = parser.parse_args(argv)
-
-    # train_loop 的第二道守門需要明確 allow_training=True；main() 的 env 守門
-    # 由這支腳本自己設，避免使用者忘記。
-    os.environ.setdefault("TRENDSEG_ALLOW_TRAIN", "1")
 
     keys = [k.strip() for k in args.groups.split(",") if k.strip()]
     if keys == ["none"]:  # PowerShell 傳不進空字串時的特例：只合併
@@ -679,6 +683,20 @@ def main(argv=None) -> int:
         return 2
     if not keys and not args.merge_from:
         print("--groups 為空時必須給 --merge-from", file=sys.stderr)
+        return 2
+
+    # review #18：不再自己 os.environ.setdefault("TRENDSEG_ALLOW_TRAIN","1")，
+    # 訓練必須由使用者明確同意（旗標或環境變數），只合併既有結果則不需同意。
+    if keys and args.i_know_this_trains and os.environ.get(TRAIN_ENV_VAR) != "1":
+        os.environ[TRAIN_ENV_VAR] = "1"
+    if keys and os.environ.get(TRAIN_ENV_VAR) != "1":
+        print(
+            "拒絕執行：這支腳本會真的訓練 Stage 2 模型（每組 × 每個 seed 都訓練）。\n"
+            '  確認要跑：加 --i-know-this-trains，或設 $env:TRENDSEG_ALLOW_TRAIN="1"。\n'
+            '  只合併既有結果：--groups "" --merge-from docs/bnd_experiment.json'
+            "（不訓練、不需旗標）。",
+            file=sys.stderr,
+        )
         return 2
     try:
         seeds = [int(s) for s in args.seeds.split(",") if s.strip()]

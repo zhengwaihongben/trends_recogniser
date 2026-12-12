@@ -17,6 +17,10 @@ tmp*/
 *.csv.relabelbak
 *.csv.bapplybak
 *.csv.endpointbak
+*.csv.bak.*
+*.csv.*.bak
+*.bak
+data/**/*.bak
 
 # 可重新抓取 / 可重算的資料（不入庫；需要時用 scripts/fetch_nav.py 重抓）
 data/non_labelled/

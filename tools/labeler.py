@@ -603,6 +603,10 @@ def _now() -> str:
     return time.strftime("%H:%M:%S")
 
 
+# 狀態快照用：欄位原本不存在（換版本的物件）跟「值是 None」要分得出來。
+_MISSING = object()
+
+
 def _utf8_stdout() -> None:
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -648,6 +652,8 @@ class FinishReport:
     raw_message: str
     progress_removed: bool
     draft_removed: bool
+    # 草稿比匯出的標注新時不刪，改搬到 data/.tmp/：這裡是它的新路徑。
+    draft_kept: Path | None = None
 
 
 def finish_error_message(errs, limit: int = 8) -> str:
@@ -664,23 +670,102 @@ def retire_blocker_message(blockers, limit: int = 8) -> str:
     return "\n".join(lines)
 
 
-def clear_progress(fund: str, start, end, cfg: dict | None = None) -> tuple[bool, bool]:
-    """刪掉該窗口的 in_progress 進度檔與 .autosave 草稿；回 `(進度, 草稿)`。"""
-    gone: list[bool] = []
-    for path in (
-        in_progress_path(fund, start, end, cfg),
-        draft_path(fund, start, end, cfg),
-    ):
+def clear_progress(
+    fund: str,
+    start,
+    end,
+    cfg: dict | None = None,
+    *,
+    baseline: os.stat_result | None = None,
+    exported_bytes: bytes | None = None,
+) -> tuple[bool, bool, Path | None]:
+    """清掉該窗口的進度檔與草稿；回 `(進度已刪, 草稿已刪, 保留下來的草稿)`。
+
+    草稿**比這次匯出的內容新**時不能刪：那代表「存了 labelled 之後又改了東西」
+    （F5 重讀後繼續標、或上次完成後又動過），刪掉等於把使用者最後那幾筆判斷
+    一起刪了。這種草稿改放到 `data/.tmp/` 留給人看，不擋完成流程。
+    """
+    progress_gone = False
+    path = in_progress_path(fund, start, end, cfg)
+    try:
+        if path.exists():
+            path.unlink()
+            progress_gone = True
+    except OSError as exc:  # noqa: BLE001 - 刪不掉不該讓「完成」整個失敗
+        print(f"[labeler] 刪除 {path} 失敗：{exc}", file=sys.stderr)
+
+    draft = draft_path(fund, start, end, cfg)
+    if not draft.exists():
+        return progress_gone, False, None
+    kept: Path | None = None
+    if draft_holds_newer_edits(draft, baseline, exported_bytes):
+        kept = keep_draft_aside(draft, cfg)
+        if kept is not None:
+            print(f"[labeler] 草稿比匯出的標注新，保留為 {kept}")
+            return progress_gone, False, kept
+    try:
+        draft.unlink()
+        return progress_gone, True, None
+    except OSError as exc:  # noqa: BLE001
+        print(f"[labeler] 刪除 {draft} 失敗：{exc}", file=sys.stderr)
+        return progress_gone, False, None
+
+
+def scratch_dir(cfg: dict | None = None) -> Path:
+    """用完即可丟的暫存目錄：`data/.tmp`（跟著 `[data].label_dir` 走）。"""
+    return dataio.get_label_dir(cfg).parent / ".tmp"
+
+
+def draft_holds_newer_edits(
+    draft: Path,
+    baseline: os.stat_result | None,
+    exported_bytes: bytes | None = None,
+) -> bool:
+    """草稿裡是不是還有「這次匯出的 labelled 沒有的東西」。
+
+    兩個訊號，任何一個成立就當成有東西要留：
+    * 內容和剛寫出去的 CSV 不一樣（`exported_bytes`）——草稿是另一份判斷；
+    * 草稿比被覆蓋的舊 labelled 新（mtime、size 一起比）。
+
+    `baseline` 是**覆寫前**那個 labelled 的 stat；沒有舊檔時（第一次完成）
+    只有在草稿內容與匯出內容不同時才保留。
+    """
+    d = Path(draft)
+    if not d.exists():
+        return False
+    if exported_bytes is not None:
         try:
-            if path.exists():
-                path.unlink()
-                gone.append(True)
-            else:
-                gone.append(False)
-        except OSError as exc:  # noqa: BLE001 - 刪不掉不該讓「完成」整個失敗
-            print(f"[labeler] 刪除 {path} 失敗：{exc}", file=sys.stderr)
-            gone.append(False)
-    return gone[0], gone[1]
+            if d.read_bytes() == exported_bytes:
+                # 內容一模一樣：這次匯出已經把草稿的東西全寫進 labelled 了。
+                return False
+        except OSError:
+            return True  # 讀不到就假設有東西，不要刪
+    if baseline is None:
+        return exported_bytes is not None
+    try:
+        st = d.stat()
+    except OSError:
+        return True
+    return (st.st_mtime_ns, st.st_size) > (baseline.st_mtime_ns, baseline.st_size)
+
+
+def keep_draft_aside(draft: Path, cfg: dict | None = None) -> Path | None:
+    """把較新的草稿搬進 `data/.tmp/`（檔名加時間戳），回新路徑；失敗回 None。"""
+    src = Path(draft)
+    try:
+        d = scratch_dir(cfg)
+        d.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        dest = d / f"{src.name}.{stamp}"
+        n = 1
+        while dest.exists():
+            dest = d / f"{src.name}.{stamp}.{n}"
+            n += 1
+        os.replace(src, dest)
+        return dest
+    except OSError as exc:  # noqa: BLE001 - 搬不動就退回「照原樣留著」
+        print(f"[labeler] 保留草稿 {src} 失敗：{exc}", file=sys.stderr)
+        return None
 
 
 def commit_window(
@@ -695,13 +780,20 @@ def commit_window(
     target.parent.mkdir(parents=True, exist_ok=True)
     bak = target.with_name(target.name + ".bak")
     backup: Path | None = None
+    # 覆寫前先記下舊 labelled 的 stat：草稿「比舊檔新」就是這次要保護的訊號。
+    baseline: os.stat_result | None = None
     try:
         if target.exists():
+            baseline = target.stat()
             bak.write_bytes(target.read_bytes())
             backup = bak
     except OSError:
         backup = None  # 備份失敗不該擋完成（與存檔同一套規則）
     save_labels(frame, target)  # 失敗就往上丟：呼叫端負責顯示，且還沒動原始檔
+    try:
+        exported = target.read_bytes()
+    except OSError:
+        exported = None
     raw_deleted, raw_message = dataio.post_label_retire(
         fund, start, end, labelled_path=target, errors=0, cfg=cfg
     )
@@ -709,7 +801,9 @@ def commit_window(
         print(f"[labeler] 完成：{raw_message}")
     else:
         print(f"[labeler] 完成：{raw_message}（沒有原始檔可刪，跳過）")
-    progress_removed, draft_removed = clear_progress(fund, start, end, cfg)
+    progress_removed, draft_removed, draft_kept = clear_progress(
+        fund, start, end, cfg, baseline=baseline, exported_bytes=exported
+    )
     return FinishReport(
         labelled=target,
         backup=backup,
@@ -717,6 +811,7 @@ def commit_window(
         raw_message=raw_message,
         progress_removed=progress_removed,
         draft_removed=draft_removed,
+        draft_kept=draft_kept,
     )
 
 
@@ -806,6 +901,10 @@ class LabelerApp:
         self.has_progress_file = False
         # 目前標籤：滑鼠框選新段時用它（1/2/3 會同步改這裡，工具列下拉也可以）
         self.label_mode = "range"
+        # 本窗口「至少出現過一次明確的標注動作」了嗎？只由 set_label／框選／
+        # p、a 確認、或載入本來就有人工痕跡的檔案設成 True。切分/合併/移邊界
+        # 不算：否則空白畫布按一次 `s` 就變成「審核完成」（見 _review_gate）。
+        self.decided = False
         # 滑鼠拖曳：{"kind": "pending"|"boundary"|"range", ...}
         self._drag: dict | None = None
         self._band: Rectangle | None = None  # 框選時的半透明矩形
@@ -1369,6 +1468,54 @@ class LabelerApp:
             return False
         return self.load_entry(entry, source=source)
 
+    # 載入窗口會動到的所有狀態。load_entry 是「全有或全無」：任何一步失敗
+    # （檔案不見、CSV 壞掉、段解析不出來）就把這組值原樣還原，絕不留半切換。
+    _VIEW_STATE = (
+        "entry",
+        "raw_path",
+        "fund",
+        "nav",
+        "index",
+        "logy",
+        "window_name",
+        "has_labelled_file",
+        "has_candidate_file",
+        "has_progress_file",
+        "_extra",
+        "view",
+        "segs",
+        "sel",
+        "cursor",
+        "history",
+        "mod_count",
+        "dirty",
+        "memory_from_file",
+        "_notes",
+        "source_kind",
+        "label_mode",
+        "status_target",
+        "decided",
+    )
+
+    def _snapshot_view(self) -> dict:
+        snap: dict = {}
+        for name in self._VIEW_STATE:
+            try:
+                snap[name] = getattr(self, name)
+            except AttributeError:
+                snap[name] = _MISSING
+        return snap
+
+    def _restore_view(self, snap: dict) -> None:
+        for name, val in snap.items():
+            if val is _MISSING:
+                try:
+                    delattr(self, name)
+                except AttributeError:
+                    pass
+            else:
+                setattr(self, name, val)
+
     def load_entry(self, entry: WindowEntry, *, source: str = SOURCE_AUTO) -> bool:
         """載入一個窗口（一個原始淨值檔）。
 
@@ -1382,7 +1529,30 @@ class LabelerApp:
         窗口是原子的：檔案涵蓋哪些交易日就標哪些。`--start/--end` 只用來「選
         窗口」（交給 `find_raw`），不在窗口內部再裁一刀——一裁下去檔名（＝窗口）
         和檔案內容就不一致，`--list` 也會對不起來。
+
+        也是**全有或全無**的：檔案不存在／CSV 壞掉／段解析失敗時，畫面上的
+        段、選取、來源、驗證全部留在原本那個窗口，不會出現「基金換了、段還是
+        上一個窗口」的半切換狀態（那種狀態下按 Ctrl+E 會把 A 窗口的段寫成
+        B 窗口的 labelled）。
         """
+        snap = self._snapshot_view()
+        try:
+            ok = self._load_entry_apply(entry, source=source)
+        except Exception as exc:  # noqa: BLE001 - 壞檔要顯示，不能讓半切換狀態留著
+            self._restore_view(snap)
+            print(f"[labeler] 載入 {entry.name} 失敗：{exc}", file=sys.stderr)
+            try:
+                messagebox.showerror("載入失敗", f"{entry.name}\n{exc}")
+            except tk.TclError:
+                pass
+            self.flash(f"載入 {entry.name} 失敗，維持原窗口（{exc}）")
+            return False
+        if not ok:
+            self._restore_view(snap)
+            return False
+        return True
+
+    def _load_entry_apply(self, entry: WindowEntry, *, source: str = SOURCE_AUTO) -> bool:
         fund = entry.fund
         try:
             nav_full = read_raw_file(entry.path)
@@ -1500,6 +1670,9 @@ class LabelerApp:
         self.mod_count = 0
         self.dirty = False
         self.memory_from_file = kind != SOURCE_BLANK
+        # 檔案裡本來就有人工痕跡（labelled/progress 的人工段）＝這一窗已經有
+        # 人的判斷，重開後直接完成是合理的；只有 model/blank 才要重新確認。
+        self.decided = L.human_touched(segs) or kind == SOURCE_LABELLED
         self._notes = notes
         self.source_kind = kind
         self.label_mode = "range"
@@ -2357,6 +2530,8 @@ class LabelerApp:
             res = L.apply_range(self.segs, self.index, lo, hi, label=self.label_mode)
             new_sel = None
             if res.changed:
+                # 框選＝人明確指定了這塊的標籤：這是「看過這個窗口」的證據。
+                self.decided = True
                 j = L.segment_at(res.segs, lo)
                 new_sel = j if j is not None else None
             self._commit(res, new_sel=new_sel)
@@ -2595,16 +2770,20 @@ class LabelerApp:
         self.set_label_mode(label)
         if not self.segs:
             return
+        # 按 1/2/3 本身就是一次明確判斷（即使 label 沒變也是「我看過這一段」）。
+        self.decided = True
         self._commit(L.set_label(self.segs, self.index, self.sel, label))
 
     def accept(self) -> None:
         if not self.segs:
             return
+        self.decided = True  # p ＝ 逐段確認 model 段
         self._commit(L.accept_one(self.segs, self.sel))
 
     def accept_all(self) -> None:
         if not self.segs:
             return
+        self.decided = True  # a ＝ 整窗確認
         self._commit(L.accept_all(self.segs))
 
     def split(self) -> None:
@@ -2714,7 +2893,48 @@ class LabelerApp:
     # ------------------------------------------------------------------ #
     # 存檔 / 草稿
     # ------------------------------------------------------------------ #
+    def _review_gate(self) -> L.ReviewGate:
+        """唯一的審核閘門：存檔與完成都只認這一個判斷。
+
+        `data/labelled/` 是「已完成」的檔案，`review_state_of()` 只看它有沒有
+        model 行。所以「能不能寫 labelled」必須跟「能不能完成」用同一套判斷，
+        否則存檔就變成繞過驗證的後門（半成品也會被算成已審核）。
+        """
+        self.refresh_validation()
+        nav = None
+        if self.nav is not None:
+            nav = self.nav.get("nav") if hasattr(self.nav, "get") else None
+        gate = L.window_review_gate(
+            self.segs,
+            self.index,
+            self.cfg,
+            nav=nav,
+            fund=self.entry.fund if self.entry else "",
+            issues=self.issues,
+            decided=bool(getattr(self, "decided", False)),
+        )
+        if not gate.ok or not self.entry:
+            return gate
+        # 預檢：能不能退休原始檔。存檔也要問，不然會留下「labelled 已審核、
+        # 原始檔還在」的窗口——`--next` 會跳過它，那個 raw 就永遠沒人清。
+        blockers = dataio.retire_blockers(
+            self.entry.fund,
+            self.entry.start,
+            self.entry.end,
+            self.cfg,
+            segments=[(seg.start, seg.end) for seg in self.segs],
+        )
+        if blockers:
+            return gate.rejected("原始檔還不能退休（尚未刪除）", blockers)
+        return gate
+
     def save(self) -> bool:
+        """Ctrl+S：能通過審核閘門才寫 `data/labelled/`，否則只寫進度。
+
+        「存檔」與「完成」共用 `_review_gate()`：有 error、還是空白畫布、
+        沒有任何人工判斷時一律只寫 `data/in_progress/`，狀態列說明為什麼，
+        這樣 `--list` 不會把半成品算成已審核。
+        """
         if not self.entry or not self.segs:
             self.flash("尚無可存的標注")
             return False
@@ -2723,11 +2943,10 @@ class LabelerApp:
             # 這種檔案比沒有檔案更糟（會被當成已標注）。不寫。
             self.flash("空白畫布尚未標注，未寫檔（先切一段或框選再存）")
             return False
+        gate = self._review_gate()
+        if not gate.ok:
+            return self._save_in_progress_only(f"尚未完成：{gate.reason}")
         target = self.entry.label_file(self.cfg)
-        # 存檔前重算一次驗證：錯誤允許存（半成品也要能保住進度），但狀態列轉紅
-        # 且底部訊息保留，讓使用者知道這檔還沒乾淨。
-        self.refresh_validation()
-        errs = [i for i in self.issues if i.is_error]
         # 存檔是覆寫：同一個窗口重存時，先留一份 `<code>_<s>_<e>.csv.bak`
         # （單一代，只保留上一次的內容）；備份失敗不該擋存檔。
         bak = target.with_name(target.name + ".bak")
@@ -2747,10 +2966,30 @@ class LabelerApp:
         self._state_cache.pop(str(target), None)
         self._set_status_saved("存檔", target)
         self._refresh_progress()
-        if errs:
-            self.flash(f"已存檔 {self._rel(target)}（仍有 {len(errs)} 個 error）")
+        warns = [i for i in self.issues if not i.is_error]
+        if warns:
+            self.flash(f"已存檔 {self._rel(target)}（{len(warns)} 個 warn）")
         else:
             self.flash(f"已存檔 {self._rel(target)}")
+        return True
+
+    def _save_in_progress_only(self, reason: str) -> bool:
+        """閘門沒過時的存檔落點：只寫 `data/in_progress/`，並說明原因。"""
+        target = in_progress_path(
+            self.entry.fund, self.entry.start, self.entry.end, self.cfg, create=True
+        )
+        try:
+            save_labels(self._frame(), target)
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror("存進度失敗", f"{target}\n{exc}")
+            return False
+        # 畫面已經落地（在 in_progress）→ 未存檔紅點可以清掉；但 memory_from_file
+        # 不動：進度檔不是 labelled，不能因此算「已審核」。
+        self.dirty = False
+        self.last_progress_ts = _now()
+        self._set_status_saved("進度", target)
+        self._refresh_progress()
+        self.flash(f"已存進度（{reason}）→ {self._rel(target)}")
         return True
 
     def save_progress(self) -> bool:
@@ -2804,24 +3043,22 @@ class LabelerApp:
         if len(self.segs) == 1 and self.segs[0].source == L.BLANK:
             self.flash("空白畫布尚未標注，無法完成（先切一段或框選）")
             return False
-        # 用該窗口的交易日索引重算驗證（NAV 也是這個窗口的），
-        # 不是拿全歷史去驗；否則端點/區間誤差會全部誤報。
-        self.refresh_validation()
-        errs = [i for i in self.issues if i.is_error]
-        if errs:
-            self._show_finish_errors(errs)
+        # 唯一的閘門（存檔也走同一個）：驗證 → 有沒有人的判斷 → 原始檔能不能退休。
+        # 用該窗口的交易日索引重算驗證（NAV 也是這個窗口的），不是拿全歷史去驗；
+        # 否則端點/區間誤差會全部誤報。
+        gate = self._review_gate()
+        if gate.blockers:
+            # 預檢：任何寫入之前先確認原始檔能退休（不寫 labelled、不刪檔、不關窗）。
+            self._panel_retire_blockers(list(gate.blockers))
+            self._show_finish_blockers(list(gate.blockers))
             return False
-        # 預檢：任何寫入之前先確認原始檔能退休（不寫 labelled、不刪檔、不關窗）。
-        blockers = dataio.retire_blockers(
-            self.entry.fund,
-            self.entry.start,
-            self.entry.end,
-            self.cfg,
-            segments=[(seg.start, seg.end) for seg in self.segs],
-        )
-        if blockers:
-            self._panel_retire_blockers(blockers)
-            self._show_finish_blockers(blockers)
+        if gate.errors:
+            self._show_finish_errors(list(gate.errors))
+            return False
+        if not gate.ok:
+            # 空白畫布／完全沒有標注動作：不是 error，卻也還沒審核。講清楚原因，
+            # 不要靜默把 model 段寫成 labelled。
+            self.flash(f"無法完成：{gate.reason}")
             return False
         try:
             report = commit_window(
@@ -2839,6 +3076,9 @@ class LabelerApp:
             print("[labeler] 已刪除 in_progress 進度檔")
         if report.draft_removed:
             print("[labeler] 已刪除 .autosave 草稿")
+        elif report.draft_kept is not None:
+            print(f"[labeler] 草稿比匯出的標注新，保留為 {report.draft_kept}")
+            self.flash(f"草稿比標注新，已保留為 {self._rel(report.draft_kept)}")
         self.root.destroy()
         return True
 
@@ -2913,6 +3153,9 @@ class LabelerApp:
             return
         self.history.push(self.segs, self.sel)
         self.segs = L.normalize(segs, self.index)
+        # 草稿裡只要有人的判斷，就算「這一窗已經被看過」；全是 model 的草稿
+        # 仍然要重新確認（否則載入舊候選草稿就能直接完成）。
+        self.decided = L.human_touched(self.segs)
         self.sel = 0
         self.cursor = self.segs[0].start
         self.mod_count += 1
@@ -3714,6 +3957,8 @@ def run_selftest(args: argparse.Namespace) -> int:
                 tmp_draft.parent.mkdir(parents=True, exist_ok=True)
                 save_labels(app._frame(), tmp_draft)  # 假草稿：驗證「完成會清掉它」
                 app.segs = L.seed_evenly(app.index, 2, label="range", source=L.HUMAN)
+                # 種子等於「使用者已經標過」：審核閘門看的是這個旗標（切分不算）。
+                app.decided = True
                 app.sel, app.cursor = 0, app.segs[0].start
                 app.dirty = saved_dirty
                 app.refresh_validation()  # 保險：真的沒有 error 才進「完成」

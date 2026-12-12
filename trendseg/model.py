@@ -25,7 +25,8 @@
   有資料再決定是否加正則）。forward 因此是純定的，方便數值梯度檢查。
 * 參數一律 float32；若呼叫端傳入 float64 參數（測試的數值梯度檢查會這樣做），
   全部運算會自動跟著用 float64，梯度也回傳 float64。
-* 本模組 import 期只依賴 numpy，不依賴 trendseg 其他 lane。
+* 本模組 import 期只依賴 numpy 與 ``trendseg.fileio``（純標準庫的原子寫檔），
+  不依賴 trendseg 其他 lane。
 
 模組內固定的參數 key
 --------------------
@@ -61,9 +62,12 @@ offset_aux_weight``，預設 0.0 = 完全不影響損失與解碼）。它永遠
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
 import numpy as np
+
+from .fileio import atomic_write_bytes
 
 __all__ = [
     "PARAM_KEYS",
@@ -941,6 +945,9 @@ def save_params(params, path) -> Path:
     ``meta_bnd_local_feats``、``meta_hidden``），讓 :func:`load_params` 與人看得懂
     這個檔案的邊界頭佈局；``load_params`` 也會忽略所有 ``meta_`` 前綴的 key，
     所以舊程式讀新檔不會被多出來的欄位影響。
+
+    review #13：先寫進同目錄暫存檔再 ``os.replace``（`fileio.atomic_write_bytes`），
+    所以中途失敗不會留下半個 npz——上一份好的參數還在那裡。**格式不變**。
     """
     out = Path(path)
     if out.suffix != ".npz":
@@ -954,8 +961,9 @@ def save_params(params, path) -> Path:
         [1 if bnd_rows > 2 * hid else 0], dtype=np.int64
     )
     payload["meta_hidden"] = np.asarray([hid], dtype=np.int64)
-    np.savez_compressed(out, **payload)
-    return out
+    buf = io.BytesIO()
+    np.savez_compressed(buf, **payload)
+    return atomic_write_bytes(out, buf.getvalue())
 
 
 def load_params(path) -> dict:

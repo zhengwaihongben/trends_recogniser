@@ -34,13 +34,14 @@ validate 則驗到該檔最後一天；兩者都用 `trendseg.window` 的同一�
 
 不給任何參數時是互動模式：先印狀態表，再問要標哪一檔。
 
-exit code：validate 有 error → 2；其餘 0；找不到基金 / 產生候選失敗 → 1。
+exit code：validate 有 error → 2；非法代碼／日期（未過 `trendseg.dataio.validate_fund`
+或 `trendseg.window.parse_day`）→ 2；找不到基金 / 產生候選失敗 → 1；其餘 0。
+非法輸入一律在組任何路徑、開任何子行程之前就擋掉。
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import subprocess
 import sys
 import unicodedata
@@ -86,6 +87,14 @@ MISSING = "未取得"
 # `--next` 的優先序：先候選、再已開啟、最後未取得（已審核一律跳過）
 _STATUS_PRIORITY = {CANDIDATE_ONLY: 0, SEEDED: 1, MISSING: 2}
 
+# 共用 predicate（`annotate_common.label_state_of()`）的結果 → CLI 四種顯示字樣。
+_STATE_TEXT = {
+    common.REVIEWED: REVIEWED,
+    common.SEEDED: SEEDED,
+    common.CANDIDATE: CANDIDATE_ONLY,
+    common.NO_LABEL: MISSING,
+}
+
 # 表格欄寬（以終端顯示寬度計，中文算 2）；倒數第二欄是「建議窗口」
 _WIDTHS = (8, 10, 23, 10, 24, 4)
 
@@ -114,41 +123,21 @@ def _pad(text: object, width: int, *, right: bool = False) -> str:
     return gap + s if right else s + gap
 
 
-def _read_rows(path: Path) -> list[dict[str, str]] | None:
-    """讀 7 欄標注 CSV；讀不到或格式壞掉回傳 None（呼叫端決定怎麼降級）。"""
-    try:
-        with open(path, "r", encoding="utf-8-sig", newline="") as fh:
-            return list(csv.DictReader(fh))
-    except (OSError, csv.Error, UnicodeDecodeError):
-        return None
-
-
 def label_state(label_csv: Path | str, candidate_csv: Path | str) -> str:
     """依 labelled / candidates 檔判定四種狀態之一。
 
+    判定本身在 `annotate_common.label_state_of()`（GUI 清單用的同一份）；
+    這裡只把 `reviewed/seeded/candidate/none` 轉成 CLI 的顯示字樣。
     壞檔一律當「已開啟」：不能算審核過，也不能讓進度統計爆掉。
     """
-    lp = Path(label_csv)
-    cp = Path(candidate_csv)
-    if lp.exists():
-        rows = _read_rows(lp)
-        if rows is None:
-            return SEEDED
-        for row in rows:
-            if str(row.get("source", "")).strip() == "model":
-                return SEEDED
-        return REVIEWED
-    if cp.exists():
-        return CANDIDATE_ONLY
-    return MISSING
+    return _STATE_TEXT[common.label_state_of(label_csv, candidate_csv)]
 
 
 def segment_count(label_csv: Path | str, candidate_csv: Path | str) -> int | None:
     """段數：優先用 labelled 檔，其次候選檔；兩者都沒有（或讀不到）回傳 None。"""
     for path in (Path(label_csv), Path(candidate_csv)):
         if path.exists():
-            rows = _read_rows(path)
-            return None if rows is None else len(rows)
+            return common.label_segment_count(path)
     return None
 
 
@@ -330,6 +319,29 @@ def prepare_cmd(fund: str) -> list[str]:
     return common.python_cmd(common.MAKE_CANDIDATES, "--funds", fund)
 
 
+def validate_fund(code) -> str:
+    """基金代碼先過共用白名單（`trendseg.dataio.validate_fund`）；不合法丟 ValueError。
+
+    review：代碼會被接進檔名／路徑，`..\\..\\x`、`a/b` 這種輸入必須在**組任何
+    路徑之前**擋掉，不能等到 `load_raw()` 才炸或安靜降級。
+    """
+    return dataio.validate_fund(code)
+
+
+def validate_dates(start, end) -> tuple[str | None, str | None]:
+    """`--start` / `--end` 先過 `trendseg.window.parse_day()`；格式錯丟 ValueError。
+
+    回傳正規化後的 ISO 字串（`YYYY-MM-DD`）或 None；組路徑、開 GUI 之前就把
+    壞日期擋掉，避免 `label_path_for()` 在建檔名時才炸。
+    """
+    lo = parse_day(start, name="開始日期")
+    hi = parse_day(end, name="結束日期")
+    return (
+        None if lo is None else lo.date().isoformat(),
+        None if hi is None else hi.date().isoformat(),
+    )
+
+
 def _window_args(start: str | None, end: str | None) -> list[str]:
     """把標注窗口轉成命令列旗標；None / 空白＝不指定（維持全歷史）。"""
     out: list[str] = []
@@ -370,28 +382,33 @@ def plan_actions(
 
     有給窗口時，標注檔 / 候選檔一律指到**同一窗口**的那一份
     （`<code>_<YYYYMMDD>_<YYYYMMDD>.csv`），一檔多窗口才不會互相蓋掉。
+
+    代碼與日期在組任何路徑之前先驗（不合法丟 `ValueError`）：這裡是唯一會把
+    使用者輸入接進檔名的地方，擋在這裡就不會有路徑穿越。
     """
+    code = validate_fund(fund)
+    start, end = validate_dates(start, end)
     if start is not None and end is not None:
-        lp = dataio.label_path_for(fund, start, end, cfg=cfg)
-        cp = dataio.candidate_path_for(fund, start, end, cfg=cfg)
+        lp = dataio.label_path_for(code, start, end, cfg=cfg)
+        cp = dataio.candidate_path_for(code, start, end, cfg=cfg)
         # 還沒改名成新命名的舊資料（<code>.csv）也要用得到，不然會誤判「沒有候選檔」
         if not cp.exists():
-            legacy_cp = dataio.candidate_path(fund, cfg=cfg)
+            legacy_cp = dataio.candidate_path(code, cfg=cfg)
             if legacy_cp.exists():
                 cp = legacy_cp
         if not lp.exists():
-            legacy_lp = dataio.label_path(fund, cfg=cfg)
+            legacy_lp = dataio.label_path(code, cfg=cfg)
             if legacy_lp.exists():
                 lp = legacy_lp
     else:
-        lp = dataio.label_path(fund, cfg=cfg)
-        cp = dataio.candidate_path(fund, cfg=cfg)
+        lp = dataio.label_path(code, cfg=cfg)
+        cp = dataio.candidate_path(code, cfg=cfg)
     need = not cp.exists()
     return {
-        "fund": fund,
+        "fund": code,
         "need_candidates": need,
-        "prepare": prepare_cmd(fund) if need else None,
-        "labeler": labeler_cmd(fund, start, end),
+        "prepare": prepare_cmd(code) if need else None,
+        "labeler": labeler_cmd(code, start, end),
         "validate": validate_cmd(lp, start, end),
         "label_path": lp,
         "candidate_path": cp,
@@ -496,6 +513,29 @@ def resolve_window(
     return data, ""
 
 
+def _newer_draft(
+    fund: str, start: str, end: str, label_path: Path | str, cfg: dict | None = None
+) -> Path | None:
+    """同窗口的 `data/in_progress/` 草稿若比標注檔新，回草稿路徑（否則 None）。
+
+    review：完成流程會把 non_labelled 的原始檔歸檔；若使用者在存檔後又按過
+    Ctrl+S（草稿更新），原始檔一被搬走，較新的草稿就再也開不起來。這裡先看
+    mtime，草稿較新就**不**回收原始檔，等使用者自己處理。
+    """
+    lp = Path(label_path)
+    if not lp.is_file():
+        return None
+    draft = dataio.in_progress_path(fund, start, end, cfg, create=False)
+    if not draft.is_file():
+        return None
+    try:
+        if draft.stat().st_mtime > lp.stat().st_mtime:
+            return draft
+    except OSError:  # 讀不到 mtime 時不擋（維持原本行為）
+        return None
+    return None
+
+
 def annotate_fund(
     fund: str,
     cfg: dict | None = None,
@@ -506,6 +546,12 @@ def annotate_fund(
 ) -> int:
     """準備 → 開標注器 → 驗證，回傳本程式的 exit code。"""
     cfg = dataio.load_config() if cfg is None else cfg
+    try:
+        fund = validate_fund(fund)
+        start, end = validate_dates(start, end)
+    except ValueError as exc:
+        print(f"錯誤：{exc}", file=sys.stderr)
+        return 2
     available = dataio.list_raw_funds(cfg=cfg)
     if fund not in available:
         print(
@@ -564,10 +610,17 @@ def annotate_fund(
         exit_code = 2 if proc.returncode != 0 else 0
 
     # 驗證通過才回收 non_labelled 的那個窗口檔（0 error 且標注檔存在）。
-    # 有 error 就留著，方便原窗口直接重標。
+    # 有 error 就留著，方便原窗口直接重標；有較新的進行中草稿也留著（見 `_newer_draft`）。
     start_text, end_text = _window_text(window)
+    draft = (
+        None
+        if start_text is None or end_text is None
+        else _newer_draft(fund, start_text, end_text, plan["label_path"], cfg)
+    )
     if start_text is None or end_text is None:
         print("沒有明確窗口，保留 non_labelled 檔")
+    elif draft is not None:
+        print(f"保留 non_labelled 檔：有較新的進行中草稿 {draft}")
     else:
         _deleted, message = common.post_label_retire(
             fund, start_text, end_text, plan["label_path"], errors, cfg
@@ -609,10 +662,11 @@ def _ask_fetch_code() -> str | None:
     if not code:
         print("沒有輸入代碼，取消。")
         return None
-    if not common.is_valid_fund_code(code):
-        print(f"基金代碼格式不對（純數字、SH000001 這類指數碼或美股 ticker）：{code!r}，取消。")
+    try:
+        return validate_fund(code)
+    except ValueError as exc:
+        print(f"{exc}，取消。")
         return None
-    return code
 
 
 def ask_fetch_window(
@@ -674,7 +728,10 @@ def raw_write_path(
 
     一檔多窗口就是多個檔並存，所以檔名一定帶窗口。沒給窗口時退回該檔最新的
     窗口；該檔一個窗口都沒有時才用舊命名 `<code>_daily_nav.csv`。
+
+    代碼先過白名單：這支會把 `code` 直接接進檔名，不能讓 `..\\x` 過關。
     """
+    code = dataio.validate_fund(code)
     if isinstance(start, dict) and cfg is None:  # 舊呼叫端：raw_write_path(code, cfg)
         start, cfg = None, start
     if start is None or end is None:
@@ -770,6 +827,12 @@ def fetch_fund_csv(
     讓互動模式能回清單、`--fetch` 能回 exit code。
     """
     cfg = dataio.load_config() if cfg is None else cfg
+    try:
+        code = validate_fund(code)
+        start, end = validate_dates(start, end)
+    except ValueError as exc:
+        print(f"錯誤：{exc}", file=sys.stderr)
+        return "error", None
     today = date.today()
     try:
         lo = parse_day(start or DEFAULT_START, name="開始日期")
@@ -820,6 +883,12 @@ def fetch_only(
     cfg: dict | None = None,
 ) -> int:
     """非互動抓取（`--fetch <code>`）：只寫檔、不開 GUI；成功 / 略過 exit 0。"""
+    try:
+        code = validate_fund(code)
+        start, end = validate_dates(start, end)
+    except ValueError as exc:
+        print(f"錯誤：{exc}", file=sys.stderr)
+        return 2
     status, _frame = fetch_fund_csv(
         code, start, end, force=force, source=source, cfg=cfg
     )
@@ -843,7 +912,12 @@ def refetch_and_annotate(
     並沿用）；沒有既有資料就回 `None`（互動：回清單）或 1（非互動）。
     """
     cfg = dataio.load_config() if cfg is None else cfg
-    code = str(fund).strip()
+    try:
+        code = validate_fund(fund)
+        start, end = validate_dates(start, end)
+    except ValueError as exc:
+        print(f"錯誤：{exc}", file=sys.stderr)
+        return 2
     span = _fund_span(code, cfg)
     default_start = DEFAULT_START if span is None else span[0].isoformat()
     default_end = date.today().isoformat()

@@ -21,6 +21,8 @@ range_tol_log = 0.05        # |log(NAV_end/NAV_start)| <= 此值 視為 range（
 boundary_tolerance_days = 5 # 評估時邊界容差
 ignore_band_days = 1        # 訓練時邊界兩側忽略帶（2026-12-11 由 3 降為 1：min_len=5 後 5-6 日段在 band=3 下完全沒有方向監督）
 max_segments_per_year = 12  # 超過視為定義漂移（警告）
+min_move_log = 0.02         # 唯一的「有方向」移動門檻（log 空間）：方向判定、pivot、split/leak 一律共用，不再各自硬編碼 2%/5%
+min_len = 5                 # 段最短交易日數；必須與 [scale.main].min_len 一致（由 validate_labels 交叉檢查）
 
 [prelabel]
 hmm_states = 3

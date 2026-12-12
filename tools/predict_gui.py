@@ -120,6 +120,90 @@ def _fetch_status_note(info: dict | None) -> str:
     return " · 抓取失敗，已用本機資料"
 
 
+def _style_axes(ax) -> None:
+    ax.set_facecolor("#FFFDF8")
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
+    for spine in ("left", "bottom"):
+        ax.spines[spine].set_color("#D8D1C4")
+        ax.spines[spine].set_linewidth(0.8)
+    ax.tick_params(axis="both", colors="#7A746A", labelsize=8, length=3)
+    ax.grid(True, axis="y", color="#ECE6DB", linewidth=0.7)
+    ax.set_axisbelow(True)
+
+
+def _render_result_axes(ax, result: dict) -> None:
+    """把一次推論結果畫到任意 Axes（畫面用的、匯出用的都走這裡）。
+
+    這是**純繪圖**：只碰傳進來的 `ax`，不碰 Tk canvas 或任何全域 figure，
+    所以可以安全地在背景執行緒的離屏 Figure 上重畫同一份內容。
+    """
+    ax.clear()
+    ax.set_axis_on()
+    _style_axes(ax)
+    nav = result["nav_df"]
+    index = pd.DatetimeIndex(nav.index)
+    segments = result["segments"]
+    y = np.asarray(nav["log_nav"], dtype=float)
+
+    half_day = pd.Timedelta(hours=12)
+    for start, end, label in segments:
+        color = L.LABEL_COLORS.get(label, "#999999")
+        ax.axvspan(
+            pd.Timestamp(start) - half_day,
+            pd.Timestamp(end) + half_day,
+            color=color,
+            alpha=0.22,
+            linewidth=0,
+            zorder=1,
+        )
+
+    for start, _end, _label in segments[1:]:
+        ax.axvline(
+            pd.Timestamp(start),
+            color="#6D675E",
+            linewidth=0.75,
+            linestyle=(0, (2.5, 3.0)),
+            alpha=0.58,
+            zorder=2,
+        )
+
+    ax.plot(
+        index,
+        y,
+        color="#274060",
+        linewidth=1.25,
+        zorder=3,
+        solid_capstyle="round",
+    )
+    ax.set_ylabel("log(NAV)", color="#6F685E", fontsize=8.5, labelpad=6)
+    ax.margins(x=0.008)
+    locator = mdates.AutoDateLocator(minticks=3, maxticks=8)
+    ax.xaxis.set_major_locator(locator)
+    ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
+    handles = [
+        Patch(
+            facecolor=L.LABEL_COLORS[key],
+            alpha=0.5,
+            edgecolor="none",
+            label=L.LABEL_TEXT[key],
+        )
+        for key in L.LABEL_ORDER
+    ]
+    ax.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.006, 1.015),
+        ncol=3,
+        frameon=False,
+        fontsize=8,
+        handlelength=1.1,
+        handleheight=1.0,
+        columnspacing=1.0,
+        borderaxespad=0.0,
+    )
+
+
 class ExportDialog:
     """「匯出辨識結果」對話框：勾格式、挑資料夾、背景寫檔。
 
@@ -145,7 +229,11 @@ class ExportDialog:
         self.result = app._current_result or {}
         self.out_dir = app._default_export_dir()
         self._queue: queue.Queue = queue.Queue()
-        self._exporting = False
+        # 真正的互斥是 `_job`（RunGuard 內含 threading.Lock）；`_exporting` 只是
+        # 它投影出來的 UI 狀態。`_cancel` 是 worker 逐列檢查的取消事件。
+        self._job = L.RunGuard()
+        self._cancel = threading.Event()
+        self._export_figure = None
         self._closed = False
         self._modal = False
         self._last_dir: Path | None = None
@@ -490,6 +578,11 @@ class ExportDialog:
         except tk.TclError:
             pass
 
+    @property
+    def _exporting(self) -> bool:
+        """UI 唯讀檢視；不參與互斥（互斥在 `self._job` 的 lock 裡）。"""
+        return self._job.busy
+
     # ------------------------------------------------------------------ #
     # 互動
     # ------------------------------------------------------------------ #
@@ -539,7 +632,10 @@ class ExportDialog:
         self.export_button.configure(
             state=state, cursor="arrow" if busy else "hand2"
         )
-        self.cancel_button.configure(state=state)
+        # 「取消」在匯出中仍然可按：它會送出取消事件，不是把視窗關掉。
+        self.cancel_button.configure(
+            state="normal", text="取消匯出" if busy else "取消"
+        )
         self.pick_button.configure(state=state)
         for check in self.checks.values():
             check.configure(state=state)
@@ -604,39 +700,71 @@ class ExportDialog:
         self.hint_var.set(f"已寫入 {self.app._display_dir(out_dir)}")
         self._resize_to_content()
 
+    def _show_cancelled(self, payload: dict) -> None:
+        """取消是使用者做的決定，但已寫出的部分要誠實列出來。"""
+        self.success_box.pack_forget()
+        written = [Path(p) for p in payload.get("written") or []]
+        partial = [Path(p) for p in payload.get("partial") or []]
+        lines = [f"已取消匯出（停在 {payload.get('cancelled_at') or '—'}）。"]
+        if written:
+            lines.append("已完成：" + "、".join(p.name for p in written))
+        if partial:
+            lines.append(
+                "內容不完整（請刪除或重寫）：" + "、".join(p.name for p in partial)
+            )
+        if not written and not partial:
+            lines.append("沒有寫出任何檔案。")
+        self.error_label.configure(text="\n".join(lines), width=0)
+        self.error_label.pack(fill="x", pady=(10, 0))
+        self._resize_to_content()
+
     # ------------------------------------------------------------------ #
     # 匯出（背景執行緒）
     # ------------------------------------------------------------------ #
     def _do_export(self) -> None:
-        if self._exporting or self._closed:
+        if self._closed or not self._job.try_begin():
             return
         form = self._read_form()
         if form is None:
+            self._job.reset()
             return
+        self._cancel.clear()
         self._clear_feedback()
-        self._exporting = True
         self._set_buttons_busy(True)
-        self.hint_var.set("正在寫入檔案…")
+        self.hint_var.set("正在寫入檔案…（可按「取消匯出」）")
+        # 離屏 Figure 在 UI 執行緒畫好；worker 只 savefig 這一張，不碰畫面上的圖。
+        try:
+            self._export_figure = self.app._snapshot_figure(self.result)
+        except Exception:  # noqa: BLE001 - 畫不出圖就退回沒有 PNG，不算匯出失敗
+            self._export_figure = None
         threading.Thread(
             target=self._worker,
-            args=(form,),
+            args=(form, self._cancel, self._export_figure),
             name="export-worker",
             daemon=True,
         ).start()
-        self.win.after(80, self._poll)
+        self.win.after(60, self._poll)
 
-    def _worker(self, form: dict) -> None:
+    def _worker(self, form: dict, cancel, figure) -> None:
         try:
             payload = self.app._run_export_job(
                 self.result,
                 form["kinds"],
                 form["out_dir"],
                 include_probs=form["include_probs"],
-                figure=self.app.figure,
+                figure=figure,
+                cancel=cancel,
             )
-            self._queue.put(("ok", payload))
+            kind = "cancelled" if payload.get("cancelled") else "ok"
+            self._queue.put((kind, payload))
         except Exception as exc:  # noqa: BLE001 - 背景執行緒不能把例外丟給 Tk
             self._queue.put(("error", exc))
+        finally:
+            if figure is not None:
+                try:
+                    figure.clear()
+                except Exception:  # noqa: BLE001 - 清不掉也不影響已完成的工作
+                    pass
 
     def _poll(self) -> None:
         if self._closed:
@@ -644,23 +772,49 @@ class ExportDialog:
         try:
             kind, payload = self._queue.get_nowait()
         except queue.Empty:
-            self.win.after(80, self._poll)
+            if self._job.busy:
+                self.win.after(60, self._poll)
             return
-        self._exporting = False
-        self._set_buttons_busy(False)
-        if kind == "ok":
-            self._show_success(payload)
-            self.app._on_export_done(payload)
-        else:
-            self._show_error(f"匯出失敗：{type(payload).__name__}: {payload}")
-            self.hint_var.set("匯出失敗，請確認資料夾與檔案權限")
-            self.app._set_status("匯出失敗", "error")
+        # 先把狀態機收斂、按鈕還原，再顯示結果：提示文字（hint）才不會被
+        # `_sync_toggles()` 蓋回「已選 N 項」。
+        try:
+            if kind == "ok":
+                self._job.finish(L.RUN_DONE)
+            elif kind == "cancelled":
+                self._job.finish(L.RUN_CANCELLED)
+            else:
+                self._job.fail(payload)
+        except Exception as exc:  # noqa: BLE001 - 狀態機壞掉也要留下原因
+            self._show_error(f"匯出狀態更新失敗：{type(exc).__name__}: {exc}")
+            self.app._set_status("匯出狀態更新失敗", "error")
+        finally:
+            self._job.reset()
+            self._export_figure = None
+            self._set_buttons_busy(False)
+
+        try:
+            if kind == "ok":
+                self._show_success(payload)
+                self.app._on_export_done(payload)
+            elif kind == "cancelled":
+                self._show_cancelled(payload)
+                self.app._set_status("匯出已取消", "error")
+            else:
+                self._show_error(f"匯出失敗：{type(payload).__name__}: {payload}")
+                self.hint_var.set("匯出失敗，請確認資料夾與檔案權限")
+                self.app._set_status("匯出失敗", "error")
+        except Exception as exc:  # noqa: BLE001 - 顯示結果壞掉也要留下原因
+            self._show_error(f"匯出結果顯示失敗：{type(exc).__name__}: {exc}")
+            self.app._set_status("匯出結果顯示失敗", "error")
 
     # ------------------------------------------------------------------ #
     # 關閉
     # ------------------------------------------------------------------ #
     def _on_cancel(self) -> None:
-        if self._exporting:
+        if self._job.busy:
+            self._cancel.set()
+            self.hint_var.set("正在取消匯出…")
+            self.cancel_button.configure(state="disabled")
             return
         self.close()
 
@@ -668,6 +822,7 @@ class ExportDialog:
         if self._closed:
             return
         self._closed = True
+        self._cancel.set()  # worker 若還在寫，下一列就會停
         if self._modal:
             try:
                 self.win.grab_release()
@@ -686,7 +841,9 @@ class PredictApp:
     def __init__(self, root: tk.Tk, cfg: dict):
         self.root = root
         self.cfg = cfg
-        self._busy = False
+        # 背景推論的互斥與狀態機（真 lock）；`_busy` 只是它投影出來的唯讀檢視。
+        self._run_guard = L.RunGuard()
+        self._status_tone = "ready"
         self._current_result: dict | None = None
         self._last_fetch_info: dict | None = None
         self._run_entry_calls = 0
@@ -720,6 +877,11 @@ class PredictApp:
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.fund_entry.focus_set()
         self.root.after(120, self._prime_focus)
+
+    @property
+    def _busy(self) -> bool:
+        """唯讀的 UI 投影；**不**用來互斥，真正的互斥在 `_run_guard`。"""
+        return self._run_guard.busy
 
     # ------------------------------------------------------------------ #
     # 視窗 / 樣式
@@ -1700,15 +1862,7 @@ class PredictApp:
     # 圖表
     # ------------------------------------------------------------------ #
     def _style_axes(self, ax) -> None:
-        ax.set_facecolor("#FFFDF8")
-        for spine in ("top", "right"):
-            ax.spines[spine].set_visible(False)
-        for spine in ("left", "bottom"):
-            ax.spines[spine].set_color("#D8D1C4")
-            ax.spines[spine].set_linewidth(0.8)
-        ax.tick_params(axis="both", colors="#7A746A", labelsize=8, length=3)
-        ax.grid(True, axis="y", color="#ECE6DB", linewidth=0.7)
-        ax.set_axisbelow(True)
+        _style_axes(ax)
 
     def _fit_chart_margins(self, _event=None) -> None:
         """窄視窗時圖表左邊界要留夠，y 軸標籤「log(NAV)」才不會被切掉。"""
@@ -1751,72 +1905,20 @@ class PredictApp:
         self.canvas.draw_idle()
 
     def _draw_result(self, result: dict) -> None:
-        ax = self.ax
-        ax.clear()
-        ax.set_axis_on()
-        self._style_axes(ax)
-        nav = result["nav_df"]
-        index = pd.DatetimeIndex(nav.index)
-        segments = result["segments"]
-        y = np.asarray(nav["log_nav"], dtype=float)
-
-        half_day = pd.Timedelta(hours=12)
-        for start, end, label in segments:
-            color = L.LABEL_COLORS.get(label, "#999999")
-            ax.axvspan(
-                pd.Timestamp(start) - half_day,
-                pd.Timestamp(end) + half_day,
-                color=color,
-                alpha=0.22,
-                linewidth=0,
-                zorder=1,
-            )
-
-        for start, _end, _label in segments[1:]:
-            ax.axvline(
-                pd.Timestamp(start),
-                color="#6D675E",
-                linewidth=0.75,
-                linestyle=(0, (2.5, 3.0)),
-                alpha=0.58,
-                zorder=2,
-            )
-
-        ax.plot(
-            index,
-            y,
-            color="#274060",
-            linewidth=1.25,
-            zorder=3,
-            solid_capstyle="round",
-        )
-        ax.set_ylabel("log(NAV)", color="#6F685E", fontsize=8.5, labelpad=6)
-        ax.margins(x=0.008)
-        locator = mdates.AutoDateLocator(minticks=3, maxticks=8)
-        ax.xaxis.set_major_locator(locator)
-        ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
-        handles = [
-            Patch(
-                facecolor=L.LABEL_COLORS[key],
-                alpha=0.5,
-                edgecolor="none",
-                label=L.LABEL_TEXT[key],
-            )
-            for key in L.LABEL_ORDER
-        ]
-        ax.legend(
-            handles=handles,
-            loc="upper left",
-            bbox_to_anchor=(0.006, 1.015),
-            ncol=3,
-            frameon=False,
-            fontsize=8,
-            handlelength=1.1,
-            handleheight=1.0,
-            columnspacing=1.0,
-            borderaxespad=0.0,
-        )
+        _render_result_axes(self.ax, result)
         self.canvas.draw_idle()
+
+    def _snapshot_figure(self, result: dict) -> Figure:
+        """匯出用的離屏 Figure：在 UI 執行緒把同一份內容畫好，之後交給 worker。
+
+        背景執行緒**不會**碰畫面上的 `self.figure`（TkAgg 的 canvas 屬於 UI
+        執行緒）；這張 Figure 沒有任何 canvas，worker 的 `savefig()` 只動到
+        自己手上的資料。
+        """
+        figure = Figure(figsize=(7.3, 3.4), dpi=100, facecolor=PANEL)
+        ax = figure.add_axes((0.096, 0.18, 0.884, 0.76))
+        _render_result_axes(ax, result)
+        return figure
 
     # ------------------------------------------------------------------ #
     # 輸入事件
@@ -2014,11 +2116,13 @@ class PredictApp:
 
     def _on_run(self) -> None:
         self._run_entry_calls += 1
-        if self._busy:
+        # 真正的門：只有搶到 lock 的一方會往下走；`_busy` 只是顯示用的投影。
+        if not self._run_guard.try_begin():
             return
         try:
             request = self._request()
         except Exception as exc:  # noqa: BLE001
+            self._run_guard.reset()
             self._set_status("輸入有誤", "error")
             messagebox.showerror("無法開始推論", str(exc), parent=self.root)
             return
@@ -2026,12 +2130,20 @@ class PredictApp:
         self._set_busy(True)
         self._set_status("推論中…", "busy")
         self.meta_var.set("正在讀取資料、計算特徵並解碼…")
-        threading.Thread(
-            target=self._run_worker,
-            args=(request,),
-            name="predict-worker",
-            daemon=True,
-        ).start()
+        try:
+            threading.Thread(
+                target=self._run_worker,
+                args=(request,),
+                name="predict-worker",
+                daemon=True,
+            ).start()
+        except Exception as exc:  # noqa: BLE001 - 開不了執行緒也要還原狀態
+            self._run_guard.fail(exc)
+            self._run_guard.reset()
+            self._restore_inputs()
+            self._set_status("無法啟動背景執行緒", "error")
+            messagebox.showerror("無法開始推論", str(exc), parent=self.root)
+            return
         self.root.after(80, self._poll_worker)
 
     def _run_worker(self, request: dict) -> None:
@@ -2076,65 +2188,87 @@ class PredictApp:
         try:
             kind, payload = self._worker_queue.get_nowait()
         except queue.Empty:
-            if self._busy:
+            if self._run_guard.busy:
                 self.root.after(80, self._poll_worker)
             return
 
-        # 抓取進度只換一句話，busy 不能解掉——推論還沒開始。
+        # 抓取進度只換一句話，狀態仍是 running——推論還沒開始。
         if kind == "progress":
             self.meta_var.set(str(payload))
-            if self._busy:
+            self._set_status(str(payload), "progress")
+            if self._run_guard.busy:
                 self.root.after(80, self._poll_worker)
             return
 
-        self._set_busy(False)
-        if kind == "ok":
-            self._last_fetch_info = payload.get("fetch_info")
-            self._current_result = payload
-            self._absorb_result(payload)
-            self._apply_result(payload)
-            summary = payload["summary"]
-            self._set_status(
-                f"推論完成 · {summary['n_segments']} 段 · {summary['n_days']} 交易日"
-                f"{_fetch_status_note(payload.get('fetch_info'))}",
-                "done",
+        try:
+            if kind == "ok":
+                self._last_fetch_info = payload.get("fetch_info")
+                self._current_result = payload
+                self._absorb_result(payload)
+                self._apply_result(payload)
+                summary = payload["summary"]
+                self._run_guard.finish(L.RUN_DONE)
+                self._set_status(
+                    f"推論完成 · {summary['n_segments']} 段 · {summary['n_days']} 交易日"
+                    f"{_fetch_status_note(payload.get('fetch_info'))}",
+                    "done",
+                )
+            else:
+                self._run_guard.fail(payload)
+                self._set_status("推論失敗", "error")
+                messagebox.showerror("推論失敗", str(payload), parent=self.root)
+        except Exception as exc:  # noqa: BLE001 - 套用結果失敗也要看得見
+            if self._run_guard.busy:
+                self._run_guard.fail(exc)
+            self._set_status("推論結果套用失敗", "error")
+            messagebox.showerror(
+                "推論結果套用失敗",
+                f"{type(exc).__name__}: {exc}",
+                parent=self.root,
             )
-        else:
-            self._set_status("推論失敗", "error")
-            messagebox.showerror("推論失敗", str(payload), parent=self.root)
+        finally:
+            if self._run_guard.busy:
+                # 理論上不會走到；真的發生就留下錯誤記錄，不假裝成功。
+                self._run_guard.fail(RuntimeError("worker 已結束但狀態未收斂"))
+            self._run_guard.reset()
+            self._restore_inputs()
 
     def _redecode(self) -> None:
-        if self._busy:
-            return
-        if self._current_result is None:
-            messagebox.showinfo(
-                "尚未推論", "請先執行一次推論，再用同一份結果重新解碼。", parent=self.root
-            )
+        if not self._run_guard.try_begin():
             return
         try:
-            weight = L.validate_boundary_weight(self.boundary_var.get())
-            granularity = self._granularity_value()
-            self.root.update_idletasks()
-            result = L.redecode(
-                self._current_result, weight, self.cfg, granularity=granularity
+            if self._current_result is None:
+                messagebox.showinfo(
+                    "尚未推論", "請先執行一次推論，再用同一份結果重新解碼。", parent=self.root
+                )
+                return
+            try:
+                weight = L.validate_boundary_weight(self.boundary_var.get())
+                granularity = self._granularity_value()
+                self.root.update_idletasks()
+                result = L.redecode(
+                    self._current_result, weight, self.cfg, granularity=granularity
+                )
+            except Exception as exc:  # noqa: BLE001
+                self._set_status("重新解碼失敗", "error")
+                messagebox.showerror("重新解碼失敗", str(exc), parent=self.root)
+                return
+            self._current_result = result
+            # redecode 會產生新 dict，抓取註記從上次結果帶回來，重新解碼後不會消失。
+            result["fetch_info"] = self._last_fetch_info
+            self._absorb_result(result)
+            self._apply_result(result)
+            summary = result["summary"]
+            fine_note = " · 細分模式" if granularity == L.GRANULARITY_FINE else ""
+            self._set_status(
+                f"已重新解碼 · boundary_weight={summary['boundary_weight']:.2f} · "
+                f"{summary['n_segments']} 段{fine_note}"
+                f"{_fetch_status_note(result.get('fetch_info'))}",
+                "done",
             )
-        except Exception as exc:  # noqa: BLE001
-            self._set_status("重新解碼失敗", "error")
-            messagebox.showerror("重新解碼失敗", str(exc), parent=self.root)
-            return
-        self._current_result = result
-        # redecode 會產生新 dict，抓取註記從上次結果帶回來，重新解碼後不會消失。
-        result["fetch_info"] = self._last_fetch_info
-        self._absorb_result(result)
-        self._apply_result(result)
-        summary = result["summary"]
-        fine_note = " · 細分模式" if granularity == L.GRANULARITY_FINE else ""
-        self._set_status(
-            f"已重新解碼 · boundary_weight={summary['boundary_weight']:.2f} · "
-            f"{summary['n_segments']} 段{fine_note}"
-            f"{_fetch_status_note(result.get('fetch_info'))}",
-            "done",
-        )
+        finally:
+            self._run_guard.reset()
+            self._restore_inputs()
 
     # ------------------------------------------------------------------ #
     # 套用結果
@@ -2218,14 +2352,23 @@ class PredictApp:
             )
 
     def _set_status(self, text: str, tone: str) -> None:
+        """狀態列；`done`／`error` 不會被之後的 ready／busy 蓋掉（見 status_decision）。"""
+        if not L.status_decision(self._status_tone, tone):
+            return
+        self._status_tone = tone
         self.status_var.set(text)
         colors = {
             "ready": GREEN,
             "done": GREEN,
             "busy": "#C27A1C",
+            "progress": "#C27A1C",
             "error": ACCENT,
         }
         self.status_dot.configure(fg=colors.get(tone, MUTED))
+
+    def _restore_inputs(self) -> None:
+        """把側欄恢復成可操作（worker 結束、失敗或例外都要走這裡）。"""
+        self._set_busy(False)
 
     def _status_widths(self, text: str) -> tuple[int, int]:
         """狀態列文字的實際寬度，與扣掉圓點／快捷鍵提示後的可用寬度（px）。"""
@@ -2240,7 +2383,7 @@ class PredictApp:
         return int(font.measure(text)), max(0, avail)
 
     def _set_busy(self, busy: bool) -> None:
-        self._busy = bool(busy)
+        """只改 UI 元件狀態；忙碌與否由 `_run_guard` 決定，這裡不寫任何旗標。"""
         state = "disabled" if busy else "normal"
         self.infer_button.configure(state=state, cursor="arrow" if busy else "hand2")
         self.redecode_button.configure(state=state)
@@ -2341,8 +2484,14 @@ class PredictApp:
         out_dir,
         include_probs: bool = True,
         figure=None,
+        cancel=None,
     ) -> dict:
-        """在背景執行緒實際寫檔；回傳成功摘要（`written` / `skipped` / `out_dir`）。"""
+        """在背景執行緒實際寫檔；回傳成功摘要（`written` / `skipped` / `out_dir`）。
+
+        `figure` 必須是呼叫端在 UI 執行緒準備好的**離屏** Figure（見
+        `_snapshot_figure()`），worker 不會碰畫面上的 `self.figure`。
+        `cancel` 是 `threading.Event`：CSV 逐列檢查，PNG 在存檔前後各檢查一次。
+        """
         payload = dict(result)
         if not payload.get("fund"):
             payload["fund"] = self._result_fund or self._fund_token() or "csv"
@@ -2353,18 +2502,34 @@ class PredictApp:
             out_dir=out_dir,
             kinds=kinds,
             include_daily_probs=include_probs,
+            cancel=cancel,
         )
         written = [Path(path) for path in report.get("written") or []]
+        partial = [Path(path) for path in report.get("partial") or []]
         skipped = [
             str(item) for item in report.get("skipped") or [] if "png" not in str(item)
         ]
-        if "png" in kinds:
+        cancelled_at = report.get("cancelled_at")
+        if "png" in kinds and not report.get("cancelled"):
             png_path = L.suggest_export_path(payload, "png", out_dir)
-            if L.export_png(figure, png_path):
-                written.append(Path(png_path))
-            else:
-                skipped.append("png：沒有可匯出的走勢圖")
-        return {"written": written, "skipped": skipped, "out_dir": out_dir}
+            try:
+                if L.export_png(figure, png_path, cancel=cancel):
+                    written.append(Path(png_path))
+                else:
+                    skipped.append("png：沒有可匯出的走勢圖")
+            except L.ExportCancelled:
+                partial.append(Path(png_path))
+                cancelled_at = "png"
+        elif "png" in kinds:
+            skipped.append("png：匯出已取消，未寫圖")
+        return {
+            "written": written,
+            "partial": partial,
+            "skipped": skipped,
+            "out_dir": out_dir,
+            "cancelled": bool(report.get("cancelled")) or cancelled_at == "png",
+            "cancelled_at": cancelled_at,
+        }
 
     def _on_export_done(self, payload: dict) -> None:
         written = payload.get("written") or []
@@ -2378,7 +2543,11 @@ class PredictApp:
     # 例外 / 關閉
     # ------------------------------------------------------------------ #
     def _on_tk_exception(self, exc_type, exc_value, _tb) -> None:
-        self._set_busy(False)
+        # 例外可能來自 worker 收尾路徑：狀態一定回到 idle，不留下卡住的忙碌。
+        if self._run_guard.busy:
+            self._run_guard.fail(exc_value)
+        self._run_guard.reset()
+        self._restore_inputs()
         self._set_status("發生錯誤", "error")
         messagebox.showerror(
             "未預期的錯誤",
@@ -3042,12 +3211,13 @@ class PredictApp:
 
             run_button = self.run_button
             trigger_before = self._run_entry_calls
-            # 按鈕必須真的走 _on_run；用 busy 擋住真正推論，只驗證入口。
-            self._busy = True
+            # 按鈕必須真的走 _on_run；先搶下 guard 擋住真正推論，只驗證入口。
+            taken = self._run_guard.try_begin()
             try:
                 run_button.invoke()
             finally:
-                self._busy = False
+                self._run_guard.reset()
+            check(taken, "guard 可被單一執行者搶下")
             button_called = self._run_entry_calls > trigger_before
             check(button_called, "開始推論按鈕呼叫 _on_run")
             check(

@@ -199,8 +199,35 @@ def batch_loss(params, ds, idx, cfg=None) -> tuple[float, dict]:
 # --------------------------------------------------------------------------- #
 # 訓練迴圈
 # --------------------------------------------------------------------------- #
+def _eval_loss(params, ds, cfg=None, batch_size=64) -> float:
+    """在 ``ds`` 上算平均 loss（不更新參數、不採用梯度）。
+
+    早停／best epoch 應該看 dev（驗證）loss，不是訓練 loss（review #9）。
+    這裡用 ``loss_and_grads`` 的前向結果、把梯度丟掉：模型只提供「loss＋grad」
+    一個入口，重寫一份純前向 loss 會多一份可能與訓練不一致的數學。
+    """
+    n = _ds_len(ds)
+    if n == 0:
+        return float("nan")
+    total = 0.0
+    n_batches = 0
+    for start in range(0, n, max(1, int(batch_size))):
+        idx = np.arange(start, min(start + int(batch_size), n), dtype=np.int64)
+        loss, _grads = batch_loss(params, ds, idx, cfg=cfg)
+        total += float(loss)
+        n_batches += 1
+    return total / max(1, n_batches)
+
+
 def train_loop(
-    ds, tcfg, *, allow_training=False, log=print, max_steps=None, cfg=None
+    ds,
+    tcfg,
+    *,
+    allow_training=False,
+    log=print,
+    max_steps=None,
+    cfg=None,
+    val_ds=None,
 ) -> dict:
     """跑訓練（或拒絕跑）。
 
@@ -216,10 +243,16 @@ def train_loop(
             ``bnd_w`` 的寬度。其餘 ``[model].bnd_target_sigma``、
             ``[model].bnd_loss``（tversky 與 α/β）、``[model].offset_aux_weight``
             也都由 loss 讀取。
+        val_ds: 驗證（dev）集；給了就**每個 epoch 額外算一次它的平均 loss**，
+            並用 val loss 決定 ``best_params`` / patience（review #9）。
+            ``None`` = 舊行為（看訓練 loss）。
 
     Returns:
-        ``{"history": [{"epoch","loss","steps"}, ...], "params": dict,
-        "best_loss": float, "n_steps": int, "stop_reason": str}``
+        ``{"history": [{"epoch","loss","val_loss","steps"}, ...], "params": dict,
+        "best_loss": float, "best_val_loss": float | None, "n_steps": int,
+        "stop_reason": str}``
+        ``best_loss`` 是訓練 loss（停止時那一版參數的），``best_val_loss`` 是
+        被選中的參數在 ``val_ds`` 上的 loss（沒有 ``val_ds`` 時是 ``None``）。
 
     Raises:
         RuntimeError: ``allow_training`` 不為 True。
@@ -231,6 +264,8 @@ def train_loop(
     feats = int(np.asarray(ds["X"]).shape[-1])
     if n == 0:
         raise ValueError("資料集為空，無法訓練")
+    if val_ds is not None and _ds_len(val_ds) == 0:
+        raise ValueError("驗證集為空，無法早停（請傳 None 或非空的 val_ds）")
 
     rng = np.random.default_rng(int(tcfg.seed))
     params = init_params(rng, feats, hidden=tcfg.hidden, cfg=cfg)
@@ -242,6 +277,8 @@ def train_loop(
 
     best_params = {key: value.copy() for key, value in params.items()}
     best_loss = float("inf")
+    best_val_loss: float | None = None
+    best_monitor = float("inf")  # 目前最好的「選參標準」（val loss 或訓練 loss）
     bad_epochs = 0
     steps = 0
     history: list[dict] = []
@@ -262,11 +299,34 @@ def train_loop(
                 break
 
         epoch_loss = total / max(1, n_batches)
-        history.append({"epoch": epoch, "loss": float(epoch_loss), "steps": steps})
-        log(f"epoch {epoch:3d}/{tcfg.epochs}  loss {epoch_loss:.6f}  norm {param_norm(params):.4f}")
+        val_loss = None
+        if val_ds is not None:
+            val_loss = _eval_loss(params, val_ds, cfg=cfg)
+            if not np.isfinite(val_loss):
+                raise RuntimeError(f"驗證損失非有限值（epoch {epoch}，val_loss={val_loss}）")
+        history.append(
+            {
+                "epoch": epoch,
+                "loss": float(epoch_loss),
+                "val_loss": None if val_loss is None else float(val_loss),
+                "steps": steps,
+            }
+        )
+        shown = f"loss {epoch_loss:.6f}"
+        if val_loss is not None:
+            shown += f"  val {val_loss:.6f}"
+        log(
+            f"epoch {epoch:3d}/{tcfg.epochs}  {shown}  "
+            f"norm {param_norm(params):.4f}"
+        )
 
-        if epoch_loss < best_loss:
+        # 選參標準：有 val_ds 就看 val loss（dev 選參），否則維持舊的訓練 loss。
+        monitor = float(val_loss) if val_loss is not None else float(epoch_loss)
+        if monitor < best_monitor:
+            best_monitor = monitor
             best_loss = float(epoch_loss)
+            if val_loss is not None:
+                best_val_loss = float(val_loss)
             best_params = {key: value.copy() for key, value in params.items()}
             bad_epochs = 0
         else:
@@ -284,6 +344,7 @@ def train_loop(
         "history": history,
         "params": best_params,
         "best_loss": float(best_loss),
+        "best_val_loss": best_val_loss,
         "n_steps": steps,
         "stop_reason": stop_reason,
     }
@@ -292,8 +353,8 @@ def train_loop(
 def run_cv(ds, tcfg, k=None, *, allow_training=True, log=print, cfg=None) -> dict:
     """留一基金交叉驗證（LOFO）。
 
-    只回報每折的訓練 loss（**不**宣稱任何評估指標）：指標由 eval lane 的
-    ``evaluate_all`` 另行接上，訓練骨架不越權。
+    每折用留出基金當驗證集：早停／選參看 val loss（review #9），並把該折的
+    ``val_loss`` 一起回傳；指標本身仍由 eval lane 的 ``evaluate_all`` 接上。
 
     Args:
         ds: 完整資料集。
@@ -304,8 +365,8 @@ def run_cv(ds, tcfg, k=None, *, allow_training=True, log=print, cfg=None) -> dic
         cfg: 設定 dict；往下傳給 :func:`train_loop`，讓損失係數生效。
 
     Returns:
-        ``{"k": k, "folds": [{"fold","val_fund","best_loss","history","params",
-        "n_train","n_val"}, ...]}``
+        ``{"k": k, "folds": [{"fold","val_fund","best_loss","val_loss","history",
+        "params","n_train","n_val"}, ...]}``
     """
     from .train_data import lofo_folds  # lazy：這個模組由另一 lane 提供
 
@@ -322,12 +383,14 @@ def run_cv(ds, tcfg, k=None, *, allow_training=True, log=print, cfg=None) -> dic
             allow_training=allow_training,
             log=fold_log,
             cfg=cfg,
+            val_ds=val_ds,
         )
         results.append(
             {
                 "fold": i,
                 "val_fund": fold.get("val_fund"),
                 "best_loss": res["best_loss"],
+                "val_loss": res["best_val_loss"],
                 "history": res["history"],
                 "params": res["params"],
                 "n_train": _ds_len(train_ds),
@@ -336,7 +399,8 @@ def run_cv(ds, tcfg, k=None, *, allow_training=True, log=print, cfg=None) -> dic
         )
         log(
             f"[fold {i + 1}/{len(folds)}] val_fund={fold.get('val_fund')} "
-            f"best_loss={res['best_loss']:.6f}"
+            f"best_loss={res['best_loss']:.6f} "
+            f"val_loss={res['best_val_loss']:.6f}"
         )
     return {"k": k, "folds": results}
 

@@ -17,7 +17,7 @@ sigmoid(bnd)），而不是 Stage 1 的手工特徵模型。
     # 可選參數
     --window ...            # 可重複；格式 <code>_<YYYYMMDD>_<YYYYMMDD>
     --model PATH            # 參數檔（預設 artifacts/stage2_slice_seed0_params.npz）
-    --mode {slice,causal}   # 切片標準化方式（預設 slice；要與模型訓練時一致）
+    --mode {slice,causal}   # 切片標準化方式（預設由參數檔名推斷；要與模型訓練時一致）
     --out-json PATH         # 另存 JSON
     --boundary-weight 0.5   # 覆寫 config 的 decode.boundary_weight
 
@@ -177,6 +177,61 @@ def resolve_path(path) -> Path:
 
 
 # --------------------------------------------------------------------------- #
+# 參數檔自我描述（review #20）
+# --------------------------------------------------------------------------- #
+def params_meta(path) -> dict:
+    """讀 npz 內的 ``meta_*`` 純量（``load_params`` 會刻意把它們濾掉）。
+
+    舊檔沒有 ``meta_*`` 時回空 dict，呼叫端要能接受「未知」而不是假裝知道。
+    """
+    src = Path(path)
+    if src.suffix != ".npz" and src.with_suffix(".npz").exists():
+        src = src.with_suffix(".npz")
+    meta: dict = {}
+    try:
+        with np.load(src) as data:
+            for key in data.files:
+                if not key.startswith("meta_"):
+                    continue
+                arr = np.asarray(data[key]).reshape(-1)
+                meta[key[len("meta_"):]] = int(arr[0]) if arr.size else None
+    except (OSError, ValueError):
+        return {}
+    return meta
+
+
+def params_hidden(params: dict) -> int | None:
+    """由參數本身推回 hidden 維度（``res_w`` 的欄數）；缺 ``res_w`` 回 None。"""
+    res = params.get("res_w")
+    if res is None:
+        return None
+    arr = np.asarray(res)
+    return int(arr.shape[1]) if arr.ndim == 2 else None
+
+
+def model_hidden(params: dict, meta: dict, path) -> int:
+    """模型檔的 hidden 維度；檔案內部自相矛盾時丟 ``ValueError``。"""
+    from_res = params_hidden(params)
+    if from_res is None:
+        raise ValueError(f"參數檔缺少 res_w，無法判斷 hidden 維度（{path}）")
+    meta_hidden = meta.get("hidden")
+    if meta_hidden is not None and int(meta_hidden) != from_res:
+        raise ValueError(
+            f"參數檔內部不一致：meta_hidden={meta_hidden} 但 res_w 推回 hidden={from_res}（{path}）"
+        )
+    return from_res
+
+
+def infer_mode_from_name(path) -> str | None:
+    """從檔名推斷 zscore 模式（``stage2_causal_seed1_params.npz`` → ``causal``）。"""
+    stem = Path(path).stem.lower()
+    hits = [mode for mode in MODES if mode in stem]
+    if len(hits) == 1:
+        return hits[0]
+    return None
+
+
+# --------------------------------------------------------------------------- #
 # main
 # --------------------------------------------------------------------------- #
 def main(argv=None) -> int:
@@ -185,8 +240,11 @@ def main(argv=None) -> int:
     )
     parser.add_argument(
         "--model",
-        default=str(DEFAULT_MODEL_PATH),
-        help=f"參數檔路徑（預設 {DEFAULT_MODEL_PATH}）",
+        default=None,
+        help=(
+            f"參數檔路徑（預設 {DEFAULT_MODEL_PATH}）；"
+            "檔名含 slice/causal 時可據此推斷 --mode"
+        ),
     )
     parser.add_argument(
         "--ensemble",
@@ -201,8 +259,11 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--mode",
         choices=MODES,
-        default="slice",
-        help="切片標準化方式（預設 slice；要與模型訓練時一致）",
+        default=None,
+        help=(
+            "切片標準化方式（預設：從參數檔檔名推斷，推斷不到才用 "
+            "[training].zscore_mode；必須與模型訓練時一致）"
+        ),
     )
     parser.add_argument(
         "--window",
@@ -276,52 +337,118 @@ def main(argv=None) -> int:
         )
         return 2
 
-    # ---- 參數檔 ----------------------------------------------------------- #
-    model_path = resolve_path(args.model)
-    if not model_path.is_file():
+    # ---- 參數檔 + 模式解析（review #20）----------------------------------- #
+    model_path = resolve_path(args.model or DEFAULT_MODEL_PATH)
+    ensemble_root = resolve_path(DEFAULT_MODEL_PATH.parent)
+
+    base_cfg = load_config()
+    cfg_mode = cfg_get(base_cfg, "training", "zscore_mode", default=None)
+
+    # 模式來源優先序：--mode > 參數檔檔名 > ensemble 預設檔名 > config。
+    # 檔名是最可靠的證據：run_stage2.py 一律存成 stage2_<mode>_seed<n>_params.npz。
+    if args.mode is not None:
+        mode, mode_source = args.mode, "--mode"
+    else:
+        mode, mode_source = infer_mode_from_name(model_path), f"檔名 {model_path.name}"
+        if mode is None and args.ensemble:
+            mode = infer_mode_from_name(DEFAULT_MODEL_PATH)
+            mode_source = f"檔名 {DEFAULT_MODEL_PATH.name}"
+        if mode is None:
+            mode_source = ""
+    if mode is None and cfg_mode in MODES:
+        mode, mode_source = cfg_mode, "[training].zscore_mode"
+    if mode is None:
         print(
-            f"讀取模型失敗：找不到參數檔 {model_path}"
-            "（先用 scripts/run_stage2.py 訓練，或改用 --model PATH）",
+            f"參數錯誤：無法從參數檔名推斷 --mode（{model_path.name}），"
+            f"請明確指定 --mode {'|'.join(MODES)}",
             file=sys.stderr,
         )
-        return 1
+        return 2
+    if args.mode is not None and not args.ensemble:
+        inferred = infer_mode_from_name(model_path)
+        if inferred is not None and inferred != mode:
+            print(
+                f"  ! 警告：--mode={mode} 與參數檔名推斷的 {inferred} 不一致；"
+                "若模型是以另一種標準化訓練的，推論結果會失真。"
+            )
+
+    ensemble_paths = [
+        ensemble_root / f"stage2_{mode}_seed{seed}_params.npz" for seed in (0, 1, 2)
+    ]
     if args.ensemble:
-        paths = [
-            DEFAULT_MODEL_PATH.with_name(f"stage2_slice_seed{s}_params.npz")
-            for s in (0, 1, 2)
-        ]
-        missing = [p for p in paths if not p.is_file()]
+        missing = [p for p in ensemble_paths if not p.is_file()]
         if missing:
             print(
                 f"讀取模型失敗：找不到 ensemble 參數檔 {missing[0]}"
-                "（請先跑 scripts/run_stage2.py 產生三個種子）",
+                f"（mode={mode}；請先跑 scripts/run_stage2.py 產生三個種子）",
                 file=sys.stderr,
             )
             return 1
-        try:
-            params = [load_params(p) for p in paths]
-        except (FileNotFoundError, ValueError, OSError) as exc:
-            print(f"讀取模型失敗：{exc}", file=sys.stderr)
-            return 1
+        for path in ensemble_paths:
+            file_mode = infer_mode_from_name(path)
+            if file_mode is not None and file_mode != mode:
+                print(
+                    f"參數錯誤：ensemble 參數檔 {path.name} 的模式是 {file_mode}，"
+                    f"與解析出的 mode={mode} 不一致（用 --mode 指定正確的模式）",
+                    file=sys.stderr,
+                )
+                return 2
+        paths = ensemble_paths
     else:
-        try:
-            params = load_params(model_path)
-        except (FileNotFoundError, ValueError, OSError) as exc:
-            print(f"讀取模型失敗：{exc}", file=sys.stderr)
+        if not model_path.is_file():
+            print(
+                f"讀取模型失敗：找不到參數檔 {model_path}"
+                "（先用 scripts/run_stage2.py 訓練，或改用 --model PATH）",
+                file=sys.stderr,
+            )
             return 1
+        paths = [model_path]
 
-    base_cfg = load_config()
+    metas = [params_meta(p) for p in paths]
     try:
-        cfg = inference_cfg(base_cfg, args.mode, args.boundary_weight, fine=args.fine)
+        loaded = [load_params(p) for p in paths]
+        hidden_dims = [
+            model_hidden(params=one, meta=meta, path=path)
+            for one, meta, path in zip(loaded, metas, paths)
+        ]
+    except (FileNotFoundError, ValueError, OSError) as exc:
+        print(f"讀取模型失敗：{exc}", file=sys.stderr)
+        return 1
+    if args.ensemble and len(set(hidden_dims)) > 1:
+        print(
+            f"參數錯誤：ensemble 參數檔的 hidden 維度不一致 {hidden_dims}"
+            f"（{', '.join(p.name for p in paths)}）",
+            file=sys.stderr,
+        )
+        return 2
+    params = loaded if args.ensemble else loaded[0]
+    hidden = int(hidden_dims[0])
+
+    # config 不是這個模型的訓練設定時要大聲說出來（review #12：hidden 被覆寫過）。
+    cfg_hidden = cfg_get(base_cfg, "model", "hidden", default=None)
+    if cfg_hidden is not None and int(cfg_hidden) != hidden:
+        print(
+            f"  ! 警告：config [model].hidden={cfg_hidden} 與參數檔 hidden={hidden} 不符；"
+            "推論一律以參數檔為準（config 不是這個模型的訓練設定）。"
+        )
+
+    try:
+        cfg = inference_cfg(base_cfg, mode, args.boundary_weight, fine=args.fine)
     except ValueError as exc:
         print(f"參數錯誤：{exc}", file=sys.stderr)
         return 2
     thresholds = decode_thresholds(cfg)
 
     if args.ensemble:
-        print(f"模型：ensemble seed0+seed1+seed2（mode={args.mode}）")
+        print(
+            f"模型：ensemble seed0+seed1+seed2"
+            f"（mode={mode}，來源 {mode_source}，hidden={hidden}）"
+        )
     else:
-        print(f"模型：{model_path}（mode={args.mode}）")
+        print(
+            f"模型：{model_path}"
+            f"（mode={mode}，來源 {mode_source}，hidden={hidden}）"
+        )
     if args.fine:
         print(
             "  ! 細分模式：merge_short_span=0、"
@@ -364,7 +491,7 @@ def main(argv=None) -> int:
                 "start": f"{start:%Y-%m-%d}",
                 "end": f"{end:%Y-%m-%d}",
                 "window": title,
-                "mode": args.mode,
+                "mode": mode,
                 "n_days": int(len(result["index"])),
                 "n_segments": len(result["rows"]),
                 "n_uncovered": result.get("n_uncovered", 0),
@@ -407,7 +534,9 @@ def main(argv=None) -> int:
             "generated_at": datetime.now().isoformat(timespec="seconds"),
             "model": {
                 "path": str(model_path),
-                "mode": args.mode,
+                "mode": mode,
+                "mode_source": mode_source,
+                "hidden": hidden,
                 "n_params": int(len(params)),
             },
             "config": {

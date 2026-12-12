@@ -2,12 +2,20 @@
 """處理 flip_flop 的 high-risk run：拆段並重新判標（預設 dry-run）。
 
 high-risk 的定義（見 `docs/gt_flipflop_plan.json`）：run 內某個分界前後位移
-> 2%。這種「同標籤卻夾著真反向」在 `eval.segments_from_labels()` 會整段被
-併成一個標籤，等於把一段真實反向行情強制標成單一方向 —— 這是逐日標籤噪音。
+> `[labeling].min_move_log`。這種「同標籤卻夾著真反向」在
+`eval.segments_from_labels()` 會整段被併成一個標籤，等於把一段真實反向行情
+強制標成單一方向 —— 這是逐日標籤噪音。
 
 本腳本對每個 high-risk run 的**既有段落**重新指派方向（不移動任何分界日期）：
-取該段自己的起迄淨值位移，>= +2% → up、<= -2% → down、否則 range；若新標籤
-與相鄰段（含 run 外）相同就合併（刪列、延長 end_date）。
+取該段自己的起迄淨值位移，>= +min_move_log → up、<= -min_move_log → down、
+否則 range；若新標籤與相鄰段（含 run 外）相同就合併（刪列、延長 end_date）。
+
+門檻只有一個：`[labeling].min_move_log`（不再各自硬編碼 2%／5%）。
+寫檔走 `trendseg.fileio`：先 `backup_with_stamp()`（`<檔名>.<UTC stamp>.bak`），
+再 `atomic_write_bytes()`；備份路徑與寫入後 size/mtime 記進
+`docs/gt_split_log.json`。`--restore` 只認這份記錄（沒有記錄就拒絕）。
+
+exit code：0 = 成功；1 = 有檔案讀寫失敗（錯誤印到 stderr）。
 
 用法：
     python scripts/gt_split_plan.py            # dry-run
@@ -23,7 +31,6 @@ import argparse
 import csv
 import io
 import json
-import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -31,6 +38,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+import trendseg.dataio as D  # noqa: E402
+from trendseg.fileio import atomic_write_bytes, backup_with_stamp  # noqa: E402
 
 PLAN = ROOT / "docs" / "gt_flipflop_plan.json"
 LOG = ROOT / "docs" / "gt_split_log.json"
@@ -50,7 +60,15 @@ def write_csv(path: Path, header, rows) -> None:
     w = csv.writer(buf, lineterminator="\r\n", quoting=csv.QUOTE_MINIMAL)
     w.writerow(header)
     w.writerows(rows)
-    path.write_bytes(b"\xef\xbb\xbf" + buf.getvalue().encode("utf-8"))
+    atomic_write_bytes(path, b"\xef\xbb\xbf" + buf.getvalue().encode("utf-8"))
+
+
+def file_sig(path: Path) -> dict | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return {"size": int(st.st_size), "mtime_ns": int(st.st_mtime_ns)}
 
 
 def _days(nav, a, b) -> int:
@@ -79,8 +97,8 @@ def process_file(entry: dict, nav_of, min_move: float, min_len: int, dry: bool) 
     changes: list[dict] = []
     deleted: list[dict] = []
 
+    # 由後往前套用：先處理列號大的 run，刪列才不會讓後續 run 的列號位移
     for run in sorted(entry["runs"], key=lambda r: -r["rows"][0]):
-        pass
         pos = [r - 2 for r in run["rows"]]
         pieces = []
         for p in pos:
@@ -141,7 +159,6 @@ def process_file(entry: dict, nav_of, min_move: float, min_len: int, dry: bool) 
     i = 0
     while i < len(rows) - 1:
         if rows[i][ix["label"]] == rows[i + 1][ix["label"]]:
-            a = pd.Timestamp(rows[i]["end_date"]) if "end_date" in rows[i] else None
             prev_end = rows[i][ix["end_date"]]
             nxt_start = rows[i + 1][ix["start_date"]]
             try:
@@ -150,8 +167,9 @@ def process_file(entry: dict, nav_of, min_move: float, min_len: int, dry: bool) 
                 mv = 0.0
             lab = rows[i][ix["label"]]
             new_lab = lab
-            if lab == RANGE and abs(mv) > 0.05 and _days(nav, rows[i][ix["start_date"]], rows[i + 1][ix["end_date"]]) >= min_len:
-                # 兩段 range 併起來位移 >5%：合併後不該再是 range
+            if (lab == RANGE and abs(mv) > min_move
+                    and _days(nav, rows[i][ix["start_date"]], rows[i + 1][ix["end_date"]]) >= min_len):
+                # 兩段 range 併起來位移 > min_move_log：合併後不該再是 range
                 new_lab = UP if mv > 0 else DOWN
             deleted.append({
                 "row": i + 2,
@@ -172,38 +190,67 @@ def process_file(entry: dict, nav_of, min_move: float, min_len: int, dry: bool) 
         else:
             i += 1
 
+    rec = {"path": str(path), "changes": changes, "deleted": deleted, "written": False}
     if not dry:
-        bak = path.with_suffix(path.suffix + ".splitbak")
-        if not bak.exists():
-            shutil.copy2(path, bak)
+        bak = backup_with_stamp(path)  # 先備份，再原子覆寫
         write_csv(path, header, rows)
-    return {"path": str(path), "changes": changes, "deleted": deleted}
+        rec["backup"] = str(bak) if bak else None
+        rec["after"] = file_sig(path)
+        rec["written"] = True
+    return rec
+
+
+def restore(log_path: Path, force: bool) -> int:
+    if not log_path.exists():
+        print(
+            f"拒絕還原：找不到套用記錄 {log_path}。"
+            f"（只還原記錄過的備份，不做全目錄掃描）",
+            file=sys.stderr,
+        )
+        return 2
+    payload = json.loads(log_path.read_text(encoding="utf-8"))
+    recs = [f for f in payload.get("files", []) if f.get("backup")]
+    if not recs:
+        print("拒絕還原：套用記錄裡沒有任何備份路徑（沒有記錄就分不出哪個備份是哪一輪的）。",
+              file=sys.stderr)
+        return 2
+    n = skipped = 0
+    for rec in recs:
+        target = Path(rec["path"])
+        bak = Path(rec["backup"])
+        if not bak.exists():
+            print(f"  [skip] {target.name}: 備份不存在（{bak.name}）", file=sys.stderr)
+            skipped += 1
+            continue
+        cur = file_sig(target)
+        if cur is not None and rec.get("after") and cur != rec["after"] and not force:
+            print(f"  [skip] {target.name}: 套用後又被改過（size/mtime 不符），"
+                  f"要覆蓋請加 --force", file=sys.stderr)
+            skipped += 1
+            continue
+        atomic_write_bytes(target, bak.read_bytes())
+        n += 1
+    print(f"已還原 {n} 檔（記錄中的 .bak → 原檔）" + (f"；跳過 {skipped}" if skipped else ""))
+    return 0 if skipped == 0 else 1
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--apply", action="store_true")
-    ap.add_argument("--restore", action="store_true")
+    ap = argparse.ArgumentParser(description="high-risk flip_flop run 重新判標（預設 dry-run）")
+    ap.add_argument("--apply", action="store_true", help="真的寫檔（含帶戳備份）")
+    ap.add_argument("--restore", action="store_true", help="依套用記錄的備份還原")
+    ap.add_argument("--plan", default=str(PLAN), help="flip_flop 計畫路徑")
+    ap.add_argument("--log", default=str(LOG), help="套用記錄路徑（還原只認這裡記的備份）")
+    ap.add_argument("--force", action="store_true", help="還原時忽略 size/mtime 不符")
     args = ap.parse_args()
 
-    import trendseg.dataio as D  # noqa: E402
-
-    plan = json.loads(PLAN.read_text(encoding="utf-8"))
     cfg = D.load_config()
-    min_move = float(cfg.get("labeling", {}).get("pivot_min_move", 0.02))
-    min_len = int(cfg.get("labeling", {}).get("min_len", 5))
+    min_move = float(D.cfg_get(cfg, "labeling", "min_move_log", default=0.02))
+    min_len = int(D.cfg_get(cfg, "labeling", "min_len", default=5))
 
     if args.restore:
-        n = 0
-        for f in plan["files"]:
-            p = Path(f["path"])
-            bak = p.with_suffix(p.suffix + ".splitbak")
-            if bak.exists():
-                shutil.copy2(bak, p)
-                n += 1
-        print(f"已還原 {n} 檔（.splitbak）")
-        return 0
+        return restore(Path(args.log), args.force)
 
+    plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
     by_name = {e.path.name: e for e in D.list_label_entries(cfg)}
     cache: dict[str, object] = {}
 
@@ -214,10 +261,14 @@ def main() -> int:
         return cache[entry["window"]]
 
     out = []
+    errors: list[str] = []
     for f in plan["files"]:
         if not f["runs"]:
             continue
-        out.append(process_file(f, nav_of, min_move, min_len, dry=not args.apply))
+        try:
+            out.append(process_file(f, nav_of, min_move, min_len, dry=not args.apply))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{Path(f['path']).name}: {exc}")
 
     n_ch = sum(len(r["changes"]) for r in out)
     n_del = sum(len(r["deleted"]) for r in out)
@@ -229,12 +280,18 @@ def main() -> int:
                   f"{c['start']}~{c['end']} move={c['move']*100:+.1f}%")
 
     if args.apply:
-        LOG.write_text(
-            json.dumps({"applied_at": datetime.now().isoformat(timespec="seconds"), "files": out},
+        Path(args.log).write_text(
+            json.dumps({"applied_at": datetime.now().isoformat(timespec="seconds"),
+                        "threshold": {"min_move_log": min_move, "min_len": min_len},
+                        "files": out, "errors": errors},
                        ensure_ascii=False, indent=1),
             encoding="utf-8",
         )
-        print(f"稽核 → {LOG}")
+        print(f"稽核 → {args.log}")
+    if errors:
+        for err in errors:
+            print(f"  [error] {err}", file=sys.stderr)
+        return 1
     return 0
 
 

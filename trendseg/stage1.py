@@ -37,12 +37,14 @@
 from __future__ import annotations
 
 import pickle
+import warnings
 from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 
 from .dataio import cfg_get
+from .fileio import atomic_write_bytes, backup_with_stamp
 from .train_data import FEATURE_NAMES
 
 __all__ = [
@@ -374,7 +376,19 @@ def predict_window_probs(models: dict, x_win) -> tuple[np.ndarray, np.ndarray]:
     n_days = int(x.shape[0])
 
     dir_probs = np.zeros((n_days, N_DIR_CLASSES), dtype=np.float64)
-    if n_days:
+    degenerate = models.get("degenerate") or {}
+    dir_degenerate = bool(degenerate.get("direction"))
+    if n_days and dir_degenerate:
+        # review #10d：訓練集只有單一類別時，常數分類器會回 p=1.0 給那一類。
+        # 那等於「模型很確定」，但其實它什麼都沒學到——改成均勻 1/3 並警告。
+        dir_probs[:] = 1.0 / N_DIR_CLASSES
+        warnings.warn(
+            "stage1 方向模型是退化模型（訓練集只有單一類別），"
+            "方向機率一律回均勻 1/3；請補更多標注再重訓",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    elif n_days:
         model = models["direction"]
         proba = np.asarray(model.predict_proba(x), dtype=np.float64)
         for col, cls in enumerate(np.asarray(model.classes_).ravel()):
@@ -399,6 +413,94 @@ def predict_window_probs(models: dict, x_win) -> tuple[np.ndarray, np.ndarray]:
 # --------------------------------------------------------------------------- #
 # 模型存檔 / 讀檔
 # --------------------------------------------------------------------------- #
+#: 模型檔反序列化白名單（review #16）。
+#:
+#: ``pickle.load`` 等於執行檔內的任意程式碼；模型檔可能來自別的機器／被替換。
+#: 這裡只放「存 dict + numpy dtype/array + sklearn HGB/LabelEncoder」真正需要的
+#: 類別（用 pickletools 掃過 ``artifacts/stage1_model.pkl`` 得到，沒有真的
+#: unpickle 任何東西）。名單外一律 ValueError。
+_SAFE_PICKLE_BUILTINS = frozenset(
+    {
+        "builtins.dict",
+        "builtins.list",
+        "builtins.tuple",
+        "builtins.set",
+        "builtins.frozenset",
+        "builtins.str",
+        "builtins.int",
+        "builtins.float",
+        "builtins.bool",
+        "builtins.bytes",
+        "builtins.bytearray",
+        "builtins.complex",
+        "builtins.slice",
+        "builtins.range",
+        "builtins.object",
+        "builtins.NoneType",
+        "copyreg._reconstructor",
+        "copyreg.__newobj__",
+        # NumPy 1.x 的舊模組路徑（pickle 會把 numpy.core 寫進檔）
+        "numpy.core.multiarray._reconstruct",
+        "numpy.core.multiarray.scalar",
+        "numpy.core.numeric._frombuffer",
+        "numpy.ndarray",
+        "numpy.dtype",
+        # NumPy 2.x 的新路徑
+        "numpy._core.multiarray._reconstruct",
+        "numpy._core.multiarray.scalar",
+        "numpy._core.numeric._frombuffer",
+        # 隨機生成器（HGB 的 random_state）
+        "numpy.random._pickle.__bit_generator_ctor",
+        "numpy.random._pickle.__generator_ctor",
+        "numpy.random._pcg64.PCG64",
+        "numpy.random.bit_generator.SeedSequence",
+        "numpy.random.bit_generator.__pyx_unpickle_SeedSequence",
+        # sklearn HGB 的分類器與其內部組件
+        "sklearn.ensemble._hist_gradient_boosting.binning._BinMapper",
+        "sklearn.ensemble._hist_gradient_boosting.gradient_boosting."
+        "HistGradientBoostingClassifier",
+        "sklearn.ensemble._hist_gradient_boosting.predictor.TreePredictor",
+        "sklearn.preprocessing._label.LabelEncoder",
+        # sklearn 的 loss / link 物件（HGB 訓練後會把 loss 一起 pickle）
+        "sklearn._loss._loss.CyHalfBinomialLoss",
+        "sklearn._loss._loss.CyHalfMultinomialLoss",
+        "sklearn._loss._loss.__pyx_unpickle_CyHalfMultinomialLoss",
+        "sklearn._loss.link.Interval",
+        "sklearn._loss.link.LogitLink",
+        "sklearn._loss.link.MultinomialLogit",
+        "sklearn._loss.loss.HalfBinomialLoss",
+        "sklearn._loss.loss.HalfMultinomialLoss",
+    }
+)
+
+#: 允許的「類別家族」前綴：Cython 產生的 ``__pyx_unpickle_*`` 會隨版本增減，
+#: 逐一列舉會讓升級 sklearn 就讀不回舊模型。只放本模型真的會用到的子模組。
+_SAFE_PICKLE_PREFIXES = (
+    "numpy.dtype.",
+    "numpy.random._",
+    "sklearn._loss.link.",
+    "sklearn._loss.loss.",
+    "sklearn._loss._loss.",
+)
+
+
+class _UnsafeModelFile(ValueError):
+    """模型檔裡有白名單以外的類別（可能是惡意 pickle）。"""
+
+
+class _RestrictedUnpickler(pickle.Unpickler):
+    """只允許白名單類別的 ``Unpickler``；其餘 raise :class:`_UnsafeModelFile`。"""
+
+    def find_class(self, module: str, name: str):  # noqa: D102 - 說明見類別 docstring
+        full = f"{module}.{name}"
+        if full in _SAFE_PICKLE_BUILTINS or full.startswith(_SAFE_PICKLE_PREFIXES):
+            return super().find_class(module, name)
+        raise _UnsafeModelFile(
+            f"模型檔含有不允許的類別：{full}（為了安全，只接受白名單內的 "
+            "numpy / sklearn 類別；請確認模型檔來源或重新訓練）"
+        )
+
+
 def _model_path(path) -> Path:
     """把模型路徑解析成絕對路徑（相對路徑一律以專案根目錄為基準）。"""
     p = Path(path).expanduser()
@@ -479,9 +581,11 @@ def save_model(
 
     out_path = _model_path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(out_path, "wb") as fh:
-        pickle.dump(payload, fh, protocol=pickle.HIGHEST_PROTOCOL)
-    return out_path
+    # review #13：先備份舊模型（重訓一小時才有一份，不能寫壞就沒了），再原子
+    # 寫入——中途斷電／磁碟滿不會留下半個 pickle 把整個 stage1 弄壞。
+    backup_with_stamp(out_path, suffix=".bak", keep=3)
+    data = pickle.dumps(payload, protocol=pickle.HIGHEST_PROTOCOL)
+    return atomic_write_bytes(out_path, data)
 
 
 def load_model(path=DEFAULT_MODEL_PATH) -> dict:
@@ -515,7 +619,11 @@ def load_model(path=DEFAULT_MODEL_PATH) -> dict:
 
     try:
         with open(model_path, "rb") as fh:
-            blob = pickle.load(fh)
+            # review #16：不直接用 pickle.load —— 那等於執行檔內任意程式碼。
+            # 走白名單 Unpickler，名單外的類別直接 ValueError。
+            blob = _RestrictedUnpickler(fh).load()
+    except _UnsafeModelFile as exc:
+        raise ValueError(f"模型檔被拒絕：{model_path}：{exc}") from exc
     except Exception as exc:  # noqa: BLE001 - 壞檔一律轉成清楚的 ValueError
         raise ValueError(
             f"模型檔無法讀取（不是合法的 pickle）：{model_path}：{type(exc).__name__}: {exc}"

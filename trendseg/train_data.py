@@ -32,6 +32,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 from pathlib import Path
 
@@ -40,6 +41,7 @@ import pandas as pd
 
 from . import dataio as dio
 from .dataio import cfg_get
+from .fileio import atomic_write_bytes
 from .labeling import load_labels, to_daily
 
 __all__ = [
@@ -770,6 +772,10 @@ def build_dataset(
         "stride": s,
         "features": list(FEATURE_NAMES),
         "zscore_mode": zscore_mode,
+        # review #11：預設 ``slice`` 用整段窗口自己的均值／標準差 → **非因果**
+        # （用到未來資料）。artifacts 都是 slice 訓練的，翻掉會作廢，所以保留
+        # 預設但把「這件事」明寫進 meta，讓任何下游結果都帶著這個標記。
+        "causal": zscore_mode == "causal",
         "causal_lookback": int(causal_lookback),
     }
     return ds
@@ -783,6 +789,9 @@ def save_dataset(ds: dict, path) -> Path:
 
     副檔名不是 ``.npz`` 時會自動補上（numpy 本來也會補，這裡先補是為了讓
     回傳的路徑就是實際寫出的路徑）。回傳實際寫入的 `Path`。
+
+    review #13：先寫到同目錄暫存檔再 ``os.replace``（`fileio.atomic_write_bytes`），
+    中途失敗不會留下半個 npz 蓋掉上一份好的資料集。**磁碟格式不變**。
     """
     p = Path(path)
     if p.suffix.lower() != ".npz":
@@ -790,8 +799,9 @@ def save_dataset(ds: dict, path) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
     payload = {k: ds[k] for k in _NPZ_KEYS if k in ds}
     payload["meta_json"] = json.dumps(ds.get("meta", {}), ensure_ascii=False)
-    np.savez_compressed(p, **payload)
-    return p
+    buf = io.BytesIO()
+    np.savez_compressed(buf, **payload)
+    return atomic_write_bytes(p, buf.getvalue())
 
 
 def load_dataset(path) -> dict:

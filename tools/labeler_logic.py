@@ -78,6 +78,11 @@ __all__ = [
     "effective_min_len",
     "adaptive_cfg",
     "validate_window",
+    # 唯一的「完成/存檔」審核閘門
+    "ReviewGate",
+    "window_review_gate",
+    "human_touched",
+    "DECIDED_SOURCES",
     # 介面文案（純資料）：底部短句、按鈕提示、F1 說明、工具列寬度模型
     "HINT_SHORT",
     "HINT_TOOLTIP",
@@ -107,6 +112,10 @@ MODEL = "model"
 MODEL_OK = "model_ok"
 # 只存在於記憶體：整段未標注的空白畫布。存檔時一律轉成 HUMAN。
 BLANK = "blank"
+
+# 段上「人真的做過判斷」的痕跡。blank / model 都只是畫面預設值，
+# 不能拿來證明有人看過這個窗口。
+DECIDED_SOURCES = (HUMAN, HUMAN_EDITED, MODEL_OK)
 
 
 @dataclass
@@ -644,6 +653,12 @@ def set_label(segs: Sequence[Segment], index: pd.DatetimeIndex, i: int, label: s
     if not out or not (0 <= i < len(out)):
         return Result(out, False, "沒有可編輯的段")
     if out[i].label == label:
+        # 按鍵本身就是一次明確的判斷：空白/未確認的段即使 label 剛好一樣，
+        # 也要上色（source=human），否則「空白畫布按一次 s 再按 3」會被
+        # 當成沒人碰過、或反過來被當成已審核。已由人處理過的段則不動。
+        if out[i].source in (BLANK, MODEL):
+            out[i].source = HUMAN
+            return Result(out, True, "")
         return Result(out, False, "")
     out[i].label = label
     out[i].source = touched(out[i].source)
@@ -835,6 +850,73 @@ def validate_window(
         else:
             out.append(issue)
     return out, min_len
+
+
+# --------------------------------------------------------------------------- #
+# 唯一的審核閘門（「完成」與「存檔」都只能走這裡）
+# --------------------------------------------------------------------------- #
+def human_touched(segs: Sequence[Segment]) -> bool:
+    """至少一段留下人的判斷痕跡（套用標籤 / 改標籤 / p、a 確認）。"""
+    return any(seg.source in DECIDED_SOURCES for seg in segs)
+
+
+@dataclass(frozen=True)
+class ReviewGate:
+    """「這個窗口能不能變成 reviewed」的唯一判斷結果。
+
+    `ok` 只代表驗證與人工動作都到位；能不能真的退休原始檔，還要看
+    `blockers`（`retire_blockers()` 的輸出），GUI 端補上後再一次判斷。
+    """
+
+    ok: bool
+    errors: tuple = ()
+    reason: str = ""
+    blockers: tuple = ()
+
+    def rejected(self, reason: str, blockers: Sequence[str] = ()) -> "ReviewGate":
+        kept = tuple(blockers) if blockers else self.blockers
+        return ReviewGate(False, self.errors, reason, kept)
+
+
+def window_review_gate(
+    segs: Sequence[Segment],
+    index: pd.DatetimeIndex,
+    cfg: dict | None = None,
+    *,
+    nav: pd.Series | None = None,
+    fund: str = "",
+    issues: Sequence[Issue] | None = None,
+    decided: bool = True,
+) -> ReviewGate:
+    """把「能不能完成」純化成一個判斷，存檔與完成都只認它。
+
+    `decided` 是呼叫端維護的旗標：本窗口至少出現過一次**明確的標注動作**
+    （按 1/2/3、框選、p/a 確認，或本來就載入了有人工痕跡的檔案）。切分／
+    合併／移邊界只是改邊界，不算「標過了」——否則空白畫布按一次 `s`
+    就會被當成審核完成，正是這次要修的問題。
+
+    `issues` 若已算過（GUI 的 `refresh_validation()`）就直接用，避免同一個
+    窗口驗證兩次；沒給就自己算。
+    """
+    if not segs:
+        return ReviewGate(False, (), "沒有任何段")
+    if all(seg.source == BLANK for seg in segs):
+        return ReviewGate(False, (), "空白畫布尚未標注：先按 1/2/3 或框選再完成")
+    if issues is None:
+        issues, _ = validate_window(to_frame(segs, fund), index, cfg, nav=nav)
+    errs = tuple(i for i in issues if i.is_error)
+    if errs:
+        return ReviewGate(False, errs, f"還有 {len(errs)} 個 error，先修掉才能完成")
+    if not decided:
+        # 呼叫端的旗標才是「有沒有人真的判斷過」的唯一依據：切分／合併／移邊界
+        # 都會改段，卻不該等同「這個窗口被看過」（空白畫布按一次 s 就完成的
+        # bug 正是這樣來的）。只有 1/2/3 標籤、拖曳框選、p/a 確認才算。
+        return ReviewGate(
+            False,
+            (),
+            "尚未確認任何一段：按 1/2/3 標籤、拖曳框選，或按 a 全部接受",
+        )
+    return ReviewGate(True)
 
 
 # --------------------------------------------------------------------------- #

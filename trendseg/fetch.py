@@ -598,6 +598,49 @@ def _write_cache(result: FetchResult, cache_dir: Path | str | None = None) -> No
         return
 
 
+def _cache_age_days(fund: str, cache_dir: Path | str | None = None) -> float | None:
+    """快取檔多久沒更新（天）；檔案不存在或讀不到 → ``None``。"""
+    csv_path, _meta_path = _cache_paths(fund, cache_dir)
+    try:
+        stamp = csv_path.stat().st_mtime
+    except OSError:
+        return None
+    now = datetime.now(timezone.utc).timestamp()
+    return max(0.0, (now - float(stamp)) / 86400.0)
+
+
+def _cache_stale(
+    fund: str,
+    cached: FetchResult,
+    cache_dir: Path | str | None = None,
+    *,
+    want_last=None,
+    cfg: dict | None = None,
+) -> bool:
+    """快取是否該重抓（review #10b：舊版快取**永不過期**）。
+
+    兩個條件任一成立就重抓：
+    - 這次要的末日比快取裡的最後一天還新（有新的交易日可抓）；
+    - 快取檔（CSV mtime）超過 ``[fetch].cache_max_age_days`` 天（預設 7）。
+      ``<= 0`` 表示關掉年齡檢查（只靠「要更新的日期」判斷）。
+    """
+    try:
+        max_days = float(
+            dataio.cfg_get(cfg, "fetch", "cache_max_age_days", default=7)
+        )
+    except (TypeError, ValueError):
+        max_days = 7.0
+    if max_days > 0:
+        age = _cache_age_days(fund, cache_dir)
+        if age is None or age > max_days:
+            return True
+    if want_last is not None:
+        want = _as_timestamp(want_last, "結束日期")
+        if want is not None and cached.last is not None and want.date() > cached.last:
+            return True
+    return False
+
+
 def cached_nav(
     fund: str,
     *,
@@ -605,6 +648,8 @@ def cached_nav(
     timeout: float = 20.0,
     refresh: bool = False,
     cache_dir: Path | str | None = None,
+    want_last=None,
+    cfg: dict | None = None,
 ) -> FetchResult:
     """抓（或讀快取）該檔**全歷史**累計淨值，回傳 `FetchResult`。
 
@@ -621,9 +666,16 @@ def cached_nav(
         丟 `FetchError`，不會退回舊快取。
     cache_dir
         快取目錄；預設 `data/.cache`。測試用參數，正常呼叫不必給。
+    want_last
+        這次真正需要的末日（`date` / 字串）。快取最後一天比它舊就重抓，
+        避免「快取到昨天為止，今天要的窗口永遠少最後一天」（review #10b）。
+    cfg
+        設定 dict（讀 ``[fetch].cache_max_age_days``；``None`` ＝現讀 config.toml）。
 
     備註：快取**不分來源**——命中時 `source` 欄回的是「當初抓下這份資料的來源」，
     不會因為這次指定別的 `source` 就重抓；真的要換來源請加 `refresh=True`。
+    快取也不是永久的：超過 ``[fetch].cache_max_age_days``（預設 7）天、
+    或本次要的日期比快取新，就會重抓。
 
     Returns
     -------
@@ -645,7 +697,9 @@ def cached_nav(
 
     if not refresh:
         cached = _read_cache(code, cache_dir)
-        if cached is not None:
+        if cached is not None and not _cache_stale(
+            code, cached, cache_dir, want_last=want_last, cfg=cfg
+        ):
             return cached
 
     frame = fetch_cumulative_nav(code, source=mode, timeout=timeout)
@@ -703,7 +757,12 @@ def fetch_range(
         raise FetchError(f"基金 {code}：開始日期 {lo.date()} 晚於結束日期 {hi.date()}")
 
     result = cached_nav(
-        code, source=source, timeout=timeout, refresh=refresh, cache_dir=cache_dir
+        code,
+        source=source,
+        timeout=timeout,
+        refresh=refresh,
+        cache_dir=cache_dir,
+        want_last=None if hi is None else hi.date(),
     )
     full = result.frame
     window = clip_range(full, lo, hi)

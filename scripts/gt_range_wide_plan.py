@@ -2,11 +2,14 @@
 """產出 range_wide 處理清單（唯讀，不改標注檔）。
 
 `range_wide` = 標 `range` 但段內淨位移超過 `[labeling].range_tol_log`（0.05）。
-規格上 range 是震盪，位移 >5% 就該是 up / down；但如果段內有 >2% 的來回，
-單純改方向會把一段震盪誤標成單向，所以本腳本分兩類：
+規格上 range 是震盪，位移 >5% 就該是 up / down；但如果段內有 >`min_move_log`
+的來回，單純改方向會把一段震盪誤標成單向，所以本腳本分兩類：
 
-  A 單調（段內沒有反向 >=2% 的回檔）→ 可直接 relabel 成 up/down
-  B 有來回（段內至少一次 >=2% 反向）→ 建議切段，列出手動處理
+  A 單調（段內沒有反向 >=min_move_log 的回檔）→ 可直接 relabel 成 up/down
+  B 有來回（段內至少一次 >=min_move_log 反向）→ 建議切段，列出手動處理
+
+門檻一律讀 `[labeling].min_move_log`（不再硬編碼 2%）；`range_tol_log` 只用在
+「range 多寬才算 range_wide」這個警告。
 
 用法：
     python scripts/gt_range_wide_plan.py
@@ -72,10 +75,9 @@ def main() -> int:
     args = ap.parse_args()
 
     cfg = D.load_config()
-    lcfg = cfg.get("labeling", {})
-    tol = float(lcfg.get("range_tol_log", 0.05))
-    min_move = float(lcfg.get("pivot_min_move", 0.02))
-    min_len = int(lcfg.get("min_len", 5))
+    tol = float(D.cfg_get(cfg, "labeling", "range_tol_log", default=0.05))
+    min_move = float(D.cfg_get(cfg, "labeling", "min_move_log", default=0.02))
+    min_len = int(D.cfg_get(cfg, "labeling", "min_len", default=5))
 
     entries = D.list_label_entries(cfg)
     files, n_a, n_b = [], 0, 0
@@ -95,7 +97,7 @@ def main() -> int:
             v0, v1 = float(nav.asof(a)), float(nav.asof(b))
             if not v0:
                 continue
-            mv = float(np.log(v1 / v0))  # 與 validate() 一致：用對數位移比 range_tol_log
+            mv = float(np.log(v1 / v0))  # 與 validate() 一致：用對數位移；方向/來回門檻用 min_move_log
             if abs(mv) <= tol:
                 continue
             lo = int(idx.searchsorted(a, side="left"))

@@ -18,6 +18,7 @@ import json
 import math
 import re
 import sys
+import threading
 from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
@@ -89,6 +90,15 @@ __all__ = [
     "daily_dataframe",
     "export_result",
     "export_png",
+    "ExportCancelled",
+    "write_csv_cancellable",
+    "RunGuard",
+    "RUN_IDLE",
+    "RUN_RUNNING",
+    "RUN_DONE",
+    "RUN_ERROR",
+    "RUN_CANCELLED",
+    "status_decision",
     "load_gold_for_window",
     "default_model_path",
     "engine_label",
@@ -126,6 +136,108 @@ FINE_DECODE = {"merge_short_span": 0, "boundary_weight": 0.08}
 LABEL_ORDER = ("up", "down", "range")
 LABEL_TEXT = {"up": "上漲", "down": "下跌", "range": "盤整"}
 LABEL_COLORS = {"up": "#b53d4c", "down": "#257445", "range": "#7f8c8d"}
+
+# --------------------------------------------------------------------------- #
+# 背景工作的互斥與狀態機（給 GUI 用；本檔不 import tkinter，可直接單元測試）
+# --------------------------------------------------------------------------- #
+RUN_IDLE = "idle"
+RUN_RUNNING = "running"
+RUN_DONE = "done"
+RUN_ERROR = "error"
+RUN_CANCELLED = "cancelled"
+
+
+class RunGuard:
+    """一次只能有一個背景推論在跑。
+
+    互斥**只由真實的 `threading.Lock` 決定**：只有 `try_begin()` 回 `True` 的
+    那一方能進入 RUNNING。外部的「忙碌旗標」（GUI 的 `_busy`）只是這個狀態的
+    投影，不參與判斷，所以按鈕狀態被誤設也不會放出第二個 worker。
+
+    狀態機：IDLE → RUNNING →（DONE／ERROR／CANCELLED）→ IDLE。
+    只有在 RUNNING 才能宣告終態；從其他狀態宣告完成會 raise，避免「被清掉的
+    失敗」看起來像成功。
+    """
+
+    def __init__(self) -> None:
+        self._mutex = threading.Lock()
+        self._state = RUN_IDLE
+        self._error: BaseException | None = None
+
+    @property
+    def state(self) -> str:
+        with self._mutex:
+            return self._state
+
+    @property
+    def busy(self) -> bool:
+        return self.state == RUN_RUNNING
+
+    @property
+    def error(self) -> BaseException | None:
+        with self._mutex:
+            return self._error
+
+    def try_begin(self) -> bool:
+        """搶下執行權；已經在跑就回 False（不阻塞、不排隊）。"""
+        with self._mutex:
+            if self._state == RUN_RUNNING:
+                return False
+            self._state = RUN_RUNNING
+            self._error = None
+            return True
+
+    def finish(self, state: str = RUN_DONE, error: BaseException | None = None) -> str:
+        """從 RUNNING 宣告終態；非 RUNNING 呼叫是程式錯誤，直接 raise。"""
+        if state not in (RUN_DONE, RUN_ERROR, RUN_CANCELLED):
+            raise ValueError(f"未知的終態：{state!r}")
+        with self._mutex:
+            if self._state != RUN_RUNNING:
+                raise RuntimeError(
+                    f"RunGuard 只能從 {RUN_RUNNING} 進入 {state}，目前是 {self._state}"
+                )
+            self._state = state
+            self._error = error
+            return state
+
+    def fail(self, exc: BaseException) -> str:
+        return self.finish(RUN_ERROR, exc)
+
+    def cancel(self) -> str:
+        return self.finish(RUN_CANCELLED)
+
+    def reset(self) -> str:
+        """回到 IDLE；任何狀態都可呼叫（GUI 收尾／例外處理用）。"""
+        with self._mutex:
+            self._state = RUN_IDLE
+            self._error = None
+            return self._state
+
+
+_STATUS_TERMINAL = (RUN_DONE, RUN_ERROR)
+_STATUS_TONES = ("ready", "busy", "progress", "done", "error")
+
+
+def status_decision(current_tone: str, new_tone: str) -> bool:
+    """狀態列是否該被新訊息覆蓋（純函式，GUI 與測試共用）。
+
+    * `error` / `done` 是終態：**不會**被之後的 `ready`／`busy`／`progress` 蓋掉，
+      使用者才看得到失敗原因。
+    * `busy` / `progress` 可互換（進度文字會更新），也可蓋掉 `ready`。
+    * 終態永遠可以蓋掉任何狀態（下一次完成的結果或新的錯誤要能顯示）。
+    """
+    if new_tone not in _STATUS_TONES:
+        raise ValueError(f"未知的狀態語氣：{new_tone!r}（可用 {list(_STATUS_TONES)}）")
+    if current_tone not in _STATUS_TONES:
+        return True
+    if new_tone in _STATUS_TERMINAL:
+        return True
+    if current_tone in _STATUS_TERMINAL:
+        return False
+    if new_tone in (RUN_RUNNING, "busy", "progress"):
+        return True
+    return current_tone == "ready" and new_tone == "ready"
+
 
 MIN_WARN_DAYS = 20
 FULL_FEATURE_DAYS = 60
@@ -1277,12 +1389,51 @@ def daily_dataframe(result, include_probs: bool = True) -> pd.DataFrame:
     return pd.DataFrame(data)
 
 
+class ExportCancelled(Exception):
+    """匯出被使用者取消；已寫出的部分檔案會留在 `partial` 裡誠實回報。"""
+
+
+def _check_cancel(cancel) -> None:
+    """`cancel` 是 `threading.Event`（或任何有 `is_set()` 的物件）；None＝不可取消。"""
+    if cancel is not None and cancel.is_set():
+        raise ExportCancelled("使用者取消匯出")
+
+
+def write_csv_cancellable(df: pd.DataFrame, path, cancel=None, chunk_rows: int = 1) -> Path:
+    """寫 CSV，但每列之間檢查取消事件。
+
+    取消是**逐列**檢查（預設 `chunk_rows=1`），所以大檔（逐日資料數千列）按取消
+    會在一列以內停下來；`cancel=None` 時走原本 `DataFrame.to_csv()` 的同一條路徑。
+    被取消時留下已寫出的部分檔案、丟 `ExportCancelled`，由呼叫端決定怎麼回報。
+    """
+    target = _resolve_path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if cancel is None:
+        df.to_csv(target, index=False, encoding="utf-8-sig")
+        return target
+
+    _check_cancel(cancel)
+    step = max(1, int(chunk_rows))
+    with target.open("w", encoding="utf-8-sig", newline="") as handle:
+        if df.empty:
+            df.to_csv(handle, index=False)
+            return target
+        for start in range(0, len(df), step):
+            _check_cancel(cancel)
+            df.iloc[start : start + step].to_csv(
+                handle, index=False, header=(start == 0)
+            )
+            handle.flush()
+    return target
+
+
 def export_result(
     result,
     out_dir=None,
     kinds=("segments", "daily", "json"),
     include_daily_probs: bool = True,
     daily_path=None,
+    cancel=None,
 ) -> dict:
     """把推論結果寫成檔案，回 ``{"written": [Path, ...], "skipped": [...]}``。
 
@@ -1291,6 +1442,9 @@ def export_result(
     * `daily_path`：指定逐日 CSV 的目的路徑（給 CLI 的 `--out-daily` 用）；
       相對路徑以專案根目錄為基準。
     * 檔名一律經 `suggest_export_path()`，既有檔案不會被覆蓋。
+    * `cancel`：`threading.Event`；CSV 逐列檢查，被取消時**不再丟例外**，而是回
+      ``"cancelled": True``、``"cancelled_at": kind`` 與 ``"partial": [...]``（已經
+      寫了一部分的檔案，內容不完整）。呼叫端要照這個結果誠實回報。
     """
     if isinstance(kinds, str):
         kinds = (kinds,)
@@ -1304,10 +1458,22 @@ def export_result(
 
     written: list[Path] = []
     skipped: list[str] = []
+    partial: list[Path] = []
+    cancelled_at: str | None = None
     for kind in kinds:
+        try:
+            _check_cancel(cancel)
+        except ExportCancelled:
+            cancelled_at = kind
+            break
         if kind == "segments":
             path = suggest_export_path(result, "segments", out_dir)
-            segments_dataframe(result).to_csv(path, index=False, encoding="utf-8-sig")
+            try:
+                write_csv_cancellable(segments_dataframe(result), path, cancel)
+            except ExportCancelled:
+                partial.append(path)
+                cancelled_at = kind
+                break
             written.append(path)
         elif kind == "daily":
             if daily_path is None:
@@ -1315,9 +1481,13 @@ def export_result(
             else:
                 path = _resolve_path(daily_path)
                 path.parent.mkdir(parents=True, exist_ok=True)
-            daily_dataframe(result, include_probs=include_daily_probs).to_csv(
-                path, index=False, encoding="utf-8-sig"
-            )
+            frame = daily_dataframe(result, include_probs=include_daily_probs)
+            try:
+                write_csv_cancellable(frame, path, cancel)
+            except ExportCancelled:
+                partial.append(path)
+                cancelled_at = kind
+                break
             written.append(path)
         elif kind == "json":
             path = suggest_export_path(result, "json", out_dir)
@@ -1325,12 +1495,24 @@ def export_result(
             path.write_text(
                 json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8"
             )
+            try:
+                _check_cancel(cancel)
+            except ExportCancelled:
+                partial.append(path)
+                cancelled_at = kind
+                break
             written.append(path)
         else:  # png
             skipped.append(
                 "png：export_result() 不寫圖，請把 matplotlib figure 交給 export_png()"
             )
-    return {"written": written, "skipped": skipped}
+    return {
+        "written": written,
+        "skipped": skipped,
+        "partial": partial,
+        "cancelled": cancelled_at is not None,
+        "cancelled_at": cancelled_at,
+    }
 
 
 def _export_document(result, index: pd.DatetimeIndex) -> dict:
@@ -1370,14 +1552,18 @@ def _export_document(result, index: pd.DatetimeIndex) -> dict:
     }
 
 
-def export_png(figure, path) -> bool:
+def export_png(figure, path, cancel=None) -> bool:
     """把 matplotlib figure 存成 PNG（dpi=150）；沒有 figure 時回 ``False``。
 
     檔案政策沿著既有 CSV 的習慣：父目錄不存在就建立，回傳是否真的寫了檔。
+    `cancel` 在繪圖前後各檢查一次——`savefig()` 本身不可中斷，但取消後不會把
+    這次的圖算成成功（丟 `ExportCancelled`）。
     """
     if figure is None or not hasattr(figure, "savefig"):
         return False
+    _check_cancel(cancel)
     target = _resolve_path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(target, dpi=150)
+    _check_cancel(cancel)
     return True

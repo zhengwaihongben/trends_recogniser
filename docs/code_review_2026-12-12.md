@@ -61,3 +61,37 @@
 - **B. P0＋P1（1–15）**：讓數字與 provenance 可被證明，需重跑重訓與文件更新，約 2–3 天。
 - **C. 全修（1–22）**：再加安全與邊界，另加 1–2 天。
 - **D. 只修「會推翻既有數字」的四項（#8、#9、#11、#12）**：最快讓報告站得住腳，但不動資料安全。
+
+## 修復狀態（2026-12-12 晚，選 C）
+
+全部 22 條已處理；✅ 完成、⚠️ 部分完成／待決策。
+
+| # | 狀態 | 落地方式 |
+|---|---|---|
+| 1 | ✅ | `trendseg/fileio.py`（tmp→fsync→replace）、`backup_with_stamp()` 留 10 代；GT 腳本寫入一律走它；restore 只認 plan／journal 並比對 mtime/size |
+| 2 | ✅ | `labeler.save()` 改走與 `finish()` 相同的 `_review_gate()`；不通過只寫 in_progress 並提示原因 |
+| 3 | ✅ | `decided` 旗標（只有 1/2/3、拖曳、p/a 才設）＋ `window_review_gate()`；空白畫布、只有 split/merge/nudge 一律 blocked |
+| 4 | ✅ | `load_entry()` 先讀後切，失敗回滾 `_VIEW_STATE`；補 `report_callback_exception` |
+| 5 | ✅ | `gt_cleanup_loop` 預設 dry-run、嚴格 rc、收斂＝0 error 且 0 range_wide；成功／失敗都有 exit code |
+| 6 | ✅ | split/leak plan 實際套用排序；門檻集中 `[labeling].min_move_log`＋`[scale.*].range_tol_log` |
+| 7 | ✅ | `finish()` 遇較新草稿先搬到 `data/.tmp/` 並回報，不刪 |
+| 8 | ✅ | `provenance.collect(ds=train_ds, …)`；`dataset_fingerprint` 納入全部監督陣列；payload 實算 `split_overlap_*` |
+| 9 | ✅ | `train_loop(val_ds=dev_ds)`：早停／best epoch 看 dev loss；`run_stage2.py` 已接線。舊 artifact 仍是訓練 loss 選的 |
+| 10 | ✅ | `dataio` 空切片明確報錯、截斷記 attrs、NAV≤0 警告、退化回 uniform；`fetch` 快取過期 |
+| 11 | ⚠️ | 只記 `zscore.mode／causal_lookback` 進 meta；**預設仍 slice（含未來）**，改 causal 需重訓並改寫所有離線數字 → 待決策 |
+| 12 | ✅ | `run_stage1/2` 參數 default=None、`require_cfg()`；基準數值標 `tuned_on=test`／`historical_baseline` |
+| 13 | ✅ | `merge_runs` key 加 cfg hash 前 8；舊 artifact 不自動遷移 |
+| 14 | ✅ | prelabel 長窗優先、`bfill→ffill`、single-linkage→容差合併 |
+| 15 | ✅ | `fitseg` 融合輸出修 `min_len`／合併相鄰同標籤 |
+| 16 | ✅ | `_RestrictedUnpickler`（stage1）＋ `predict_logic.close_engine()` 釋放 Tk 變數 |
+| 17 | ✅ | `dataio.validate_fund()`；`predict_stage1`、`predict_logic`、`annotate` 三入口一致；路徑 traversal 測試 |
+| 18 | ✅ | 6 個 `.bat` setlocal／參數引號／import 檢查；`--i-know-this-trains` 明示閘門；`experiment_bnd` 不自設 env |
+| 19 | ✅ | `trim_raw_window` 預設 report-only（`--apply` 才寫） |
+| 20 | ✅ | `predict_stage2` 讀 `meta_*` 驗 hidden／mode／multiscale，錯配明確報錯 |
+| 21 | ✅ | `gt_leak_plan` 單次序列化→同 bytes 驗證→原子寫 |
+| 22 | ⚠️ | `annotate` 搬移 EXDEV 回退＋較新草稿保護；`dataio.retire_raw` 仍裸 `os.replace`（失敗會報錯，非靜默）；adaptive DP 未動 |
+
+**附帶修復**：6 個 `.bat` 原本被寫成 LF 換行，cmd 無法解析（`'n' is not recognized`）；
+已全部轉 CRLF。`run_tests.bat` 現在 24 個套件全綠（`ALL SUITES PASSED`）。
+
+**仍需知道的事**：舊 artifact 是 test 選參＋slice z-score 的產物；#9／#11 的修正要重訓才會反映在數字上。

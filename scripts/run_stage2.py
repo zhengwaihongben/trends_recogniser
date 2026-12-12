@@ -8,17 +8,19 @@
         --mode slice --seed 0
 
     # 常用參數
-    --mode slice|causal   # 切片標準化模式（預設 slice，覆寫 [training].zscore_mode）
-    --seed 0              # 隨機種子（預設 0）
+    --mode slice|causal   # 切片標準化模式（預設照 [training].zscore_mode，現 slice）
+    --seed 0              # 隨機種子（預設照 config.toml [train].seed）
     --epochs 40           # 訓練 epoch 數（預設照 config.toml [train].epochs）
-    --hidden 32           # 隱藏維度（預設 32，覆寫 [model].hidden）
+    --hidden 32           # 隱藏維度（預設照 config.toml [model].hidden；只在給值時覆寫）
     --lr 0.001            # 學習率（預設照 config.toml [train].lr）
     --bnd-weight 0.3      # 邊界損失係數（預設照 config.toml [model].bnd_weight）
---bnd-sigma 0.75      # 邊界目標高斯軟化 σ（預設照 [model].bnd_target_sigma）
+    --bnd-sigma 0.75      # 邊界目標高斯軟化 σ（預設照 [model].bnd_target_sigma）
     --weight-decay 0.0001 # weight decay（預設照 config.toml [train].weight_decay）
     --out docs/stage2_results.json
     --model-out artifacts/stage2_<mode>_seed<n>_params.npz
     --skip-train-eval     # 不對 train 切分解碼（省時間）
+    --i-know-this-trains  # 沒有 TRENDSEG_ALLOW_TRAIN=1 時必須明示才會真的訓練
+
 
 流程與 ``scripts/run_stage1.py`` 完全平行，只把「特徵模型」換成
 ``trendseg.model.forward()``：
@@ -32,8 +34,9 @@
    得到逐日 dir/bnd 機率。
 4. 三種解碼設定（dir_only / dir_boundary_w1 / dir_boundary_w05）各自
    ``decode.decode_segments`` + ``eval.evaluate_window``。
-5. 寫 JSON（``--out`` 已存在時以 ``key = "<mode>_seed<n>"`` 合併／覆蓋，
-   所以六個 run 可以累積在同一個檔案）。
+5. 寫 JSON（``--out`` 已存在時以 ``key = "<mode>_seed<n>_<cfg hash 8 碼>"`` 合併，
+   所以同 mode/seed 換 config 重跑會**多一筆**而不是覆蓋舊數字；寫檔走
+   ``trendseg.fileio.atomic_write_text``）。
 """
 
 from __future__ import annotations
@@ -41,6 +44,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
 import statistics
 import sys
 import time
@@ -64,6 +68,7 @@ from trendseg.dataio import (  # noqa: E402
 )
 from trendseg.decode import decode_segments  # noqa: E402
 from trendseg.eval import aggregate, evaluate_window  # noqa: E402
+from trendseg.fileio import atomic_write_text  # noqa: E402
 from trendseg.labeling import load_labels  # noqa: E402
 from trendseg.model import forward, load_params, save_params, softmax  # noqa: E402
 from trendseg.train import TrainConfig, train_loop  # noqa: E402
@@ -77,8 +82,12 @@ from trendseg.train_data import (  # noqa: E402
 
 DEFAULT_OUT = REPO_ROOT / "docs" / "stage2_results.json"
 DEFAULT_ARTIFACT_DIR = REPO_ROOT / "artifacts"
+#: **歷史參考值**（不是本次的目標線）：Stage 1 在 test 上的 micro F1。
+#: review #12：這兩個數字本身是 test 選參的結果（``tuned_on = "test"``），只當刻度用；
+#: JSON 的 ``reference`` 區塊會帶 ``"tuned_on": "test"`` 標記。
 STAGE1_SLICE_F1 = 0.568
 STAGE1_CAUSAL_F1 = 0.548
+STAGE1_REF_TUNED_ON = "test"
 
 #: 三個要報的解碼設定（與 Stage 1 同名同義）。
 SETTINGS = (
@@ -115,6 +124,21 @@ def _median(values):
 def _fmt(value, digits: int = 3, width: int = 6) -> str:
     v = _num(value)
     return f"{'-':>{width}}" if v is None else f"{v:>{width}.{digits}f}"
+
+
+def require_cfg(cfg: dict, section: str, key: str, *, owner: str):
+    """取一個**必要**的 config 值；缺鍵就丟 ``KeyError``（review #12）。
+
+    以前這些地方是 ``cfg_get(..., default=0.3)``：config 少一個鍵時靜默套硬編碼
+    預設，跑出來的模型與 ``config.toml`` 不符卻沒有任何提示。現在缺鍵會明確失敗。
+    """
+    node = cfg.get(section)
+    if not isinstance(node, dict) or key not in node:
+        raise KeyError(
+            f"config.toml 缺少 [{section}].{key}（{owner} 必須由 config 提供；"
+            "不再用硬編碼預設值）"
+        )
+    return node[key]
 
 
 def _sigmoid(z):
@@ -355,13 +379,25 @@ def build_payload(
     history: list[dict],
     prov: dict | None = None,
 ) -> dict:
-    """組出單一 run 的 JSON payload（測試會直接呼叫這個函式驗 schema）。"""
+    """組出單一 run 的 JSON payload（測試會直接呼叫這個函式驗 schema）。
+
+    每個 run 區塊都帶版本資訊（review #13）：``key`` 含 config hash 前 8 碼、
+    ``config_hash`` / ``dataset_hash`` / ``git_head`` / ``epochs``。config 不同
+    就一定是不同的 key，舊數字不會被無聲蓋掉。
+    """
+    cfg_hash = provenance.config_fingerprint(cfg)
+    ds_hash = provenance.dataset_fingerprint(train_ds)
+    prov = dict(prov or {})
     return {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
-        "provenance": dict(prov or {}),
-        "key": f"{mode}_seed{int(seed)}",
+        "provenance": prov,
+        "key": f"{mode}_seed{int(seed)}_{cfg_hash[:8]}",
         "mode": mode,
         "seed": int(seed),
+        "git_head": prov.get("git_head") or "",
+        "config_hash": cfg_hash,
+        "dataset_hash": ds_hash,
+        "epochs": int(tcfg.epochs),
         "config": {
             "epochs": int(tcfg.epochs),
             "lr": float(tcfg.lr),
@@ -411,20 +447,41 @@ def build_payload(
         },
         "elapsed_s": round(float(elapsed_s), 2),
         "decode_settings": [dict(s) for s in SETTINGS],
+        # review #12：Stage 1 的 F1 只是歷史刻度（該數字在 test 上選參過），不是目標。
+        "reference": {
+            "stage1_test_micro_f1": (
+                STAGE1_SLICE_F1 if mode == "slice" else STAGE1_CAUSAL_F1
+            ),
+            "tuned_on": STAGE1_REF_TUNED_ON,
+            "note": (
+                "stage1_test_micro_f1 是 Stage 1 的歷史 test 數字（tuned_on=test），"
+                "只作同一切分下的對照刻度，不是本次的目標線。"
+            ),
+        },
     }
 
 
 def merge_runs(out_path: Path, payload: dict) -> dict:
-    """讀既有 JSON（若有），以 ``key`` 覆蓋／新增這個 run，回寫。"""
+    """讀既有 JSON（若有），以 ``key`` 覆蓋／新增這個 run，原子回寫。
+
+    ``key`` 帶 config hash 前 8 碼（``<mode>_seed<n>_<hash8>``）：同 mode/seed 換
+    config 重跑會**多一筆**，舊數字保留（review #13）。只有 config 完全相同才是覆蓋。
+    """
     existing: dict = {}
     if out_path.exists():
         try:
             existing = json.loads(out_path.read_text(encoding="utf-8"))
         except (OSError, ValueError, json.JSONDecodeError):
             existing = {}
-    runs = [r for r in (existing.get("runs") or []) if r.get("key") != payload["key"]]
-    runs.append(payload)
-    runs.sort(key=lambda r: (str(r.get("mode")), int(r.get("seed") or 0)))
+    key = str(
+        payload.get("key")
+        or f"{payload.get('mode')}_seed{int(payload.get('seed') or 0)}"
+    )
+    runs = [r for r in (existing.get("runs") or []) if r.get("key") != key]
+    runs.append(dict(payload, key=key))
+    runs.sort(
+        key=lambda r: (str(r.get("mode")), int(r.get("seed") or 0), str(r.get("key")))
+    )
     doc = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "stage": 2,
@@ -433,7 +490,7 @@ def merge_runs(out_path: Path, payload: dict) -> dict:
         "runs_by_key": {r["key"]: r for r in runs},
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    atomic_write_text(out_path, json.dumps(doc, ensure_ascii=False, indent=2))
     return doc
 
 
@@ -474,10 +531,18 @@ def test_line(block: dict | None) -> str:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Stage 2 純 numpy CNN 實測")
-    parser.add_argument("--mode", choices=("slice", "causal"), default="slice")
-    parser.add_argument("--seed", type=int, default=0)
+    # review #12：所有對應 config 的選項預設 None，只有真的給了才覆寫 config。
+    parser.add_argument(
+        "--mode",
+        choices=("slice", "causal"),
+        default=None,
+        help="切片標準化模式（覆寫 [training].zscore_mode；預設照 config）",
+    )
+    parser.add_argument("--seed", type=int, default=None, help="預設照 [train].seed")
     parser.add_argument("--epochs", type=int, default=None, help="預設照 [train].epochs")
-    parser.add_argument("--hidden", type=int, default=32, help="隱藏維度（預設 32）")
+    parser.add_argument(
+        "--hidden", type=int, default=None, help="隱藏維度；預設照 [model].hidden"
+    )
     parser.add_argument("--lr", type=float, default=None, help="預設照 [train].lr")
     parser.add_argument(
         "--bnd-weight",
@@ -503,11 +568,26 @@ def main(argv=None) -> int:
         "--scale", default="main", help="標注尺度（預設 main）"
     )
     parser.add_argument("--skip-train-eval", action="store_true")
+    # 訓練意圖守門（review #18）：沒有環境變數時必須明示。
+    parser.add_argument(
+        "--i-know-this-trains",
+        action="store_true",
+        help="確認要真的訓練（或改設環境變數 TRENDSEG_ALLOW_TRAIN=1）",
+    )
     args = parser.parse_args(argv)
+
+    if not (args.i_know_this_trains or os.environ.get("TRENDSEG_ALLOW_TRAIN") == "1"):
+        print(
+            "拒絕執行：這支腳本會真的訓練 Stage 2 模型（會寫 artifacts/、docs/）。\n"
+            "  要訓練請加 --i-know-this-trains，或先設環境變數 TRENDSEG_ALLOW_TRAIN=1。",
+            file=sys.stderr,
+        )
+        return 2
 
     started = time.perf_counter()
     cfg = load_config()
-    cfg.setdefault("training", {})["zscore_mode"] = args.mode
+    if args.mode is not None:
+        cfg.setdefault("training", {})["zscore_mode"] = args.mode
     if args.bnd_weight is not None:
         cfg.setdefault("model", {})["bnd_weight"] = float(args.bnd_weight)
     if args.bnd_sigma is not None:
@@ -523,11 +603,19 @@ def main(argv=None) -> int:
         tcfg.lr = float(args.lr)
     if args.weight_decay is not None:
         tcfg.weight_decay = float(args.weight_decay)
-    tcfg.hidden = int(args.hidden)
-    tcfg.seed = int(args.seed)
+    if args.hidden is not None:
+        tcfg.hidden = int(args.hidden)
+    if args.seed is not None:
+        tcfg.seed = int(args.seed)
     hidden = int(tcfg.hidden)
-    bnd_weight = float(cfg_get(cfg, "model", "bnd_weight", default=0.3))
-    bnd_sigma = float(cfg_get(cfg, "model", "bnd_target_sigma", default=0.0))
+    try:
+        bnd_weight = float(require_cfg(cfg, "model", "bnd_weight", owner="邊界損失"))
+        bnd_sigma = float(
+            require_cfg(cfg, "model", "bnd_target_sigma", owner="邊界軟標籤")
+        )
+    except KeyError as exc:
+        print(f"設定錯誤：{exc}", file=sys.stderr)
+        return 2
 
     print(
         f"stage2 mode={mode} seed={tcfg.seed} epochs={tcfg.epochs} hidden={hidden} "
@@ -570,13 +658,21 @@ def main(argv=None) -> int:
 
     # ---- 3. 只用 train 基金訓練 ------------------------------------------ #
     train_ds = subset_by_funds(ds, split["train"])
+    # review #8：provenance 要記「真正訓練的那份」子集，切分交集也要實算。
+    test_ds = subset_by_funds(ds, split["test"])
+    dev_ds = subset_by_funds(ds, split["dev"])
+    overlap_train_test = provenance.split_overlap(train_ds, test_ds)
+    overlap_train_dev = provenance.split_overlap(train_ds, dev_ds)
     print(
         f"fitting on train instruments only: samples={train_ds['X'].shape[0]} "
-        f"funds={len(set(str(f) for f in train_ds['fund']))}",
+        f"funds={len(set(str(f) for f in train_ds['fund']))}  "
+        f"split_overlap(train∩test)={len(overlap_train_test or [])} "
+        f"split_overlap(train∩dev)={len(overlap_train_dev or [])}",
         flush=True,
     )
     t_train = time.perf_counter()
-    result = train_loop(train_ds, tcfg, allow_training=True, cfg=cfg)
+    # review #9：早停／best epoch 改看 dev loss（不再看訓練 loss；test 不參與）
+    result = train_loop(train_ds, tcfg, allow_training=True, cfg=cfg, val_ds=dev_ds)
     train_elapsed = time.perf_counter() - t_train
     print(
         f"  trained {result['n_steps']} steps in {train_elapsed:.1f}s  "
@@ -637,8 +733,17 @@ def main(argv=None) -> int:
         best_loss=result["best_loss"],
         n_steps=result["n_steps"],
         history=result["history"],
-        prov=provenance.collect(REPO_ROOT, ds=ds, cfg=cfg),
+        prov=provenance.collect(
+            REPO_ROOT,
+            ds=ds,
+            cfg=cfg,
+            train_ds=train_ds,
+            test_ds=test_ds,
+            split_overlap_value=overlap_train_test,
+        ),
     )
+    payload["split_overlap_train_test"] = overlap_train_test
+    payload["split_overlap_train_dev"] = overlap_train_dev
 
     out_path = Path(args.out)
     if not out_path.is_absolute():
@@ -656,7 +761,8 @@ def main(argv=None) -> int:
     f1 = _num((s.get("micro") or {}).get("f1"))
     print(
         f"[stage2 {mode} seed{tcfg.seed}] {test_line(payload.get('test'))}  "
-        f"| stage1 {mode} test microF1={target:.3f}  "
+        f"| stage1 {mode} test microF1={target:.3f} "
+        f"(historical ref, tuned_on={STAGE1_REF_TUNED_ON})  "
         f"delta={'n/a' if f1 is None else f'{f1 - target:+.3f}'}"
     )
     print(

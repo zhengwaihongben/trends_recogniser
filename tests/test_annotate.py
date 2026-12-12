@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import contextlib
 import csv
+import errno
 import io
 import os
 import subprocess
@@ -32,6 +33,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import annotate  # noqa: E402  （會先 import trendseg，bootstrap 掉 BLAS DLL 問題）
+import annotate_gui_logic as gui_logic  # noqa: E402  （純邏輯，不拉 pandas）
 import pandas as pd  # noqa: E402
 
 CHECKS = 0
@@ -401,7 +403,7 @@ def test_window_no_launch() -> None:
 
 
 def test_window_rejects() -> None:
-    """start>end、格式錯、窗口內沒交易日都要 exit 1，且不呼叫任何子行程。"""
+    """start>end 與空窗口 exit 1；日期格式錯（共用 validator）exit 2；都不開子行程。"""
     root = make_tmp_dir()
     calls: list[tuple] = []
     original_call = annotate.subprocess.call
@@ -413,24 +415,25 @@ def test_window_rejects() -> None:
     annotate.subprocess.call = fake_call
     try:
         cfg, fund, _idx = window_fixture(root)
-        for lo, hi, needle in (
-            ("2025-01-01", "2024-01-01", "晚於"),
-            ("2024/01/01", None, "格式錯誤"),
-            ("2035-01-01", None, "沒有交易日"),
+        for lo, hi, expected_rc, needle in (
+            ("2025-01-01", "2024-01-01", 1, "晚於"),
+            # 格式錯會在組路徑前就被 validate_dates() 擋掉（非法輸入 → rc 2）
+            ("2024/01/01", None, 2, "格式錯誤"),
+            ("2035-01-01", None, 1, "沒有交易日"),
         ):
             err = io.StringIO()
             with contextlib.redirect_stderr(err), contextlib.redirect_stdout(
                 io.StringIO()
             ):
                 rc = annotate.annotate_fund(fund, cfg, no_launch=True, start=lo, end=hi)
-            check_eq(rc, 1, f"非法窗口 {lo}..{hi} 應 exit 1")
+            check_eq(rc, expected_rc, f"非法窗口 {lo}..{hi} 應 exit {expected_rc}")
             check(needle in err.getvalue(),
                   f"錯誤訊息應含「{needle}」，實際：{err.getvalue()!r}")
     finally:
         annotate.subprocess.call = original_call
         remove_tmp_dir(root)
     check_eq(calls, [], "非法窗口不該開 GUI 或產候選")
-    print("[8] start>end / 格式錯 / 空窗口都在開 GUI 前 exit 1")
+    print("[8] start>end / 空窗口 exit 1、日期格式錯 exit 2，都不開 GUI")
 
 
 def test_fetch_window_defaults() -> None:
@@ -884,7 +887,217 @@ def test_annotate_fund_retires_raw(tmp: Path) -> None:
     check(raw_path.exists(), "驗證有 error 時 non_labelled 檔必須保留")
     check(len(list(archived.parent.glob("*.csv"))) == 1,
           "驗證有 error 時不該再歸檔，retired_raw 仍只該有前一次那 1 檔")
+
+    # 有比標注檔更新的進行中草稿：不可回收原始檔（草稿少了原始淨值就開不起來）
+    draft_cfg = dict(cfg)
+    draft_cfg["data"] = dict(cfg["data"], in_progress_dir=str(tmp / "in_progress"))
+    draft = dataio.in_progress_path(code, "2024-01-02", "2024-01-12", draft_cfg)
+    draft.write_text(
+        "fund,start_date,end_date,label,scale,source,note\n"
+        f"{code},2024-01-02,2024-01-12,up,main,human,\n",
+        encoding="utf-8",
+    )
+    newer = label_path.stat().st_mtime + 5
+    os.utime(draft, (newer, newer))
+    buffer = io.StringIO()
+    original_validate = annotate.run_validate
+    original_call = annotate.subprocess.call
+    annotate.subprocess.call = lambda *args, **kwargs: 0
+    try:
+        annotate.run_validate = fake_validate
+        with contextlib.redirect_stdout(buffer):
+            rc = annotate.annotate_fund(code, draft_cfg, no_launch=False,
+                                        start="2024-01-02", end="2024-01-12")
+    finally:
+        annotate.run_validate = original_validate
+        annotate.subprocess.call = original_call
+    out = buffer.getvalue()
+    check_eq(rc, 0, "草稿較新時仍算標注成功（rc 0）")
+    check("較新的進行中草稿" in out, f"應說明保留原因，實際輸出：\n{out}")
+    check(raw_path.exists(), "有較新的進行中草稿時 non_labelled 檔必須保留")
+    print("[16b] 較新的進行中草稿不會讓 non_labelled 原始檔被回收")
     print("[16] 標注存檔後驗證通過才歸檔 non_labelled、有 error 則保留")
+
+
+def test_list_state_uses_gui_predicate(root: Path) -> None:
+    """`--list/--next` 的「已審核」必須與 GUI 清單同一份 predicate。
+
+    回歸點：舊版 CLI 自己讀 csv、GUI 自己讀 pandas，空 labelled 檔 CLI 算
+    「已審核」（`--next` 因此跳過）、GUI 算「未標注」。現在兩邊都走
+    `annotate_common.review_state_of()`，這裡逐種檔案比對「是否已審核」。
+    """
+    label_dir = root / "labelled"
+    cand_dir = root / "candidates"
+    label_dir.mkdir(parents=True, exist_ok=True)
+    cand_dir.mkdir(parents=True, exist_ok=True)
+
+    # 同一份判定函式：GUI 與 CLI 拿的是同一個物件（不是各抄一份）
+    check(
+        gui_logic.review_state_of is annotate.common.review_state_of,
+        "GUI 與 CLI 必須共用同一個 review_state_of()",
+    )
+
+    cases = {
+        # 代碼: (sources 或 None＝壞檔, 預期的 CLI 狀態)
+        "000010": (["human", "human_edited"], annotate.REVIEWED),
+        "000011": (["model", "human"], annotate.SEEDED),
+        "000012": ([], annotate.CANDIDATE_ONLY),  # 空 labelled + 有候選
+    }
+    for code, (sources, expected) in cases.items():
+        lp = label_dir / f"{code}.csv"
+        cp = cand_dir / f"{code}.csv"
+        if sources is None:
+            lp.write_bytes(b"\x00\x01not a csv\xff")
+        else:
+            write_labels(lp, code, sources)
+        write_labels(cp, code, ["model"])
+        state = annotate.label_state(lp, cp)
+        segments = annotate.common.label_segment_count(lp)
+        has_model = annotate.common.label_has_model(lp)
+        gui_text = gui_logic.row_status(
+            {
+                "label_segments": segments,
+                "label_has_model": has_model,
+                "candidate_path": cp,
+                "raw_path": Path("raw.csv"),
+            }
+        )
+        check_eq(state, expected, f"{code} 的 CLI 狀態")
+        check_eq(
+            state == annotate.REVIEWED,
+            gui_text.startswith("已標注"),
+            f"{code} 的「已審核」判定 CLI 與 GUI 必須一致（CLI={state}，GUI={gui_text}）",
+        )
+    # 空 labelled 檔：兩種前端都不可以說已審核（舊版 CLI 的 bug）
+    empty_lp = label_dir / "000012.csv"
+    check(
+        annotate.label_state(empty_lp, cand_dir / "000012.csv") != annotate.REVIEWED,
+        "空 labelled 檔不得算已審核",
+    )
+    check(
+        not gui_logic.row_status({"label_segments": 0, "label_has_model": False})
+        .startswith("已標注"),
+        "0 段的 GUI 列不得顯示已標注",
+    )
+    # `--next` 會挑到「只有候選」而不是跳過（與 GUI 一致的未審核）
+    infos = [
+        {
+            "fund": "000010",
+            "state": annotate.label_state(label_dir / "000010.csv", cand_dir / "000010.csv"),
+        },
+        {
+            "fund": "000012",
+            "state": annotate.label_state(label_dir / "000012.csv", cand_dir / "000012.csv"),
+        },
+    ]
+    check_eq(annotate.pick_next(infos), "000012", "--next 應挑到未審核的空 labelled 檔")
+    print("[17] --list/--next 的已審核判定與 GUI 共用同一份 predicate")
+
+
+def test_invalid_fund_and_date_rejected(root: Path) -> None:
+    """非法代碼／日期：rc=2、訊息清楚、且在被接進路徑之前就擋掉。"""
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        rc = annotate.main(["--fund", "..\\..\\evil", "--no-launch"])
+    check_eq(rc, 2, "路徑穿越式代碼應 exit 2")
+    check("非法基金代碼" in err.getvalue(), f"錯誤訊息應說明代碼非法，實際：{err.getvalue()!r}")
+
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        rc = annotate.main(["--fetch", "a/b", "--no-launch"])
+    check_eq(rc, 2, "--fetch 收到非法代碼也應 exit 2")
+
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        rc = annotate.main(["--fund", "000901", "--start", "2024/01/02", "--no-launch"])
+    check_eq(rc, 2, "非法日期格式應 exit 2")
+    check("開始日期" in err.getvalue(), "錯誤訊息應指出是哪一欄日期")
+
+    # 純函式層：壞輸入丟 ValueError，絕不產生路徑
+    for bad in ("..\\..\\evil", "a/b", "", "基金"):
+        try:
+            annotate.raw_write_path(bad)
+        except ValueError:
+            pass
+        else:
+            check(False, f"raw_write_path({bad!r}) 應丟 ValueError")
+        try:
+            annotate.plan_actions(bad)
+        except ValueError:
+            pass
+        else:
+            check(False, f"plan_actions({bad!r}) 應丟 ValueError")
+    try:
+        annotate.plan_actions("000901", start="2024-13-01", end="2024-12-31")
+    except ValueError:
+        pass
+    else:
+        check(False, "plan_actions() 收到不存在的日期應丟 ValueError")
+    check(
+        not (REPO_ROOT / "evil").exists() and not (REPO_ROOT.parent / "evil").exists(),
+        "非法代碼不得在任何目錄留下檔案",
+    )
+    print("[18] 非法代碼／日期 rc=2，且不組任何路徑")
+
+
+class _FakeOs:
+    """把 `annotate_gui_logic.os` 換成「replace 一定丟 EXDEV」的替身。"""
+
+    def __init__(self, real, replace):
+        object.__setattr__(self, "_real", real)
+        object.__setattr__(self, "replace", replace)
+
+    def __getattr__(self, name):
+        return getattr(object.__getattribute__(self, "_real"), name)
+
+
+def test_move_file_cross_volume(root: Path) -> None:
+    """`os.replace` 跨磁碟（EXDEV）時要複製＋fsync＋unlink，不可默默失敗。"""
+    real_os = gui_logic.os
+    root.mkdir(parents=True, exist_ok=True)
+
+    def exdev(_src, _target):
+        raise OSError(errno.EXDEV, "Invalid cross-device link")
+
+    src = root / "move_src.csv"
+    target = root / "moved" / "move_dst.csv"
+    src.write_text("a,b\n1,2\n", encoding="utf-8")
+    gui_logic.os = _FakeOs(real_os, exdev)
+    try:
+        moved = gui_logic._move_file(src, target)
+        check_eq(moved, target, "跨磁碟搬移應回目標路徑")
+        check(target.read_text(encoding="utf-8") == "a,b\n1,2\n", "內容要完整搬過去")
+        check(not src.exists(), "來源檔應在複製完成後才刪除")
+
+        raw = root / "raw" / "000901_20240102_20240112.csv"
+        raw_text = "Date,NAV\n2024-01-02,1.0\n"
+        raw.parent.mkdir(parents=True, exist_ok=True)
+        raw.write_text(raw_text, encoding="utf-8")
+        result = gui_logic.delete_raw_files(raw, None, backup_root=root / "deleted_raw")
+        check(result["raw_removed"] is True, f"刪除應成功：{result['messages']}")
+        check(result["raw_backup"] is not None and result["raw_backup"].exists(),
+              "跨磁碟時仍要把檔案搬到備份目錄")
+        check(result["raw_backup"].read_text(encoding="utf-8") == raw_text,
+              "備份內容要與原檔一致")
+        check(not raw.exists(), "刪除後原始檔不該還在")
+
+        # 非 EXDEV 的錯誤照樣往上丟，呼叫端才會印「搬移失敗」
+        def denied(_src, _target):
+            raise OSError(errno.EACCES, "Permission denied")
+
+        gui_logic.os = _FakeOs(real_os, denied)
+        victim = root / "denied_src.csv"
+        victim.write_text("x", encoding="utf-8")
+        try:
+            gui_logic._move_file(victim, root / "denied_dst.csv")
+        except OSError as exc:
+            check_eq(exc.errno, errno.EACCES, "非 EXDEV 的 OSError 要原樣往外丟")
+        else:
+            check(False, "非 EXDEV 的失敗不可以被吞掉")
+        check(victim.exists(), "搬移失敗時來源檔必須留著")
+    finally:
+        gui_logic.os = real_os
+    print("[19] os.replace 跨磁碟 EXDEV 走複製＋fsync＋unlink，失敗不吞")
 
 
 def make_tmp_dir() -> Path:
@@ -924,6 +1137,9 @@ def main() -> int:
         test_refetch_failure_without_existing(root / "f")
         test_cli_refetch(root / "g")
         test_annotate_fund_retires_raw(root / "h")
+        test_list_state_uses_gui_predicate(root / "i")
+        test_invalid_fund_and_date_rejected(root / "j")
+        test_move_file_cross_volume(root / "k")
     finally:
         remove_tmp_dir(root)
     test_parse_validate()

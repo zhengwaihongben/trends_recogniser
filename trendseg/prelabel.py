@@ -318,6 +318,22 @@ def _binseg_cutpoints(logret: np.ndarray, min_size: int, penalty: float) -> list
 # --------------------------------------------------------------------------- #
 # 方法 3：規則法（滾動 OLS 斜率 t 值）
 # --------------------------------------------------------------------------- #
+def _causal_rolling_std(series: pd.Series, window: int = 20, min_periods: int = 5) -> np.ndarray:
+    """只往左看的滾動標準差（review #14b）。
+
+    舊版用 ``.bfill()`` 補開頭的空值——開頭那幾天拿到的是**未來**視窗的
+    標準差，等於把未來資訊餵進 HMM 特徵。這裡改成：
+    - 視窗不足 ``min_periods`` 的位置，用 ``expanding(min_periods=1)`` 的
+      標準差補（只用當日及以前，首日單點無變異 → 0）；
+    - 再 ``ffill``（理論上不需要）與 ``fillna(0.0)`` 收尾。
+    """
+    out = series.rolling(window, min_periods=min_periods).std()
+    if bool(out.isna().any()):
+        causal_seed = series.expanding(min_periods=1).std()
+        out = out.fillna(causal_seed)
+    return out.ffill().fillna(0.0).to_numpy(dtype=float)
+
+
 def _rolling_slope_t(y: np.ndarray, window: int) -> np.ndarray:
     """滾動 OLS 斜率 t 值，前 window-1 點為 NaN。
 
@@ -406,11 +422,16 @@ def _rule_cutpoints(
         return []
 
     tvals = {w: _rolling_slope_t(logn, w) for w in ws}
-    cls = np.zeros(n, dtype=int)  # 0 = range
+    # review #14a：舊版用 0 當「還沒填」，但 0 同時是合法的「range」判定，
+    # 於是短視窗的 0 會被當成空位、被更短的視窗覆蓋，長視窗的 range 判決
+    # 也就會被短視窗改掉。改用哨兵 2 ＝「未填」。
+    _UNFILLED = 2
+    cls = np.full(n, _UNFILLED, dtype=int)
     for w in sorted(ws, reverse=True):
         t = tvals[w]
         sig = np.where(np.isnan(t), 0, np.where(t >= slope_t, 1, np.where(t <= -slope_t, -1, 0)))
-        cls = np.where(cls == 0, sig, cls)
+        cls = np.where(cls == _UNFILLED, sig, cls)
+    cls[cls == _UNFILLED] = 0  # 理論上不會剩（最長視窗一定填滿），保險起見
 
     cls = _absorb_short_runs(cls, min_size)
     runs = _array_runs(cls)
@@ -429,6 +450,11 @@ def _cluster_cutpoints(
 
     `merge_gap` 天內的切點視為同一個轉折（三個方法對「哪一天」本來就會
     差幾天）。代表點取「最多方法贊成的那一天」，並列時取中位數。
+
+    review #14c：舊版是單連結（只跟**上一個點**比距離），密集小切點會一路
+    串成一條長鏈，把兩個真的不同的轉折併掉。現在改成：
+    - 跟「目前叢集的中心（成員中位數）」比距離，而不是跟最後一個成員比；
+    - 叢集寬度上限 ``2 * merge_gap``，免得鏈式吸附無限延伸。
     """
     pts: list[tuple[int, str]] = []
     for name, cuts in cut_sets.items():
@@ -439,10 +465,13 @@ def _cluster_cutpoints(
 
     clusters: list[list[tuple[int, str]]] = []
     for pos, name in pts:
-        if clusters and pos - clusters[-1][-1][0] <= merge_gap:
-            clusters[-1].append((pos, name))
-        else:
-            clusters.append([(pos, name)])
+        if clusters:
+            last = clusters[-1]
+            centre = float(np.median([p for p, _name in last]))
+            if pos - centre <= merge_gap and pos - last[0][0] <= 2 * merge_gap:
+                last.append((pos, name))
+                continue
+        clusters.append([(pos, name)])
 
     out: list[tuple[int, set[str]]] = []
     for cl in clusters:
@@ -663,9 +692,7 @@ def prelabel(nav: pd.DataFrame, fund: str, cfg: dict) -> pd.DataFrame:
     logret[0] = 0.0
 
     # ---- 三個方法各自的切點 ------------------------------------------------- #
-    std20 = (
-        pd.Series(logret).rolling(20, min_periods=5).std().bfill().ffill().fillna(0.0).to_numpy(dtype=float)
-    )
+    std20 = _causal_rolling_std(pd.Series(logret), window=20, min_periods=5)
     features = np.column_stack([logret, std20])
 
     cut_sets: dict[str, list[int]] = {

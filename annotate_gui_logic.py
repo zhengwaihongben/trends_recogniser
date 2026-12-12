@@ -11,12 +11,20 @@ numpy / matplotlib，跑起來是毫秒級。
 
 from __future__ import annotations
 
+import errno
 import os
 import re
+import shutil
 from datetime import date, datetime
 from pathlib import Path
 
-from annotate_common import parse_validate_summary
+from annotate_common import (
+    MODEL_SOURCE,
+    REVIEWED as LABEL_REVIEWED,
+    SEEDED as LABEL_SEEDED,
+    parse_validate_summary,
+    review_state_of,
+)
 
 __all__ = [
     "ACTION_BUTTONS",
@@ -120,9 +128,9 @@ MISSING_RAW_NOTE = "（原始淨值已缺失）"
 # 清單下方說明文字：講清楚「進行中」是什麼狀態。
 IN_PROGRESS_HINT = "進行中＝按過 Ctrl+S 但還沒按完成"
 
-# labelled 檔 source 欄的「模型預標」值；仍含此值的窗口算「已開啟」還沒審完。
-# 與 `tools/labeler_logic.MODEL` 同值（這裡不 import，維持本模組不依賴 pandas）。
-MODEL_SOURCE = "model"
+# labelled 檔 source 欄的「模型預標」值（與 `tools/labeler_logic.MODEL` 同值）。
+# 由 `annotate_common` 提供：CLI 與 GUI 讀同一份標注檔，不能各有一個字串常數。
+# 仍含此值的窗口算「已開啟」還沒審完。
 
 # 備份檔名用的時間戳格式：`YYYYMMDD_HHMMSS`。
 BACKUP_TIME_FMT = "%Y%m%d_%H%M%S"
@@ -640,17 +648,23 @@ def row_status(record) -> str:
     沒有 raw、只剩進度檔的列（狀況 2）會在後面加註 `（原始淨值已缺失）`，
     因為標注器少了原始淨值就開不起來；labelled 已存在的情況（狀況 1／3）
     不受影響——那本來就是標注完成的正常狀態（raw 可能已被退休刪除）。
+
+    「已標注 vs 已開啟」的判定來自 `annotate_common.review_state_of()`：這是
+    CLI `--list/--next` 用的同一份 predicate，兩邊不會再對同一個檔給出不同答案
+    （空檔、壞檔都不算審核過）。
     """
     segments = _segment_count(_entry_value(record, "label_segments"))
-    seeded = bool(_entry_value(record, "label_has_model", default=False))
-    if segments is not None and not seeded:
+    seeded = review_state_of(
+        segments, bool(_entry_value(record, "label_has_model", default=False))
+    )
+    if seeded == LABEL_REVIEWED:
         return f"已標注 {segments} 段"
     if row_has_in_progress(record):
         text = in_progress_status(_entry_value(record, "in_progress_segments"))
         if not row_has_raw(record):
             return f"{text}{MISSING_RAW_NOTE}"
         return text
-    if segments is not None:
+    if seeded == LABEL_SEEDED:
         return partial_status(segments)
     if _entry_value(record, "candidate_path") is not None or bool(
         _entry_value(record, "has_candidate", default=False)
@@ -724,10 +738,40 @@ def _unique_path(target: Path) -> Path:
         serial += 1
 
 
+def _copy_then_remove(src: Path, target: Path) -> None:
+    """跨磁碟搬移的退路：複製 → fsync → 刪來源。
+
+    `os.replace()` 跨 volume（junction、外接碟、另一個磁碟機）會丟 `EXDEV`／
+    `OSError`，直接讓刪除流程失敗；這裡改成先寫完整內容再刪來源。複製中途
+    失敗就把半成品刪掉並把例外往外丟——絕不留下「來源已刪、內容卻不完整」。
+    """
+    try:
+        with open(src, "rb") as fh, open(target, "wb") as out:
+            shutil.copyfileobj(fh, out)
+            out.flush()
+            os.fsync(out.fileno())
+    except BaseException:
+        try:
+            target.unlink()
+        except OSError:
+            pass
+        raise
+    os.unlink(src)
+
+
 def _move_file(src: Path, target: Path) -> Path:
-    """把檔案搬到 `target`（先建目錄）並回新路徑；用 `os.replace` 覆蓋同名檔。"""
+    """把檔案搬到 `target`（先建目錄）並回新路徑；用 `os.replace` 覆蓋同名檔。
+
+    跨磁碟時 `os.replace` 會失敗，改走 `_copy_then_remove()`（複製＋fsync＋
+    unlink）；其他錯誤照原樣往上丟，呼叫端會把它印成「搬移失敗」而不是謊報成功。
+    """
     target.parent.mkdir(parents=True, exist_ok=True)
-    os.replace(src, target)
+    try:
+        os.replace(src, target)
+    except OSError as exc:
+        if getattr(exc, "errno", None) != errno.EXDEV:
+            raise
+        _copy_then_remove(Path(src), target)
     return target
 
 

@@ -488,7 +488,8 @@ def check_payload_schema():
                 "n_train_samples", "n_train_windows", "test", "dev", "train",
                 "config", "training", "dataset", "elapsed_s"):
         assert key in p, f"payload 缺 {key}"
-    assert p["key"] == "slice_seed0"
+    assert p["key"].startswith("slice_seed0_"), p["key"]
+    assert len(p["key"]) == len("slice_seed0_") + 8
     assert p["hidden"] == 8 and p["epochs"] == 2
     assert p["n_train_samples"] == 8
     assert p["n_train_windows"] == 8  # 合成資料每個樣本一個 window_key
@@ -524,16 +525,17 @@ def check_merge_runs():
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "out.json"
         doc1 = stage2.merge_runs(path, p)
-        assert doc1["n_runs"] == 1 and doc1["runs"][0]["key"] == "slice_seed0"
+        assert doc1["n_runs"] == 1 and doc1["runs"][0]["key"] == p["key"]
         # 換 seed → 累積
-        p2 = dict(p, seed=1, key="slice_seed1")
+        key2 = p["key"].replace("slice_seed0_", "slice_seed1_")
+        p2 = dict(p, seed=1, key=key2)
         doc2 = stage2.merge_runs(path, p2)
         assert doc2["n_runs"] == 2, doc2["n_runs"]
-        assert set(doc2["runs_by_key"]) == {"slice_seed0", "slice_seed1"}
+        assert set(doc2["runs_by_key"]) == {p["key"], key2}
         # 同 key 重跑 → 覆蓋，不是重複
         doc3 = stage2.merge_runs(path, dict(p, elapsed_s=99.0))
         assert doc3["n_runs"] == 2, doc3["n_runs"]
-        assert doc3["runs_by_key"]["slice_seed0"]["elapsed_s"] == 99.0
+        assert doc3["runs_by_key"][p["key"]]["elapsed_s"] == 99.0
         on_disk = json.loads(path.read_text(encoding="utf-8"))
         assert on_disk["n_runs"] == 2
         assert on_disk["stage"] == 2

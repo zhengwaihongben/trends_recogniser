@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import tomllib
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -100,6 +101,7 @@ __all__ = [
     "as_day",
     "fmt_day",
     "raw_filename",
+    "validate_fund",
     "label_filename",
     "candidate_filename",
     "in_progress_filename",
@@ -171,9 +173,30 @@ def fmt_day(value) -> str:
     return as_day(value).strftime("%Y%m%d")
 
 
+#: 基金代碼的合法形狀：純數字（場內基金 6 位）、`SH000001` 這種前綴式、
+#: 或 `USO` 這種英文字母 ticker。**不含**空白、`/`、`\`、`.`。
+_FUND_RE = re.compile(r"^(?:\d{1,12}|[A-Za-z]{2}\d{6}|[A-Za-z]{1,6})$")
+
+
+def validate_fund(code) -> str:
+    """檢查基金代碼，回傳去掉前後空白的字串；不合法就 raise ``ValueError``。
+
+    review #17：``raw_filename`` / ``label_filename`` 這類函式會把代碼直接
+    接進檔名，舊版對 ``"../x"``、``"a/b"``、空字串照樣組出一個路徑——呼叫端
+    傳錯（或資料檔名被改壞）就會寫到意料之外的目錄。這裡用白名單擋掉。
+    """
+    text = str(code).strip()
+    if not text or not _FUND_RE.match(text):
+        raise ValueError(
+            f"非法基金代碼 {code!r}：只接受數字、`SH000001` 這種 2 字母+6 數字、"
+            f"或 1-6 個英文字母的 ticker（不得含空白／路徑分隔符）"
+        )
+    return text
+
+
 def raw_filename(fund, start, end) -> str:
-    """原始淨值檔名：`<code>_<YYYYMMDD>_<YYYYMMDD>.csv`。"""
-    return f"{str(fund).strip()}_{fmt_day(start)}_{fmt_day(end)}.csv"
+    """原始淨值檔名：`<code>_<YYYYMMDD>_<YYYYMMDD>.csv`（代碼先過白名單）。"""
+    return f"{validate_fund(fund)}_{fmt_day(start)}_{fmt_day(end)}.csv"
 
 
 def label_filename(fund, start, end) -> str:
@@ -205,13 +228,41 @@ def window_from_stem(name) -> tuple[str, date, date] | None:
         return None
 
 
+#: ``csv_date_span`` 的 memo：``(絕對路徑, mtime_ns, size) -> span``。
+#: 列清單時同一個檔案會被算很多次（`_scan_dir` 對每個目錄都掃一遍），每次
+#: 都整檔 ``pd.read_csv`` 讓 `--list` 在大目錄上變慢（review #22）。key 帶
+#: mtime+size，檔案一被改就自動失效。
+_SPAN_CACHE: dict[tuple[str, int, int], tuple[date, date, int] | None] = {}
+
+
+def _span_cache_key(p: Path) -> tuple[str, int, int] | None:
+    try:
+        st = p.stat()
+    except OSError:
+        return None
+    return (str(p.resolve()), int(st.st_mtime_ns), int(st.st_size))
+
+
 def csv_date_span(path) -> tuple[date, date, int] | None:
     """讀 CSV 取 `(首日, 末日, 列數)`；讀不到／沒有日期欄回 None。
 
     淨值/候選檔用 `Date` 欄；標注檔（7 欄 gold）沒有 `Date`，改用
     `start_date` / `end_date` 的首尾。列數對淨值檔是交易日數、對標注檔是段數。
+
+    結果按 `(路徑, mtime_ns, 大小)` memoize（review #22）：同一個檔案在
+    一次列清單裡被反覆問到時不再重讀整檔。
     """
     p = Path(path)
+    key = _span_cache_key(p)
+    if key is not None and key in _SPAN_CACHE:
+        return _SPAN_CACHE[key]
+    span = _csv_date_span_uncached(p)
+    if key is not None:
+        _SPAN_CACHE[key] = span
+    return span
+
+
+def _csv_date_span_uncached(p: Path) -> tuple[date, date, int] | None:
     try:
         df = pd.read_csv(p, encoding="utf-8-sig")
     except Exception:  # noqa: BLE001 - 壞檔不該讓整個清單爆掉
@@ -971,7 +1022,20 @@ def _read_nav_csv(p: Path) -> pd.DataFrame:
         df["ret"] = df["nav"].pct_change() * 100.0
 
     out = df.set_index("date")[["nav", "ret"]].copy()
-    out = out[out["nav"] > 0]
+    # NAV<=0 不可能取對數（log 前先丟）；但**不能靜默丟**——review #10c：
+    # 丟幾筆、丟哪些日期要講出來，並記在 attrs 讓上層可以回報。
+    keep = out["nav"] > 0
+    if not keep.all():
+        dropped_index = out.index[~keep]
+        shown = ", ".join(str(d.date()) for d in dropped_index[:5])
+        more = "" if len(dropped_index) <= 5 else f" …（共 {len(dropped_index)} 筆）"
+        print(
+            f"[dataio] 警告：{p.name} 丟棄 {int((~keep).sum())} 筆 NAV<=0 的列："
+            f"{shown}{more}",
+            file=sys.stderr,
+        )
+        out = out[keep].copy()
+    out.attrs["dropped_nav_le"] = int((~keep).sum())
     out["log_nav"] = np.log(out["nav"].astype(float))
     out.index.name = "date"
     return out
@@ -1127,6 +1191,28 @@ def _window_slice(df: pd.DataFrame, lo, hi) -> pd.DataFrame:
     return df[mask]
 
 
+def _slice_or_raise(df: pd.DataFrame, lo, hi, fund: str, source) -> pd.DataFrame:
+    """裁窗口，並把「實際拿到什麼」講清楚。
+
+    review #10a：舊版備援路徑（全歷史快取／``load_nav``）裁完可能是**空的**，
+    卻照樣回傳一個空 DataFrame——上層於是以為這個窗口有資料。現在：
+    - 裁完 0 列 → ``FileNotFoundError``（缺資料要爆，不要靜默變空樣本）；
+    - 實際起迄 != 要求起迄 → 記在 ``df.attrs["truncated"]``，讓呼叫端能把
+      「這個窗口其實被截短了」寫進 ``meta["truncated"]``。
+    """
+    out = _window_slice(df, lo, hi)
+    if out.empty:
+        raise FileNotFoundError(
+            f"窗口 {raw_filename(fund, lo, hi)} 在 {source} 裡裁不到任何一列"
+            f"（來源範圍 {df.index.min()}..{df.index.max()}）"
+        )
+    got_lo = as_day(out.index.min())
+    got_hi = as_day(out.index.max())
+    if (got_lo, got_hi) != (as_day(lo), as_day(hi)):
+        out.attrs["truncated"] = (got_lo, got_hi)
+    return out
+
+
 def load_window_nav(
     fund: str,
     start=None,
@@ -1170,7 +1256,7 @@ def load_window_nav(
 
     cached = _cached_nav_csv(code)
     if cached is not None:
-        return _window_slice(_read_nav_csv(cached), lo, hi)
+        return _slice_or_raise(_read_nav_csv(cached), lo, hi, code, cached)
 
     try:
         df = load_nav(code, cfg=cfg)
@@ -1178,7 +1264,7 @@ def load_window_nav(
         raise FileNotFoundError(
             f"找不到窗口 {raw_filename(code, lo, hi)} 的淨值：{exc}"
         ) from exc
-    return _window_slice(df, lo, hi)
+    return _slice_or_raise(df, lo, hi, code, "load_nav")
 
 
 def log_nav(df: pd.DataFrame) -> pd.Series:

@@ -40,7 +40,7 @@ def _span(nav: pd.Series, a: pd.Timestamp, b: pd.Timestamp) -> int:
     return max(hi - lo, 0)
 
 
-def plan_one(entry, cfg: dict) -> dict | None:
+def plan_one(entry, cfg: dict, min_move: float, range_tol: float) -> dict | None:
     try:
         df = load_labels(entry.path)
         nav = D.load_window_nav(entry.fund, entry.start, entry.end, cfg)["nav"]
@@ -81,11 +81,11 @@ def plan_one(entry, cfg: dict) -> dict | None:
             notes = []
             if span > 0.5 * n_days:
                 notes.append("merge 後超過窗口一半（segment_long）")
-            if label == "range" and abs(move) > 0.05:
+            if label == "range" and abs(move) > range_tol:
                 notes.append("range 且 |move|>5%（range_wide）")
             if notes:
                 rec["notes"] = notes
-            # 內部每個分界的位移：>2% 代表這個「合併」可能抹掉一個真轉折
+            # 內部每個分界的位移：> min_move_log 代表這個「合併」可能抹掉一個真轉折
             moves = []
             for k in rows[1:]:
                 ba = pd.Timestamp(df.at[k, "start_date"])
@@ -93,7 +93,7 @@ def plan_one(entry, cfg: dict) -> dict | None:
                 m = float(nav.asof(ba)) / float(nav.asof(bp)) - 1.0
                 moves.append(round(m, 6))
             rec["interior_moves"] = moves
-            rec["risk"] = "high" if any(abs(m) > 0.02 for m in moves) else "low"
+            rec["risk"] = "high" if any(abs(m) > min_move for m in moves) else "low"
             runs.append(rec)
         i = j + 1
 
@@ -116,13 +116,15 @@ def main() -> int:
     args = ap.parse_args()
 
     cfg = D.load_config()
+    min_move = float(D.cfg_get(cfg, "labeling", "min_move_log", default=0.02))
+    range_tol = float(D.cfg_get(cfg, "labeling", "range_tol_log", default=0.05))
     entries = D.list_label_entries(cfg)
     if args.limit:
         entries = entries[: args.limit]
 
     files = []
     for e in entries:
-        r = plan_one(e, cfg)
+        r = plan_one(e, cfg, min_move, range_tol)
         if r is not None:
             files.append(r)
 

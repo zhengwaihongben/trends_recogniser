@@ -38,6 +38,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
 import statistics
 import sys
 import traceback
@@ -82,8 +83,15 @@ SETTINGS = (
 ORACLE = "oracle_argmax"
 SETTING_NAMES = tuple(s["name"] for s in SETTINGS) + (ORACLE,)
 
-#: Stage 1 的目標線（Stage 0 最好的 test micro F1）。
-STAGE0_TARGET = 0.311
+#: **歷史參考值**（不是本腳本追求的目標）：Stage 0 在 test 上的 micro F1。
+#:
+#: review #12：這個數字本身是在 test 上挑出來的（``tuned_on = "test"``），拿它當
+#: 「目標線」等於把選型樂觀偏差寫進報告。這裡只保留成輸出上的對照刻度，JSON 的
+#: 對應區塊都帶 ``"tuned_on": "test"`` 標記；真正該看的仍是各切分自己的數字。
+STAGE0_REF_F1 = 0.311
+STAGE0_REF_TUNED_ON = "test"
+#: 舊名稱保留給外部引用（同一數值），語意已改為「歷史參考」。
+STAGE0_TARGET = STAGE0_REF_F1
 
 
 # --------------------------------------------------------------------------- #
@@ -309,7 +317,7 @@ def print_split(split: str, data: dict, baseline_f1: dict[str, float | None]) ->
     print(f"== split = {split} ==")
     print(
         f"{'setting':<18}{'microP':>8}{'microR':>8}{'microF1':>9}"
-        f"{'delta0':>9}{'medF1':>8}{'dirRate':>9}{'cntRatio':>10}{'wins':>6}"
+        f"{'dRef':>9}{'medF1':>8}{'dirRate':>9}{'cntRatio':>10}{'wins':>6}"
     )
     for name in SETTING_NAMES:
         s = data[name]["summary"]
@@ -317,7 +325,7 @@ def print_split(split: str, data: dict, baseline_f1: dict[str, float | None]) ->
         delta = None
         if name != ORACLE and split == "test":
             f1 = _num(micro.get("f1"))
-            delta = None if f1 is None else f1 - STAGE0_TARGET
+            delta = None if f1 is None else f1 - STAGE0_REF_F1
         print(
             f"{name:<18}{_fmt(micro.get('precision'), 3, 8)}"
             f"{_fmt(micro.get('recall'), 3, 8)}{_fmt(micro.get('f1'), 3, 9)}"
@@ -333,6 +341,10 @@ def print_split(split: str, data: dict, baseline_f1: dict[str, float | None]) ->
         )
         if bits:
             print(f"  stage0 test microF1: {bits}")
+        print(
+            f"  dRef / 比較基準 = Stage 0 test microF1 {STAGE0_REF_F1:.3f}"
+            f"（歷史參考值，tuned_on={STAGE0_REF_TUNED_ON}；不是本次的目標線）"
+        )
 
 
 def _split_metrics(payload: dict, split: str, setting: str) -> dict:
@@ -410,7 +422,21 @@ def main(argv=None) -> int:
         help=f"模型輸出路徑（預設 {stage1.DEFAULT_MODEL_PATH}）",
     )
     parser.add_argument("--no-save", action="store_true", help="不存模型檔")
+    # 訓練意圖守門（review #18）：這支腳本會真的 fit 模型，必須明示。
+    parser.add_argument(
+        "--i-know-this-trains",
+        action="store_true",
+        help="確認要真的訓練（或改設環境變數 TRENDSEG_ALLOW_TRAIN=1）",
+    )
     args = parser.parse_args(argv)
+
+    if not (args.i_know_this_trains or os.environ.get("TRENDSEG_ALLOW_TRAIN") == "1"):
+        print(
+            "拒絕執行：這支腳本會真的訓練 Stage 1 模型（不是架構展示）。\n"
+            "  要訓練請加 --i-know-this-trains，或先設環境變數 TRENDSEG_ALLOW_TRAIN=1。",
+            file=sys.stderr,
+        )
+        return 2
 
     cfg = load_config()
     if args.zscore_mode:
@@ -456,10 +482,19 @@ def main(argv=None) -> int:
 
     # ---- 3. 只用 train 標的 fit ------------------------------------------ #
     train_ds = stage1.subset_dataset(ds, split["train"])
+    # review #8：provenance 要記「真正訓練用的那份」，不是全量 ds；切分交集也要實算。
+    test_ds = stage1.subset_dataset(ds, split["test"])
+    dev_ds = stage1.subset_dataset(ds, split["dev"])
+    overlap_train_test = provenance.split_overlap(train_ds, test_ds)
+    overlap_train_dev = provenance.split_overlap(train_ds, dev_ds)
     print(
         f"fitting on train instruments only: samples={train_ds['X'].shape[0]} "
         f"funds={len(train_ds['meta']['funds'])}",
         flush=True,
+    )
+    print(
+        f"  split_overlap: train∩test={len(overlap_train_test or [])} "
+        f"train∩dev={len(overlap_train_dev or [])}（window_key 實算）"
     )
     models = stage1.train_stage1(train_ds, cfg)
     print(
@@ -525,14 +560,23 @@ def main(argv=None) -> int:
     # ---- 6. 落檔 ---------------------------------------------------------- #
     payload = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
-        "provenance": provenance.collect(REPO_ROOT, ds=ds, cfg=cfg),
+        "provenance": provenance.collect(
+            REPO_ROOT,
+            ds=ds,
+            cfg=cfg,
+            train_ds=train_ds,
+            test_ds=test_ds,
+            split_overlap_value=overlap_train_test,
+        ),
         "stage": 1,
         "scale": args.scale,
         "n_windows": len(entries),
         "train_instruments": split["train"],
         "dev_instruments": split["dev"],
         "test_instruments": split["test"],
-        "split_overlap_train_test": [],
+        # review #8：以前寫死 []，「test 沒被訓練過」無法證明；現在是實算的交集。
+        "split_overlap_train_test": overlap_train_test,
+        "split_overlap_train_dev": overlap_train_dev,
         "dataset": {
             "n_samples": int(ds["X"].shape[0]),
             "window": int(ds["X"].shape[1]),
@@ -576,7 +620,12 @@ def main(argv=None) -> int:
         "per_window": per_window,
         "comparison": {
             "stage0_test_micro_f1": baseline_f1,
-            "stage1_target": STAGE0_TARGET,
+            "tuned_on": STAGE0_REF_TUNED_ON,
+            "stage1_target": STAGE0_REF_F1,
+            "note": (
+                "stage1_target 只是 Stage 0 的歷史 test microF1 對照刻度，"
+                "該值本身是在 test 上挑出來的（tuned_on=test），不是本次的目標線。"
+            ),
             "stage0_json": str(STAGE0_PATH.relative_to(REPO_ROOT)),
         },
         "config": {
@@ -604,10 +653,10 @@ def main(argv=None) -> int:
             best = (name, f1)
     print()
     if best:
-        verdict = "PASS" if best[1] > STAGE0_TARGET else "BELOW TARGET"
         print(
             f"stage1 best test microF1: {best[1]:.3f} ({best[0]})  "
-            f"target>{STAGE0_TARGET:.3f}  -> {verdict}"
+            f"| dRef vs historical Stage0 {STAGE0_REF_F1:.3f} "
+            f"(tuned_on={STAGE0_REF_TUNED_ON}) = {best[1] - STAGE0_REF_F1:+.3f}"
         )
     print(f"written: {out_path}")
     if zscore_mode == "causal":
