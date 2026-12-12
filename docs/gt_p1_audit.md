@@ -127,6 +127,10 @@ bnd_weight 0.1 / σ0.75，seeds 0/1/2，各約 16 分鐘；舊權重備份 `data
 重訓把 CNN 回補 +0.015（0.6237→0.6387，略高於 v6 GT 的 0.6291）；FUSED 再 +0.008 到 0.6711
 （P 0.676 / R 0.667 / 段數比 1.083 / 方向率 0.694）。dev FUSED 0.6333、CNN 0.6897。
 
+> 2026-12-12 晚（review #9 修完後）再重訓 3 seeds：早停／best epoch 改看 **dev loss**（test 不參與），
+> 其餘超參與切分不變。CNN ensemble test **0.6421**（P 0.7674／R 0.5520／段數比 0.867／方向率 0.757）、
+> dev **0.6962**；FUSED test **0.6634**（dev 0.6149）。上表舊列保留作對照。
+
 融合已接進正式推論入口但**預設關閉**：`config.toml [fitseg] enabled = false`，
 `predict_logic.predict_with_model()` 在 enabled=true 時對 Stage 2 呼叫
 `fitseg.decode_fused()`（CNN 切點 ∪ 擬合切點，標籤改由擬合斜率決定）。

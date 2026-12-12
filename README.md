@@ -307,7 +307,7 @@ X (B,200,8)
 
 **訓練情況**：Adam（`lr=1e-3`、`weight_decay=1e-4`、bias correction）、batch 16、最多 80 epochs、`patience=8` 早停（監控 dev loss）。**一個種子一輪約 9–15 分鐘**（CPU、183 窗語料實測 640–876 秒，隨機器負載變動）；重跑 `python -X utf8 scripts\run_stage2.py --mode slice --seed 0 --hidden 64 --epochs 80`。權重存 `artifacts/stage2_slice_seed{0,1,2}_params.npz`（各約 169 KB）。
 
-**目前表現**（官方部署解碼、容差 ±5 日、3 種子機率平均、v7 GT 語料 184 檔／25 test 窗）：test F1 **0.6387**（P 0.7784／R 0.5415、段數比 0.773、方向一致率 0.737）；dev F1 **0.6897**。重跑 `python -X utf8 scripts\eval_fitseg.py` 可直接重現。`[fitseg]` 融合解碼（選用、預設關閉）test F1 0.6711，但 dev 0.6333 且 GUI 強窗會被切碎，見 §6.1 與 `docs/gt_p1_audit.md`。
+**目前表現**（官方部署解碼、容差 ±5 日、3 種子機率平均、v7 GT 語料 184 檔／25 test 窗；早停看 dev loss、選參不碰 test）：test F1 **0.6421**（P 0.7674／R 0.5520、段數比 0.867、方向一致率 0.757）；dev F1 **0.6962**。重跑 `python -X utf8 scripts\eval_fitseg.py` 可直接重現。`[fitseg]` 融合解碼（選用、預設關閉）test F1 0.6634，但 dev 0.6149 且 GUI 強窗會被切碎，見 §6.1 與 `docs/gt_p1_audit.md`。
 
 ### 5.4 三個種子（為什麼正式推論要跑 3 個模型）
 
@@ -341,8 +341,8 @@ X (B,200,8)
 | Stage 0 規則斜率 | 0.392\* | 0.360 | 0.237 | — | 不學習的下限 |
 | Stage 0 HMM | 0.335\* | 0.633 | 0.228 | — | 召回極低 |
 | Stage 1 GBDT | 0.577 | 0.504 | 0.673 | 1.69 | 過切、無時序 |
-| Stage 2 3 種子平均（預設） | **0.6387** | 0.7784 | 0.5415 | 0.773 | dev 0.6897，容差 ±5 日 |
-| Stage 2＋段級 FIT 融合（`[fitseg]`，預設關） | 0.6711 | 0.6756 | 0.6667 | 1.083 | dev 0.6333；GUI 強窗被切碎，見 §6.1 |
+| Stage 2 3 種子平均（預設） | **0.6421** | 0.7674 | 0.5520 | 0.867 | dev 0.6962，容差 ±5 日；早停看 dev |
+| Stage 2＋段級 FIT 融合（`[fitseg]`，預設關） | 0.6634 | 0.6977 | 0.6324 | 1.019 | dev 0.6149；GUI 強窗被切碎，見 §6.1 |
 
 \* Stage 0 分數量測於 135 窗舊語料，只作下限參考。段數比 <1 表示比人工切得少（保守）、>1 表示過切。
 
@@ -414,7 +414,7 @@ GT v7 已清掉相鄰同向段與 range 過寬，但**未逐段重看 2,592 個�
    leak 拆 166 段；`gt_lint` 0 error、flip_flop 0、range_wide 0，段數 5,598。工具見 §6。
 2. **可重現重訓已完成**：`scripts/build_train_manifest.py` 固定切分指紋，`trendseg/provenance.py`
    把 `git_head`／dataset／config sha256 寫進每個 npz 的 meta；3 種子在 v7 GT 上重訓，
-   test **0.6387**／dev **0.6897**（`docs/stage2_results.json`）。
+   test **0.6421**／dev **0.6962**（`docs/stage2_results.json`）。
 3. **模型槓桿已掃完並封頂**：融合、方向權重、Tversky、特徵擴充、段級監督全部驗證為負
    （§5.5、`docs/error_analysis.md`）。要再提升只能改標註流程（段級標註／多標註者），不是調參。
 4. **GT 剩餘已知限制**：660 段 leak（A 級 69 已拆）。強反轉內的同向延續人工 GT 容許、模型
@@ -516,7 +516,7 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 - [ ] `data/.autosave/` 內仍有改名前留下的舊檔名草稿（如 `000369.csv`），Ctrl+D 會對不上新窗口
 - [ ] `annotate.py`（CLI）與 `annotate_gui.py` 有部分重複邏輯，之後可收斂
 - [x] GT v7 清理（2026-12-12）：合併相鄰同向段 151 處、range 過寬重標 123 段、A 級 leak 拆 166 段；`scripts/gt_lint.py` 全語料 0 error、段數 5,598（`docs/gt_lint_v7.json`、`docs/gt_p1_audit.md`）
-- [x] 訓練 provenance（2026-12-12）：`scripts/build_train_manifest.py`＋`trendseg/provenance.py`，npz meta 含 `git_head`／dataset／config sha256；3 種子依 v7 GT 重訓（test 0.6387／dev 0.6897）
+- [x] 訓練 provenance（2026-12-12）：`scripts/build_train_manifest.py`＋`trendseg/provenance.py`，npz meta 含 `git_head`／dataset／config sha256；3 種子依 v7 GT 重訓（test 0.6421／dev 0.6962；早停改看 dev loss，review #9）
 - [x] 模型槓桿封頂（2026-12-12）：融合／方向權重／Tversky／14 特徵／段級監督五組全負，`docs/error_analysis.md` 有完整對照與判讀
 - [ ] GT 已知限制：660 段 leak（強反轉內同向延續）與 2,592 個 5–19 日短段只提示未逐段重看；當作已知上限，不再逐段追
 - [ ] `docs/train_manifest.json` 的段數（train 4,221／dev 306／test 769＝5,296）是 v7 清理前的快照；切分（fund 名單）仍正確，但 `dataset_sha256` 若要與現行 `data/labelled` 對齊需重跑 `build_train_manifest.py` 並重訓
@@ -532,6 +532,7 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
   - `data/` 內由第三方來源（東方財富、akshare 等）抓取的淨值與行情資料，適用各來源自己的條款，**不在本授權範圍**；散布前請自行確認來源的授權與使用限制。
   - `data/labelled/*.csv` 人工標注與 `artifacts/*.npz` 模型權重：本專案把它們一併以 Apache-2.0 釋出；若你要另外授權（例如保留全部權利）可以改。
 - **免責**：本專案為研究／工具性質，分段與方向輸出僅為統計推論，**不構成投資建議**；資料可能延遲或有誤。
+
 
 
 

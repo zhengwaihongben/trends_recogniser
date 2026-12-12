@@ -76,7 +76,7 @@
 | 6 | ✅ | split/leak plan 實際套用排序；門檻集中 `[labeling].min_move_log`＋`[scale.*].range_tol_log` |
 | 7 | ✅ | `finish()` 遇較新草稿先搬到 `data/.tmp/` 並回報，不刪 |
 | 8 | ✅ | `provenance.collect(ds=train_ds, …)`；`dataset_fingerprint` 納入全部監督陣列；payload 實算 `split_overlap_*` |
-| 9 | ✅ | `train_loop(val_ds=dev_ds)`：早停／best epoch 看 dev loss；`run_stage2.py` 已接線。舊 artifact 仍是訓練 loss 選的 |
+| 9 | ✅ | `train_loop(val_ds=dev_ds)`：早停／best epoch 看 dev loss；已重訓 3 seeds（CNN test 0.6421／dev 0.6962，FUSED 0.6634／0.6149） |
 | 10 | ✅ | `dataio` 空切片明確報錯、截斷記 attrs、NAV≤0 警告、退化回 uniform；`fetch` 快取過期 |
 | 11 | ⚠️ | 只記 `zscore.mode／causal_lookback` 進 meta；**預設仍 slice（含未來）**，改 causal 需重訓並改寫所有離線數字 → 待決策 |
 | 12 | ✅ | `run_stage1/2` 參數 default=None、`require_cfg()`；基準數值標 `tuned_on=test`／`historical_baseline` |
