@@ -857,6 +857,8 @@ def _():
 @check("predict_with_model(fine)：關掉短段合併、邊界權重至少 0.08，summary 有記錄")
 def _():
     cfg = make_cfg()
+    # 這條測的是粒度（fine）對 decode cfg 的作用，與 fitseg 融合無關 → 關掉融合再比
+    cfg["fitseg"] = {"enabled": False}
     cfg["decode"]["boundary_weight"] = 0.02
     frame = make_df(n=120)
     params = fake_stage2()
@@ -915,16 +917,27 @@ def make_trend_df(n: int = 120) -> pd.DataFrame:
     return L.normalize_nav_dataframe(pd.DataFrame({"date": index, "nav": nav}))
 
 
-@check("fitseg：enabled=false（預設）時推論結果與既有解碼逐段一致")
+@check("fitseg：config 預設關閉；enabled=false 時推論與純 CNN 解碼逐段一致")
 def _():
+    from trendseg.decode import decode_segments
+    from trendseg.dataio import cfg_get
+
     cfg = make_cfg()
-    cfg["fitseg"] = {"enabled": False, "penalty": 0.001, "min_move": 0.02}
+    assert load_config().get("fitseg", {}).get("enabled") is False
+    cfg["fitseg"] = {"enabled": False, "penalty": 0.0005, "min_move": 0.02}
     frame = make_df(n=120)
     params = fake_stage2()
-    base = L.predict_with_model(frame, L.ENGINE_STAGE2, params, cfg, boundary_weight=0.05)
     off = L.predict_with_model(frame, L.ENGINE_STAGE2, params, cfg, boundary_weight=0.05)
-    assert [tuple(s) for s in base["segments"]] == [tuple(s) for s in off["segments"]]
-    assert load_config().get("fitseg", {}).get("enabled") is False
+    decode_cfg = L._inference_cfg(cfg, 0.05, L.GRANULARITY_BALANCED)
+    expected = decode_segments(
+        off["dir_probs"], off["index"], decode_cfg, boundary_probs=off["bnd_probs"]
+    )
+    assert [tuple(s) for s in expected] == [tuple(s) for s in off["segments"]]
+    # enabled=true 是選用旋鈕：必須能跑，但不進預設鏈
+    cfg["fitseg"] = {"enabled": True, "penalty": 0.0005, "min_move": 0.02}
+    on = L.predict_with_model(frame, L.ENGINE_STAGE2, params, cfg, boundary_weight=0.05)
+    assert len(on["segments"]) >= 1
+    assert cfg_get(cfg, "fitseg", "enabled") is True
 
 
 @check("fitseg：enabled=true 時融合出三段走勢的切點，且段覆蓋完整")

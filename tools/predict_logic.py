@@ -879,7 +879,10 @@ def _fuse_with_fitseg(
         for key in ("min_len", "penalty", "min_move", "fuse_min_gap")
         if (value := dataio.cfg_get(cfg, "fitseg", key)) is not None
     }
-    values = frame["log_nav"].to_numpy(dtype=float)
+    if "log_nav" in frame.columns:
+        values = frame["log_nav"].to_numpy(dtype=float)
+    else:
+        values = np.log(frame["nav"].to_numpy(dtype=float))
     return trend_fitseg.decode_fused(values, frame.index, segments, fit_cfg)
 
 

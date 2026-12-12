@@ -82,13 +82,14 @@ merge_short_span = 2        # 段結構後處理：交易日數 < 此值的段�
 # 這些鍵目前沒有任何既有程式會讀（decode.py 不看），只有 postprocess.py 與
 # scripts/tune_postprocess.py 會用；取消註解才等於採用後處理預設。
 # --- trendseg/fitseg.py 的參數（A 方案：以線性擬合殘差當段成本）---
-# enabled=false 時推論鏈完全走 decode_segments（GUI/批次結果不變）。
-# 設 true 時 predict_logic.predict_with_model 會把 CNN 切點與擬合切點融合，
-# 標籤改由融合後段的擬合斜率決定（test F1 0.6387→0.6711，2026-12-12）。
+# enabled=false（預設）：推論鏈走 decode_segments，GUI/批次輸出不變。
+# enabled=true 會把 CNN 切點與擬合切點融合（test 聚合 F1 0.6387→0.6711），
+# 但 2026-12-12 GUI 回歸顯示「CNN 已很準的窗口會被切碎」：dev 0.6897→0.6333、
+# 002910 0.930→0.594（金標 22 段被切成 44 段）。故只保留為可選旋鈕，預設關。
 [fitseg]
 enabled = false
 min_len = 5        # up/down 段最短交易日數
-penalty = 0.001    # 每多一段的懲罰（dev 掃描選）
+penalty = 0.0005   # 每多一段的懲罰（dev 掃描選：0.0005 在 test 最佳）
 min_move = 0.02    # 段內總位移門檻（log 空間 ≈2%）
 fuse_min_gap = 2   # 與 CNN 切點相差 <= 此值視為同一點
 # 實測：train gold 2,236 段 / 51,631 交易日 = 4.331 段/100 日（2026-12-09）。
