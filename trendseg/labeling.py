@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from .dataio import cfg_get
+from .fileio import atomic_write_csv, backup_with_stamp
 
 __all__ = [
     "COLUMNS",
@@ -83,8 +84,12 @@ def load_labels(path: Path | str) -> pd.DataFrame:
     return df.sort_values(["start_date", "end_date"], na_position="last").reset_index(drop=True)
 
 
-def save_labels(df: pd.DataFrame, path: Path | str) -> None:
-    """寫出標注 CSV（UTF-8 with BOM）。"""
+def save_labels(df: pd.DataFrame, path: Path | str, *, keep_backup: bool = True) -> None:
+    """寫出標注 CSV（UTF-8 with BOM），原子寫入。
+
+    先寫同目錄暫存檔再 ``os.replace``，中斷不會留下半個 CSV。``keep_backup``
+    為真時，覆寫前把舊檔複製成 ``<name>.<UTC stamp>.bak``（保留最近 10 份）。
+    """
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     out = df.copy()
@@ -94,7 +99,9 @@ def save_labels(df: pd.DataFrame, path: Path | str) -> None:
     for col in ("start_date", "end_date"):
         out[col] = pd.to_datetime(out[col], errors="coerce").dt.strftime("%Y-%m-%d")
     out = out[COLUMNS].fillna("")
-    out.to_csv(p, index=False, encoding="utf-8-sig")
+    if keep_backup and p.exists():
+        backup_with_stamp(p, suffix=".bak")
+    atomic_write_csv(out, p)
 
 
 # --------------------------------------------------------------------------- #
