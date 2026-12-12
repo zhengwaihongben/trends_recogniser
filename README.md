@@ -270,17 +270,19 @@ python -X utf8 scripts\fetch_stock.py --list-record
 
 **訓練設定**：120 棵樹（`max_iter=120`）、`learning_rate=0.1`、`max_depth=6`、`min_samples_leaf=20`、`class_weight="balanced"`（補償 `range` 佔多數）、`random_state=0`。方向樣本只取「監督有效的日子」（排除邊界 ±1 日與短段外的日），邊界樣本只取「兩天都有標籤」的 edge。
 
-**訓練情況**：單次訓練約 **2 分鐘**，模型 **1.78 MB**，方向頭約 6.4 萬個「日列」樣本。重跑：`python -X utf8 scripts\run_stage1.py`（預設寫出 `artifacts/stage1_model.pkl` 與 `docs/stage1_results.json`）。
+**訓練情況**：單次訓練約 **2 分鐘**，模型 **1.78 MB**，方向頭約 6.4 萬個「日列」樣本。重跑：`python -X utf8 scripts\run_stage1.py --i-know-this-trains`（預設寫出 `artifacts/stage1_model.pkl` 與 `docs/stage1_results.json`；特徵標準化跟 `[training].zscore_mode` 走，現行預設 causal，與 Stage 2 一致）。
 
-**目前表現**（v6 語料、容差 ±5 日；v7 GT 之後未重跑 Stage 1，數字僅作對照）：
+**目前表現**（2026-12-12 晚在 v7 GT 重跑；容差 ±5 日；causal 特徵，與預設一致）：
 
 | 設定 | test F1 | P | R | 方向一致率 | 段數比 |
 |---|---|---|---|---|---|
-| 只方向（`dir_only`） | **0.577** | 0.504 | 0.673 | 0.622 | 1.69 |
-| 方向＋邊界 w1.0 | 0.550 | 0.539 | 0.562 | 0.593 | 1.43 |
-| 方向＋邊界 w0.5 | 0.554 | 0.534 | 0.577 | 0.587 | 1.46 |
+| 只方向（`dir_only`） | 0.584 | 0.508 | 0.688 | 0.617 | 1.64 |
+| 方向＋邊界 w1.0 | 0.580 | 0.523 | 0.651 | 0.559 | 1.48 |
+| 方向＋邊界 w0.5 | **0.585** | 0.523 | 0.664 | 0.580 | 1.53 |
 
-dev 0.499（只方向）、train 0.543。**判讀**：召回不差（0.67），但段數比 1.69 表示它切得比人工多約七成——樹模型沒有時序概念，只能靠 pair 特徵猜轉折，所以容易過切。它在本專案的角色是**便宜、可解釋的對照組**。
+dev 0.536（只方向／w0.5 同分）、train 0.612–0.616。同 GT 的 `slice` 對照（含未來資訊）：test 0.595（`dir_only`）／0.587／0.582，dev 0.539，train 0.587–0.598（`docs/stage1_results_slice.json`）——差 0.01，樹模型對「偷看未來」幾乎不吃香，因為特徵本身多為局部量。
+
+**判讀**：召回不差（0.65–0.69），但段數比 1.5–1.6 表示它切得比人工多五成以上——樹模型沒有時序概念，只能靠 pair 特徵猜轉折，所以容易過切；邊界頭對 F1 幾乎沒有加分。它在本專案的角色是**便宜、可解釋的對照組**，不是主力（Stage 2 causal ensemble test 0.6328）。
 
 ### 5.3 Stage 2：膨脹卷積神經網路（主力）
 
@@ -342,7 +344,7 @@ X (B,200,8)
 |---|---|---|---|---|---|
 | Stage 0 規則斜率 | 0.392\* | 0.360 | 0.237 | — | 不學習的下限 |
 | Stage 0 HMM | 0.335\* | 0.633 | 0.228 | — | 召回極低 |
-| Stage 1 GBDT | 0.577 | 0.504 | 0.673 | 1.69 | 過切、無時序 |
+| Stage 1 GBDT | 0.585 | 0.523 | 0.664 | 1.53 | 過切、無時序（causal 重跑；slice 0.595） |
 | Stage 2 3 種子平均（**預設 causal**） | **0.6328** | 0.7167 | 0.5665 | 1.000 | dev 0.6465，容差 ±5 日；早停看 dev |
 | Stage 2＋段級 FIT 融合（`[fitseg]`，預設關） | 0.6470 | 0.6938 | 0.6061 | 0.947 | dev 0.6270；GUI 強窗被切碎，見 §6.1 |
 | Stage 2 `slice` 對照（含未來資訊） | 0.6421 | 0.7674 | 0.5520 | 0.867 | dev 0.6962；離線回顧的樂觀上限 |
@@ -500,7 +502,7 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 
 - [x] Stage 0 baseline（全 range／HMM／規則斜率）量測與 `docs/baseline_stage0.json` 寫入（新語料 test micro F1 0.000 / 0.335 / 0.286）
 - [x] Stage 2 神經網路實訓與補標注後重測（設定 D＝hidden 64／80 epochs、`window=200`、σ=0.75；並修好邊界頭 mask bug 後重訓三個種子：報告用 test w05 **0.651 ± 0.009**、部署解碼 test **0.686 ± 0.006**、邊界 MAE **1.65** 日、±1 日 **68.5%**；`docs/stage2_results.json`、`docs/boundary_fix_results.md`）
-- [x] Stage 1 特徵模型（方向 HGB＋邊界 HGB＋DP 解碼）量測與 `docs/stage1_results.json` 寫入（test micro F1 **0.578**、+0.243 vs Stage 0）；模型存檔與 `scripts/predict_stage1.py` 推論指令可用
+- [x] Stage 1 特徵模型（方向 HGB＋邊界 HGB＋DP 解碼）量測與 `docs/stage1_results.json` 寫入；2026-12-12 晚在 v7 GT 以 causal 特徵重訓（test micro F1 **0.585**、dev 0.536、train 0.616；同 GT 的 slice 對照 0.595／0.539／0.598，`docs/stage1_results_slice.json`）；模型存檔與 `scripts/predict_stage1.py` 推論指令可用
 - [x] 嚴格因果標準化對照（`zscore_mode=causal`，rolling 250 日）已完成：test w05 **0.548**（−0.020）、dev 0.539、train 0.673，`docs/stage1_results_causal.json`
 - [x] Stage 2 超參數掃描（6 設定 × 2 seed、固定 slice）已完成：最佳 hidden 64＋epochs 80（D），test w05 **0.626**、w1 **0.576**，`docs/stage2_sweep.json`／`docs/stage2_sweep.md`；官方 `slice_seed0` 已用 D 重跑（舊語料 w05 **0.609**、w1 **0.574**）並更新預設模型 `artifacts/stage2_slice_seed0_params.npz`；新語料＋新切分三 seeds 0.623–0.657
 - [x] `[model].bnd_weight` 掃描（六權重、部署解碼 0.15 重評、seed1 確認）與 `train_loop` cfg 串接修正已完成：0.1 在 test/train 最好（test 0.663 vs 0.3 的 0.647），預設由 0.3 改為 0.1、預設權重換成 bnd 0.1 版，`docs/stage2_bnd_sweep.md`
