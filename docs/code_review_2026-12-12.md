@@ -78,7 +78,7 @@
 | 8 | ✅ | `provenance.collect(ds=train_ds, …)`；`dataset_fingerprint` 納入全部監督陣列；payload 實算 `split_overlap_*` |
 | 9 | ✅ | `train_loop(val_ds=dev_ds)`：早停／best epoch 看 dev loss；已重訓 3 seeds（CNN test 0.6421／dev 0.6962，FUSED 0.6634／0.6149） |
 | 10 | ✅ | `dataio` 空切片明確報錯、截斷記 attrs、NAV≤0 警告、退化回 uniform；`fetch` 快取過期 |
-| 11 | ⚠️ | 只記 `zscore.mode／causal_lookback` 進 meta；**預設仍 slice（含未來）**，改 causal 需重訓並改寫所有離線數字 → 待決策 |
+| 11 | ✅ | 2026-12-12 晚第二輪：`[training].zscore_mode="causal"` 成預設；推論端（`predict_logic.default_stage2_model_path`／`default_ensemble_paths`、`predict_stage2.default_model_path`、`tune_postprocess`）一律依 config 模式解析 `stage2_<mode>_seed*`，不再寫死 slice；causal 3 種子重訓完成（test 0.594／0.575／0.599 → ensemble 0.6328，dev 0.6465）；README 同時列 causal（可部署）與 slice（含未來，樂觀上限 0.6421／0.6962） |
 | 12 | ✅ | `run_stage1/2` 參數 default=None、`require_cfg()`；基準數值標 `tuned_on=test`／`historical_baseline` |
 | 13 | ✅ | `merge_runs` key 加 cfg hash 前 8；舊 artifact 不自動遷移 |
 | 14 | ✅ | prelabel 長窗優先、`bfill→ffill`、single-linkage→容差合併 |
@@ -89,9 +89,9 @@
 | 19 | ✅ | `trim_raw_window` 預設 report-only（`--apply` 才寫） |
 | 20 | ✅ | `predict_stage2` 讀 `meta_*` 驗 hidden／mode／multiscale，錯配明確報錯 |
 | 21 | ✅ | `gt_leak_plan` 單次序列化→同 bytes 驗證→原子寫 |
-| 22 | ⚠️ | `annotate` 搬移 EXDEV 回退＋較新草稿保護；`dataio.retire_raw` 仍裸 `os.replace`（失敗會報錯，非靜默）；adaptive DP 未動 |
+| 22 | ✅ | `annotate` 搬移 EXDEV 回退＋較新草稿保護；`dataio.retire_raw` 補 EXDEV 回退（複製→fsync→rename→刪來源，失敗清 `.part`），`tests/test_dataio_dirs.py` 新增 [14] 假 `os.replace` 回歸檢查（160 checks）；adaptive DP 維持未動（已知 10 次 DP 的成本，非錯誤）
 
 **附帶修復**：6 個 `.bat` 原本被寫成 LF 換行，cmd 無法解析（`'n' is not recognized`）；
 已全部轉 CRLF。`run_tests.bat` 現在 24 個套件全綠（`ALL SUITES PASSED`）。
 
-**仍需知道的事**：舊 artifact 是 test 選參＋slice z-score 的產物；#9／#11 的修正要重訓才會反映在數字上。
+**仍需知道的事**：`artifacts/stage2_slice_*` 是 slice 標準化（含未來 250 日 mean/std）＋早期 test 選參時代的產物，只作對照，不再是預設；正式預設是 `artifacts/stage2_causal_*`（dev 早停、選參不碰 test）。Stage 1 的 `stage1_model.pkl` 仍是 slice 特徵訓練的舊權重（README §5.2 已標註），要一致需另重訓。

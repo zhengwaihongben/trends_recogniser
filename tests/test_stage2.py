@@ -553,8 +553,14 @@ def check_merge_bad_file():
 
 @check("model_out 未給時的預設檔名含 mode/seed 與 _params.npz")
 def check_default_model_name():
-    expected = stage2.DEFAULT_ARTIFACT_DIR / "stage2_slice_seed0_params.npz"
-    assert expected.name == "stage2_slice_seed0_params.npz"
+    # run_stage2.py 依 `[training].zscore_mode` 命名（config.toml 現為 causal），
+    # 這裡只驗命名結構，不寫任何 artifacts。
+    from trendseg.dataio import load_config
+    from trendseg.train_data import zscore_settings
+
+    mode = zscore_settings(load_config())[0]
+    expected = stage2.DEFAULT_ARTIFACT_DIR / f"stage2_{mode}_seed0_params.npz"
+    assert expected.name == f"stage2_{mode}_seed0_params.npz"
     assert expected.parent.name == "artifacts"
 
 

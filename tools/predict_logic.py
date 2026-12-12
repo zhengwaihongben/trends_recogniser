@@ -46,6 +46,7 @@ from trendseg import stage1 as trend_stage1  # noqa: E402
 from trendseg.decode import decode_segments  # noqa: E402
 from trendseg.eval import evaluate_window  # noqa: E402
 from trendseg.labeling import load_labels  # noqa: E402
+from trendseg.train_data import zscore_settings as _zscore_settings  # noqa: E402
 
 __all__ = [
     "ENGINE_STAGE1",
@@ -101,6 +102,10 @@ __all__ = [
     "status_decision",
     "load_gold_for_window",
     "default_model_path",
+    "default_stage2_model_path",
+    "stage2_mode",
+    "stage2_model_path",
+    "STAGE2_PARAMS_TEMPLATE",
     "engine_label",
 ]
 
@@ -110,9 +115,34 @@ ENGINE_LABELS = {
     ENGINE_STAGE2: "Stage 2 神經網路（預設）",
     ENGINE_STAGE1: "Stage 1 GBDT",
 }
+#: Stage 2 參數檔一律存成 ``stage2_<mode>_seed<n>_params.npz``（`run_stage2.py`
+#: 的命名規則），``<mode>`` 來自 `[training].zscore_mode`。推論端的預設路徑必須
+#: 跟著 config 走：寫死 ``slice`` 會讓 causal 訓練的權重被另一種標準化推論，
+#: 是 review #20/#11 指的隱性 train/infer 不一致。
+STAGE2_PARAMS_TEMPLATE = "stage2_{mode}_seed{seed}_params.npz"
+STAGE2_ARTIFACT_DIR = PROJECT_ROOT / "artifacts"
+
+
+def stage2_mode(cfg: dict | None = None) -> str:
+    """目前的切片標準化模式（`slice` / `causal`）；壞值由 `zscore_settings` 檢查。"""
+    return _zscore_settings(dataio.load_config() if cfg is None else cfg)[0]
+
+
+def stage2_model_path(mode: str, seed: int = 0) -> Path:
+    """`artifacts/stage2_<mode>_seed<seed>_params.npz`（檔名只有這一份來源）。"""
+    return STAGE2_ARTIFACT_DIR / STAGE2_PARAMS_TEMPLATE.format(mode=mode, seed=int(seed))
+
+
+def default_stage2_model_path(cfg: dict | None = None) -> Path:
+    """內建 Stage 2 模型的預設路徑：seed0，模式由 `[training].zscore_mode` 決定。"""
+    return stage2_model_path(stage2_mode(cfg), 0)
+
+
+#: 向後相容用的匯入時快照（舊程式碼/文件會 import 這個 dict）。新程式碼請用
+#: `default_model_path(engine)` / `default_stage2_model_path()`，它們每次都重讀 config。
 DEFAULT_MODEL_PATHS = {
-    ENGINE_STAGE2: PROJECT_ROOT / "artifacts" / "stage2_slice_seed0_params.npz",
-    ENGINE_STAGE1: PROJECT_ROOT / "artifacts" / "stage1_model.pkl",
+    ENGINE_STAGE2: default_stage2_model_path(),
+    ENGINE_STAGE1: STAGE2_ARTIFACT_DIR / "stage1_model.pkl",
 }
 
 #: Stage 2 官方 3 種子；ensemble 推論把三份模型的逐日機率算術平均。
@@ -754,10 +784,13 @@ def load_gold_for_window(
 # --------------------------------------------------------------------------- #
 # 模型
 # --------------------------------------------------------------------------- #
-def default_model_path(engine: str) -> Path:
-    if engine not in DEFAULT_MODEL_PATHS:
-        raise ValueError(f"未知的模型種類：{engine!r}")
-    return DEFAULT_MODEL_PATHS[engine]
+def default_model_path(engine: str, cfg: dict | None = None) -> Path:
+    """內建模型的路徑；Stage 2 依 `[training].zscore_mode` 解析，不是固定 slice。"""
+    if engine == ENGINE_STAGE2:
+        return default_stage2_model_path(cfg)
+    if engine == ENGINE_STAGE1:
+        return DEFAULT_MODEL_PATHS[ENGINE_STAGE1]
+    raise ValueError(f"未知的模型種類：{engine!r}")
 
 
 def engine_label(engine: str) -> str:
@@ -769,18 +802,20 @@ def _resolve_path(path) -> Path:
     return p if p.is_absolute() else (PROJECT_ROOT / p)
 
 
-def default_ensemble_paths(seeds=ENSEMBLE_SEEDS) -> list:
-    """官方 Stage 2 各種子的參數檔路徑（ensemble 用）。"""
-    return [
-        PROJECT_ROOT / "artifacts" / f"stage2_slice_seed{s}_params.npz"
-        for s in seeds
-    ]
+def default_ensemble_paths(seeds=ENSEMBLE_SEEDS, mode=None) -> list:
+    """官方 Stage 2 各種子的參數檔路徑（ensemble 用）。
+
+    ``mode`` 為 ``None`` 時讀 `[training].zscore_mode`；顯式給
+    ``mode="causal"`` 就是硬覆寫（測試與 CLI 的 ``--mode`` 靠這個）。
+    """
+    resolved = stage2_mode() if mode is None else mode
+    return [stage2_model_path(resolved, s) for s in seeds]
 
 
-def load_ensemble(seeds=ENSEMBLE_SEEDS) -> list:
+def load_ensemble(seeds=ENSEMBLE_SEEDS, mode=None) -> list:
     """載入多個 Stage 2 模型；回傳 ``load_params`` 結果的 list。"""
     loaded = []
-    for p in default_ensemble_paths(seeds):
+    for p in default_ensemble_paths(seeds, mode=mode):
         if not p.is_file():
             raise FileNotFoundError(
                 f"找不到模型檔：{p}\n\n請先跑 scripts\\run_stage2.py 產生各種子參數檔。"
@@ -1067,7 +1102,7 @@ def infer(
     if ensemble:
         if engine != ENGINE_STAGE2:
             raise ValueError("ensemble 目前只支援 Stage 2（Stage 1 GBDT 只有單一模型）")
-        models = load_ensemble()
+        models = load_ensemble(mode=stage2_mode(cfg))
         name = "ensemble(seed0+seed1+seed2)"
         p = None
     else:

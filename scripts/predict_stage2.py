@@ -16,7 +16,8 @@ sigmoid(bnd)），而不是 Stage 1 的手工特徵模型。
 
     # 可選參數
     --window ...            # 可重複；格式 <code>_<YYYYMMDD>_<YYYYMMDD>
-    --model PATH            # 參數檔（預設 artifacts/stage2_slice_seed0_params.npz）
+    --model PATH            # 參數檔（預設 artifacts/stage2_<mode>_seed0_params.npz，
+                            #   <mode> 由 config 的 [training].zscore_mode 決定）
     --mode {slice,causal}   # 切片標準化方式（預設由參數檔名推斷；要與模型訓練時一致）
     --out-json PATH         # 另存 JSON
     --boundary-weight 0.5   # 覆寫 config 的 decode.boundary_weight
@@ -64,10 +65,25 @@ from predict_stage1 import (  # noqa: E402
     segment_rows,
 )
 from run_stage2 import window_probs  # noqa: E402
+from trendseg.train_data import zscore_settings  # noqa: E402
 
 LABELS = ("up", "down", "range")
-DEFAULT_MODEL_PATH = Path("artifacts") / "stage2_slice_seed0_params.npz"
 MODES = ("slice", "causal")
+
+
+def default_model_path(cfg: dict | None = None) -> Path:
+    """內建參數檔：``artifacts/stage2_<mode>_seed0_params.npz``。
+
+    ``<mode>`` 來自 `[training].zscore_mode`（`run_stage2.py` 就是照這個模式
+    命名與訓練的）。寫死 ``slice`` 會讓 causal 模型被另一種標準化推論，是
+    review #20/#11 的隱性 train/infer 不一致。
+    """
+    mode, _lookback = zscore_settings(load_config() if cfg is None else cfg)
+    return Path("artifacts") / f"stage2_{mode}_seed0_params.npz"
+
+
+#: 匯入時快照（`--help` 文案用）；實際解析一律走 `default_model_path()`。
+DEFAULT_MODEL_PATH = default_model_path()
 
 
 # --------------------------------------------------------------------------- #
@@ -338,8 +354,11 @@ def main(argv=None) -> int:
         return 2
 
     # ---- 參數檔 + 模式解析（review #20）----------------------------------- #
-    model_path = resolve_path(args.model or DEFAULT_MODEL_PATH)
-    ensemble_root = resolve_path(DEFAULT_MODEL_PATH.parent)
+    # 內建路徑依 config 的模式解析（causal → stage2_causal_seed0...），
+    # 所以「預設模型」與「預設標準化」永遠是同一套；--model 仍可覆寫。
+    builtin_path = default_model_path()
+    model_path = resolve_path(args.model or builtin_path)
+    ensemble_root = resolve_path(builtin_path.parent)
 
     base_cfg = load_config()
     cfg_mode = cfg_get(base_cfg, "training", "zscore_mode", default=None)
@@ -351,8 +370,8 @@ def main(argv=None) -> int:
     else:
         mode, mode_source = infer_mode_from_name(model_path), f"檔名 {model_path.name}"
         if mode is None and args.ensemble:
-            mode = infer_mode_from_name(DEFAULT_MODEL_PATH)
-            mode_source = f"檔名 {DEFAULT_MODEL_PATH.name}"
+            mode = infer_mode_from_name(builtin_path)
+            mode_source = f"檔名 {builtin_path.name}"
         if mode is None:
             mode_source = ""
     if mode is None and cfg_mode in MODES:

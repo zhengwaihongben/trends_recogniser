@@ -20,6 +20,8 @@
 from __future__ import annotations
 
 import copy
+import errno
+import os
 import sys
 import tempfile
 from datetime import date, timedelta
@@ -763,6 +765,60 @@ def main() -> int:
         "find_raw('USO') 應命中 ticker 窗口",
     )
     print(f"[13] ticker windows: {tick_funds}")
+
+    # [14] review #22：跨磁碟（EXDEV）時 retire_raw 要「複製→fsync→rename→刪來源」，
+    # 而不是回報失敗或留下半份檔。用假 os.replace 模擬第一次 rename 就 EXDEV。
+    exdev_src = tmp / "non_labelled_exdev"
+    exdev_dst = tmp / "retired_exdev"
+    exdev_src.mkdir()
+    exdev_dst.mkdir()
+    exdev_file = exdev_src / "002910_20220101_20221231.csv"
+    exdev_file.write_text("fund,start_date,end_date,label,scale,source,note\n", encoding="utf-8")
+    exdev_target = exdev_dst / exdev_file.name
+
+    class _Entry:  # retire_raw 只用到 .path
+        path = exdev_file
+
+    saved = (
+        dataio.retire_blockers,
+        dataio.find_entry,
+        dataio.retired_path,
+        dataio._unique_retired_path,
+        os.replace,
+    )
+    first = {"flag": True}
+
+    def _fake_replace(src, dst):
+        if first["flag"]:
+            first["flag"] = False
+            raise OSError(errno.EXDEV, "cross-device link")
+        return saved[4](src, dst)
+
+    dataio.retire_blockers = lambda *a, **k: []
+    dataio.find_entry = lambda *a, **k: _Entry()
+    dataio.retired_path = lambda *a, **k: exdev_target
+    dataio._unique_retired_path = lambda p: p
+    os.replace = _fake_replace
+    try:
+        ok, msg = dataio.retire_raw("002910", "2022-01-01", "2022-12-31")
+    finally:
+        os.replace = saved[4]
+        (
+            dataio.retire_blockers,
+            dataio.find_entry,
+            dataio.retired_path,
+            dataio._unique_retired_path,
+        ) = saved[:4]
+    check(ok, f"EXDEV 回退應成功：{msg}")
+    check(exdev_target.exists(), "EXDEV 回退後目標檔不存在")
+    check(
+        exdev_target.read_text(encoding="utf-8")
+        == "fund,start_date,end_date,label,scale,source,note\n",
+        "EXDEV 回退後內容不一致",
+    )
+    check(not exdev_file.exists(), "EXDEV 回退後來源檔應刪除")
+    check(not list(exdev_dst.glob("*.part")), "EXDEV 回退殘留 .part 半成品")
+    print("[14] retire_raw EXDEV fallback")
 
     print(f"PASS: {CHECKS} checks")
     return 0

@@ -35,7 +35,7 @@ merge_gap_days = 5          # 相鄰候選切點合併距離
 [training]
 window = 200                # 訓練視窗（交易日）；200 讓「約 200–245 個交易日的 1 年期窗口」也能切出樣本
 stride = 20
-zscore_mode = "slice"       # 切片標準化模式："slice"（每片自身 mean/std，既有行為）/"causal"（逐列因果，僅看當日與之前）
+zscore_mode = "causal"      # 切片標準化模式："causal"（逐列因果，僅看當日與之前；review #11 後的預設）/"slice"（每片自身 mean/std，含未來，離線指標偏樂觀）
 causal_lookback = 250       # 僅 zscore_mode="causal" 時生效：每列回看的交易日數（>= 訓練視窗即等同 expanding）
 
 # ---------------------------------------------------------------------------

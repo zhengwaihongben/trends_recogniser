@@ -57,6 +57,7 @@ from trendseg.eval import (  # noqa: E402
 )
 from trendseg.labeling import load_labels  # noqa: E402
 from trendseg.model import load_params  # noqa: E402
+from trendseg.train_data import zscore_settings  # noqa: E402
 from trendseg.postprocess import (  # noqa: E402
     boundary_error_stats,
     calibrate_boundary_probs,
@@ -66,7 +67,14 @@ from trendseg.postprocess import (  # noqa: E402
     split_long_segments,
 )
 
-DEFAULT_MODEL = REPO_ROOT / "artifacts" / "stage2_slice_seed0_params.npz"
+def default_model_path(cfg: dict | None = None) -> Path:
+    """`artifacts/stage2_<mode>_seed0_params.npz`；``<mode>`` 來自 `[training].zscore_mode`。"""
+    mode, _lookback = zscore_settings(load_config() if cfg is None else cfg)
+    return REPO_ROOT / "artifacts" / f"stage2_{mode}_seed0_params.npz"
+
+
+#: 匯入時快照（`--model` 的預設值）。
+DEFAULT_MODEL = default_model_path()
 DEFAULT_OUT_JSON = REPO_ROOT / "docs" / "postprocess_results.json"
 DEFAULT_OUT_MD = REPO_ROOT / "docs" / "postprocess_results.md"
 

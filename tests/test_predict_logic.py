@@ -763,15 +763,54 @@ def _():
 # --------------------------------------------------------------------------- #
 # ensemble（3 種子平均）
 # --------------------------------------------------------------------------- #
-@check("default_ensemble_paths：三個種子、檔名正確")
+@check("default_ensemble_paths：三個種子、檔名跟著 [training].zscore_mode")
 def _():
+    mode = L.stage2_mode()
+    assert mode in ("slice", "causal"), mode
     paths = L.default_ensemble_paths()
     assert len(paths) == 3
     assert [p.name for p in paths] == [
-        "stage2_slice_seed0_params.npz",
-        "stage2_slice_seed1_params.npz",
-        "stage2_slice_seed2_params.npz",
+        f"stage2_{mode}_seed{seed}_params.npz" for seed in range(3)
     ]
+    assert paths[0].parent.name == "artifacts"
+    assert paths[0] == L.default_stage2_model_path()
+    assert paths[0] == L.default_model_path(L.ENGINE_STAGE2)
+
+
+@check("default_ensemble_paths：config 的 zscore_mode 翻成 slice/causal 會換檔名")
+def _():
+    original = L.dataio.load_config
+    try:
+        L.dataio.load_config = lambda path=None: {"training": {"zscore_mode": "slice"}}
+        slice_names = [p.name for p in L.default_ensemble_paths()]
+        assert L.stage2_mode() == "slice"
+        assert L.default_stage2_model_path().name == "stage2_slice_seed0_params.npz"
+    finally:
+        L.dataio.load_config = original
+    try:
+        L.dataio.load_config = lambda path=None: {"training": {"zscore_mode": "causal"}}
+        causal_names = [p.name for p in L.default_ensemble_paths()]
+        assert L.stage2_mode() == "causal"
+        assert L.default_stage2_model_path().name == "stage2_causal_seed0_params.npz"
+    finally:
+        L.dataio.load_config = original
+    assert slice_names == [f"stage2_slice_seed{seed}_params.npz" for seed in range(3)]
+    assert causal_names == [f"stage2_causal_seed{seed}_params.npz" for seed in range(3)]
+    assert slice_names != causal_names
+
+
+@check("default_ensemble_paths(mode=...)：顯式覆寫優先於 config")
+def _():
+    names = [p.name for p in L.default_ensemble_paths(mode="causal")]
+    assert names == [f"stage2_causal_seed{seed}_params.npz" for seed in range(3)]
+    assert L.default_ensemble_paths([1], mode="slice")[0].name == (
+        "stage2_slice_seed1_params.npz"
+    )
+    cfg = {"training": {"zscore_mode": "slice"}}
+    assert L.default_stage2_model_path(cfg).name == "stage2_slice_seed0_params.npz"
+    assert L.default_model_path(L.ENGINE_STAGE2, cfg).name == (
+        "stage2_slice_seed0_params.npz"
+    )
 
 
 @check("window_probs：list 模型＝逐日機率算術平均")
@@ -793,7 +832,7 @@ def _():
     fake = [fake_stage2(), fake_stage2(), fake_stage2()]
     calls = []
 
-    def fake_load_ensemble(seeds=L.ENSEMBLE_SEEDS):
+    def fake_load_ensemble(seeds=L.ENSEMBLE_SEEDS, mode=None):
         calls.append(tuple(seeds))
         return list(fake)
 

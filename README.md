@@ -305,9 +305,11 @@ X (B,200,8)
 2. 邊界二元交叉熵，答案先做**高斯柔化**（`bnd_target_sigma=0.75`：真切點 1.0、前後一天 0.62、再遠 0.11），權重 `bnd_weight=0.1`。
 3. 邊界 ±1 日的方向不計分（`ignore_band_days=1`；人工標注本身就有 1 日的模糊）。
 
-**訓練情況**：Adam（`lr=1e-3`、`weight_decay=1e-4`、bias correction）、batch 16、最多 80 epochs、`patience=8` 早停（監控 dev loss）。**一個種子一輪約 9–15 分鐘**（CPU、183 窗語料實測 640–876 秒，隨機器負載變動）；重跑 `python -X utf8 scripts\run_stage2.py --mode slice --seed 0 --hidden 64 --epochs 80`。權重存 `artifacts/stage2_slice_seed{0,1,2}_params.npz`（各約 169 KB）。
+**訓練情況**：Adam（`lr=1e-3`、`weight_decay=1e-4`、bias correction）、batch 16、最多 80 epochs、`patience=8` 早停（監控 dev loss）。**一個種子一輪約 9–15 分鐘**（CPU、183 窗語料實測 640–876 秒，隨機器負載變動）；重跑 `python -X utf8 scripts\run_stage2.py --mode causal --seed 0 --hidden 64 --epochs 80`。權重存 `artifacts/stage2_<mode>_seed{0,1,2}_params.npz`（各約 165–169 KB）；`<mode>` 由 `config.toml` 的 `[training].zscore_mode` 決定，推論端（GUI／`predict_stage2.py`／`predict_logic.infer`）自動載入同模式的權重檔，`slice` 版本保留作對照。
 
-**目前表現**（官方部署解碼、容差 ±5 日、3 種子機率平均、v7 GT 語料 184 檔／25 test 窗；早停看 dev loss、選參不碰 test）：test F1 **0.6421**（P 0.7674／R 0.5520、段數比 0.867、方向一致率 0.757）；dev F1 **0.6962**。重跑 `python -X utf8 scripts\eval_fitseg.py` 可直接重現。`[fitseg]` 融合解碼（選用、預設關閉）test F1 0.6634，但 dev 0.6149 且 GUI 強窗會被切碎，見 §6.1 與 `docs/gt_p1_audit.md`。
+**目前表現**（官方部署解碼、容差 ±5 日、3 種子機率平均、v7 GT 語料 184 檔／25 test 窗；早停看 dev loss、選參不碰 test；**預設 `zscore_mode="causal"`**）：test F1 **0.6328**（P 0.7167／R 0.5665、段數比 1.000、方向一致率 0.708）；dev F1 **0.6465**。重跑 `python -X utf8 scripts\eval_fitseg.py` 可直接重現。
+
+對照組：`slice` 標準化（每片含未來 250 日的 mean/std，離線回顧才成立）test 0.6421／dev 0.6962——那是**含未來資訊的樂觀上限**，不是可部署數字；兩者的差（test −0.009、dev −0.050）就是「偷看未來」的實際價值。`[fitseg]` 融合解碼（選用、預設關閉）causal test 0.6470／dev 0.6270，GUI 強窗仍會被切碎，見 §6.1 與 `docs/gt_p1_audit.md`。
 
 ### 5.4 三個種子（為什麼正式推論要跑 3 個模型）
 
@@ -334,15 +336,16 @@ X (B,200,8)
 
 **代價**：訓練 ×3；推論時特徵只算一次、模型部分 ×3（566 交易日實測 0.07 → 0.14 秒）。用法：GUI「3 種子平均（較準，慢約 2 倍）」勾選框、`scripts/predict_stage2.py --ensemble`、程式 `predict_logic.infer(..., ensemble=True)`。
 
-### 5.5 目前表現總表（2026-12-12，v7 GT 語料＋provenance 重訓）
+### 5.5 目前表現總表（2026-12-12，v7 GT 語料＋provenance 重訓，預設 causal）
 
 | 模型 | test F1 | P | R | 段數比 | 備註 |
 |---|---|---|---|---|---|
 | Stage 0 規則斜率 | 0.392\* | 0.360 | 0.237 | — | 不學習的下限 |
 | Stage 0 HMM | 0.335\* | 0.633 | 0.228 | — | 召回極低 |
 | Stage 1 GBDT | 0.577 | 0.504 | 0.673 | 1.69 | 過切、無時序 |
-| Stage 2 3 種子平均（預設） | **0.6421** | 0.7674 | 0.5520 | 0.867 | dev 0.6962，容差 ±5 日；早停看 dev |
-| Stage 2＋段級 FIT 融合（`[fitseg]`，預設關） | 0.6634 | 0.6977 | 0.6324 | 1.019 | dev 0.6149；GUI 強窗被切碎，見 §6.1 |
+| Stage 2 3 種子平均（**預設 causal**） | **0.6328** | 0.7167 | 0.5665 | 1.000 | dev 0.6465，容差 ±5 日；早停看 dev |
+| Stage 2＋段級 FIT 融合（`[fitseg]`，預設關） | 0.6470 | 0.6938 | 0.6061 | 0.947 | dev 0.6270；GUI 強窗被切碎，見 §6.1 |
+| Stage 2 `slice` 對照（含未來資訊） | 0.6421 | 0.7674 | 0.5520 | 0.867 | dev 0.6962；離線回顧的樂觀上限 |
 
 \* Stage 0 分數量測於 135 窗舊語料，只作下限參考。段數比 <1 表示比人工切得少（保守）、>1 表示過切。
 
@@ -414,7 +417,7 @@ GT v7 已清掉相鄰同向段與 range 過寬，但**未逐段重看 2,592 個�
    leak 拆 166 段；`gt_lint` 0 error、flip_flop 0、range_wide 0，段數 5,598。工具見 §6。
 2. **可重現重訓已完成**：`scripts/build_train_manifest.py` 固定切分指紋，`trendseg/provenance.py`
    把 `git_head`／dataset／config sha256 寫進每個 npz 的 meta；3 種子在 v7 GT 上重訓，
-   test **0.6421**／dev **0.6962**（`docs/stage2_results.json`）。
+   causal test **0.6328**／dev **0.6465**（slice 對照 0.6421／0.6962，含未來資訊；`docs/stage2_results.json`）。
 3. **模型槓桿已掃完並封頂**：融合、方向權重、Tversky、特徵擴充、段級監督全部驗證為負
    （§5.5、`docs/error_analysis.md`）。要再提升只能改標註流程（段級標註／多標註者），不是調參。
 4. **GT 剩餘已知限制**：660 段 leak（A 級 69 已拆）。強反轉內的同向延續人工 GT 容許、模型
@@ -516,7 +519,8 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 - [ ] `data/.autosave/` 內仍有改名前留下的舊檔名草稿（如 `000369.csv`），Ctrl+D 會對不上新窗口
 - [ ] `annotate.py`（CLI）與 `annotate_gui.py` 有部分重複邏輯，之後可收斂
 - [x] GT v7 清理（2026-12-12）：合併相鄰同向段 151 處、range 過寬重標 123 段、A 級 leak 拆 166 段；`scripts/gt_lint.py` 全語料 0 error、段數 5,598（`docs/gt_lint_v7.json`、`docs/gt_p1_audit.md`）
-- [x] 訓練 provenance（2026-12-12）：`scripts/build_train_manifest.py`＋`trendseg/provenance.py`，npz meta 含 `git_head`／dataset／config sha256；3 種子依 v7 GT 重訓（test 0.6421／dev 0.6962；早停改看 dev loss，review #9）
+- [x] 訓練 provenance（2026-12-12）：`scripts/build_train_manifest.py`＋`trendseg/provenance.py`，npz meta 含 `git_head`／dataset／config sha256；3 種子依 v7 GT 重訓（causal test 0.6328／dev 0.6465；slice 對照 0.6421／0.6962；早停改看 dev loss，review #9）
+- [x] 因果標準化成預設（review #11）：`[training].zscore_mode="causal"`、推論端載同模式權重、causal 3 種子重訓完成；slice 權重保留為樂觀上限對照
 - [x] 模型槓桿封頂（2026-12-12）：融合／方向權重／Tversky／14 特徵／段級監督五組全負，`docs/error_analysis.md` 有完整對照與判讀
 - [ ] GT 已知限制：660 段 leak（強反轉內同向延續）與 2,592 個 5–19 日短段只提示未逐段重看；當作已知上限，不再逐段追
 - [ ] `docs/train_manifest.json` 的段數（train 4,221／dev 306／test 769＝5,296）是 v7 清理前的快照；切分（fund 名單）仍正確，但 `dataset_sha256` 若要與現行 `data/labelled` 對齊需重跑 `build_train_manifest.py` 並重訓

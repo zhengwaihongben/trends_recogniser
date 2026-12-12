@@ -22,8 +22,10 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import re
+import shutil
 import sys
 import tomllib
 from dataclasses import dataclass
@@ -710,8 +712,10 @@ def retire_raw(
     能不能退休全部交給 `retire_blockers()` 判斷（缺一不可，避免把還沒標好的
     窗口的資料搬走）；這裡只負責「擋掉就回原因、沒擋就搬檔」。
 
-    搬移用 `os.replace()`（同磁碟就是 rename，不會留半份檔），歸檔目錄不存在
-    就先建。同秒／同名撞名時檔名後加 `_1`、`_2`，不覆蓋既有歸檔。
+    搬移用 `os.replace()`（同磁碟就是 rename，不會留半份檔）；跨磁碟（EXDEV）時
+    改走「複製 → fsync → 同磁碟 rename → 刪來源」，任何一步失敗都清掉半成品並
+    回報失敗。歸檔目錄不存在就先建。同秒／同名撞名時檔名後加 `_1`、`_2`，不覆蓋
+    既有歸檔。
 
     成功回 `(True, "已歸檔 non_labelled/<檔名> → retired_raw/（已標注）")`。
 
@@ -738,10 +742,30 @@ def retire_raw(
             return True, "已無原始檔，略過歸檔"
         return False, f"未歸檔：找到的原始檔 {entry.path.name} 不是這個窗口"
     target = _unique_retired_path(target)
+    tmp: Path | None = None
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(entry.path, target)
+        try:
+            os.replace(entry.path, target)
+        except OSError as exc:
+            # review #22：跨磁碟（EXDEV）時 rename 不可能；改「複製到目標磁碟 → fsync →
+            # 同磁碟 rename → 才刪來源」。任何一步失敗都清掉半成品並回報失敗。
+            if exc.errno != errno.EXDEV:
+                raise
+            tmp = target.with_name(target.name + ".part")
+            with open(entry.path, "rb") as src, open(tmp, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+                dst.flush()
+                os.fsync(dst.fileno())
+            os.replace(tmp, target)
+            tmp = None
+            entry.path.unlink()
     except OSError as exc:
+        if tmp is not None:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
         return False, f"未歸檔：{type(exc).__name__}: {exc}"
     return True, f"已歸檔 non_labelled/{entry.path.name} → retired_raw/（已標注）"
 

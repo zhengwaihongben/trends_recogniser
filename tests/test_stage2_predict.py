@@ -6,8 +6,8 @@
     $env:PYTHONPATH = (Get-Location).Path
     C:\\Users\\user\\anaconda3\\envs\\machine_learning\\python.exe -X utf8 tests\\test_stage2_predict.py
 
-端到端用的是真實資料 `001092_20191201_20220331`（`data/labelled/` 或 `data/non_labelled/` 任一）與預設模型
-`artifacts/stage2_slice_seed0_params.npz`（兩者不在時，該幾項會改成 skip 並在輸出
+端到端用的是真實資料 `001092_20191201_20220331`（`data/labelled/` 或 `data/non_labelled/` 任一）與 config `[training].zscore_mode` 決定的預設模型
+`artifacts/stage2_<mode>_seed0_params.npz`（兩者不在時，該幾項會改成 skip 並在輸出
 標記，不會把整個測試炸掉）。其餘用合成小資料驗證切片/解碼 plumbing。
 """
 
@@ -33,6 +33,8 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from trendseg.model import init_params  # noqa: E402
+from trendseg.dataio import load_config  # noqa: E402
+from trendseg.train_data import zscore_settings  # noqa: E402
 
 # ``scripts/predict_stage2.py`` 不是套件的一部分，用 importlib 直接載入模組。
 _SPEC = importlib.util.spec_from_file_location(
@@ -53,7 +55,9 @@ REAL_CSV_CANDIDATES = (
     ROOT / "data" / "labelled" / f"{REAL_WINDOW}.csv",
 )
 REAL_CSV = next((p for p in REAL_CSV_CANDIDATES if p.is_file()), REAL_CSV_CANDIDATES[0])
-REAL_MODEL = ROOT / "artifacts" / "stage2_slice_seed0_params.npz"
+#: 預設模型跟著 config 的 `[training].zscore_mode`（causal / slice），不再寫死 slice。
+REAL_MODE = zscore_settings(load_config())[0]
+REAL_MODEL = ROOT / "artifacts" / f"stage2_{REAL_MODE}_seed0_params.npz"
 LABELS = {"up", "down", "range"}
 
 CFG = {
@@ -338,7 +342,7 @@ def _require_real_inputs():
         raise AssertionError(f"缺少模型 {REAL_MODEL}（先跑 scripts/run_stage2.py）")
 
 
-@check("真實窗口（slice）：退出碼 0、段合法、段數 >= 1")
+@check("真實窗口（預設模型）：退出碼 0、段合法、段數 >= 1")
 def check_real_slice():
     _require_real_inputs()
     with tempfile.TemporaryDirectory() as tmp:
@@ -368,8 +372,9 @@ def check_real_json_schema():
         doc = json.loads(out_json.read_text(encoding="utf-8"))
     for key in ("generated_at", "model", "config", "decode_thresholds", "windows"):
         assert key in doc, key
-    assert doc["model"]["path"].endswith("stage2_slice_seed0_params.npz")
-    assert doc["model"]["mode"] == "slice"
+    # 預設模型＝config 的 zscore_mode（config.toml 現為 causal），不是寫死的 slice。
+    assert doc["model"]["path"].endswith(f"stage2_{REAL_MODE}_seed0_params.npz")
+    assert doc["model"]["mode"] == REAL_MODE
     assert set(doc["decode_thresholds"]) == {
         "min_len",
         "switch_penalty",

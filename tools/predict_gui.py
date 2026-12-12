@@ -1079,9 +1079,12 @@ class PredictApp:
         self.boundary_var = tk.StringVar(
             value=f"{L.default_boundary_weight(self.cfg):.2f}"
         )
+        # 模型路徑一律走 `L.default_model_path()`：Stage 2 的檔名由
+        # `[training].zscore_mode` 決定（causal 時是 stage2_causal_seed0_...），
+        # 不能拿匯入時快照的 DEFAULT_MODEL_PATHS 直接填。
         self.model_path_vars = {
-            key: tk.StringVar(value=self._display_model_path(path))
-            for key, path in L.DEFAULT_MODEL_PATHS.items()
+            key: tk.StringVar(value=self._display_model_path(L.default_model_path(key)))
+            for key in (L.ENGINE_STAGE2, L.ENGINE_STAGE1)
         }
         self.status_var = tk.StringVar(value="就緒")
         self.meta_var = tk.StringVar(
