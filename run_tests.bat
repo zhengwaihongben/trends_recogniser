@@ -3,7 +3,7 @@ chcp 65001 >nul
 rem 跑全部測試：固定使用 conda env machine_learning 的 Python 3.12。
 rem 測試是自製 check 收集器（非 pytest），通過時印 ALL PASS n/n。
 cd /d "%~dp0"
-set "PYTHON=C:\Users\user\anaconda3\envs\machine_learning\python.exe"
+if not defined PYTHON set "PYTHON=C:\Users\user\anaconda3\envs\machine_learning\python.exe"
 if not exist "%PYTHON%" set "PYTHON=python"
 setlocal enabledelayedexpansion
 set "FAILED="

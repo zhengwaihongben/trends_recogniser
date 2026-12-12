@@ -66,7 +66,7 @@ data/
   .autosave/              標注草稿（Ctrl+D 載回）
   .tmp/backup_raw/        抓取覆寫前的備份
   .tmp/rename_backup/     改名前的備份
-tests/                    17 個測試檔，全部可獨立執行
+tests/                    24 個測試檔，全部可獨立執行
 docs/
   fund_analyzer_整合開發說明.md   可選的整合說明（獨立執行不需要；對方專案可選用本專案標注器）
 labeling_spec.md          標注規格（尺度、慣例、驗證規則、pilot 流程）
@@ -237,7 +237,7 @@ python -X utf8 scripts\fetch_stock.py --list-record
 ### 5.1 兩條路線的共同前提
 
 - **輸入相同**：`build_dataset()` 產出 **2,715 個樣本 × 200 日 × 8 個特徵**（183 窗、84 檔）。8 個特徵全部只用當天以前的資訊：`log_nav_z`、`ret_z`、`ret5_z`、`std20`、`std60`、`ma20_gap`、`ma60_gap`、`dd60`。
-- **切分相同**：以「標的」為單位分組（不是按樣本），test 8 檔／25 窗／796 個邊界、dev 4 檔／12 窗／308 個、train 72 檔／146 窗。
+- **切分相同**：以「標的」為單位分組（不是按樣本），test 8 檔／25 窗／769 段、dev 4 檔／12 窗／306 段、train 72 檔／147 窗／4221 段。
 - **輸出相同**：兩個模型都輸出「逐日方向機率（3 類）＋逐日邊界機率（1 條 edge）」，交給同一支 `decode_segments()` 動態規劃解碼（`[decode]`：percentile q70/q95、`boundary_weight=0.05`、`refine_band=4`、`merge_short_span=2`）。
 - 因此兩者分數的差距反映的是**模型本身**，不是解碼或後處理不同。
 

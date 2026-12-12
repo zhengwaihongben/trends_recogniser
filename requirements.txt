@@ -1,0 +1,5 @@
+# Python >= 3.11 (uses tomllib)
+numpy>=2.0
+pandas>=2.2
+matplotlib>=3.8
+scikit-learn>=1.5  # trendseg/stage1.py 延遲匯入；載入 artifacts/stage1_model.pkl 也需要它
