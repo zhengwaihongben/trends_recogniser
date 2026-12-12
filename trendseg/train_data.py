@@ -185,6 +185,53 @@ def short_segment_weight(day_labels, max_days: int, weight: float) -> np.ndarray
     return out
 
 
+def dir_weight_mode(cfg: dict | None) -> str:
+    """逐日方向 loss 的加權模式：``[model].dir_weight_mode``。
+
+    ``"boost"``（預設）＝現行行為：短段逐日倍率（`short_boost_settings`）。
+    ``"segment"``＝段級監督：每段總權重相同（段內每日 ``1/L``，再整體縮放
+    使已標注日的平均權重仍為 1.0）。長段不再因為天數多而主導方向 loss，
+    等於用「一段一票」取代「一天一票」。
+    """
+    mode = str(cfg_get(cfg, "model", "dir_weight_mode", default="boost")).strip().lower()
+    if mode not in ("boost", "segment"):
+        raise ValueError(
+            f"[model].dir_weight_mode 只能是 'boost' 或 'segment'，收到 {mode!r}"
+        )
+    return mode
+
+
+def segment_equal_weight(day_labels) -> np.ndarray:
+    """段級監督權重：每段貢獻相同總權重，形狀 ``(T,)``、dtype float32。
+
+    「段」的切法與 `direction_mask()` 一致（同標籤連續天，``-1`` 打斷）。
+    第 i 段長 L 的每一天得 ``scale / L``，其中 ``scale = n_labeled / n_segments``，
+    使已標注日的平均權重為 1.0，總 loss 量級與全 1.0 相近。``-1`` 日回 1.0
+    （反正被 ``mask`` 擋掉）。
+    """
+    labels = np.asarray(day_labels).reshape(-1)
+    out = np.ones(labels.shape[0], dtype=np.float32)
+    n = labels.shape[0]
+    segs: list[tuple[int, int]] = []
+    i = 0
+    while i < n:
+        if labels[i] < 0:
+            i += 1
+            continue
+        j = i
+        while j + 1 < n and labels[j + 1] == labels[i]:
+            j += 1
+        segs.append((i, j + 1))
+        i = j + 1
+    if not segs:
+        return out
+    n_labeled = sum(b - a for a, b in segs)
+    scale = float(n_labeled) / float(len(segs))
+    for a, b in segs:
+        out[a:b] = np.float32(scale / float(b - a))
+    return out
+
+
 def zscore_settings(cfg: dict | None) -> tuple[str, int]:
     """讀 `[training].zscore_mode` 與 `[training].causal_lookback`（含合法性檢查）。
 
@@ -534,7 +581,10 @@ def build_window(
                 break
 
     boost_max_days, boost_weight = short_boost_settings(cfg)
-    dir_weight = short_segment_weight(y_dir, boost_max_days, boost_weight)
+    if dir_weight_mode(cfg) == "segment":
+        dir_weight = segment_equal_weight(y_dir)
+    else:
+        dir_weight = short_segment_weight(y_dir, boost_max_days, boost_weight)
 
     return {
         "fund": code,

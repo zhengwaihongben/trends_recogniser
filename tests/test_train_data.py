@@ -868,6 +868,34 @@ def _():
     assert np.all(win15["dir_weight"][10:60] == 1.0)
 
 
+@check("build_window: dir_weight_mode='segment' 每段總權重相同（一段一票）")
+def _():
+    entries, navs, labs = mixed_segment_setup()
+    cfg = {"model": {"dir_weight_mode": "segment",
+                     "short_boost_max_days": 15, "short_boost_weight": 2.5}}
+    with fake_data(navs, labs):
+        win = build_window(entries[0].fund, entries[0].start, entries[0].end, cfg=cfg)
+    dw, y = win["dir_weight"], win["y_dir"]
+    assert dw.shape == (200,), dw.shape
+    # 段：0..9、10..59、65..79、80..199；-1 缺口 60..64 不計
+    segs = [(0, 10), (10, 60), (65, 80), (80, 200)]
+    totals = [float(dw[a:b].sum()) for a, b in segs]
+    assert max(totals) - min(totals) < 1e-3, totals
+    n_labeled = sum(b - a for a, b in segs)
+    assert abs(totals[0] - n_labeled / len(segs)) < 1e-3, totals[0]
+    # 段內每日權重 = scale/L；已標注日整體平均權重仍為 1.0
+    assert abs(float(dw[y >= 0].mean()) - 1.0) < 1e-5, dw[y >= 0].mean()
+    assert np.all(dw[60:65] == 1.0), dw[60:65]
+    # 非法模式要丟中文 ValueError
+    bad = {"model": {"dir_weight_mode": "daily"}}
+    try:
+        train_data.dir_weight_mode(bad)
+    except ValueError:
+        pass
+    else:  # pragma: no cover
+        raise AssertionError("dir_weight_mode 應拒絕非法值")
+
+
 @check("build_dataset: dir_weight 逐日切片一致、npz round-trip")
 def _():
     entries, navs, labs = mixed_segment_setup()
