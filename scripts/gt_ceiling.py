@@ -129,23 +129,29 @@ def _done(window: dict, labels_dir: Path = LABELS_DIR) -> bool:
     return (Path(labels_dir) / blind.name).exists()
 
 
+def _filter(windows, asset: str | None):
+    return [w for w in windows if not asset or w["asset"] == asset]
+
+
 def cmd_list(args) -> int:
     data = _load_manifest()
+    windows = _filter(data["windows"], getattr(args, "asset", None))
     done = 0
-    for w in data["windows"]:
+    for w in windows:
         mark = "✓" if _done(w) else "·"
         done += _done(w)
         print(
             f"{mark} {w['asset']:<5} {w['fund']:<10} {w['start']}→{w['end']} "
             f"{w['days']:>4}日 GT {w['gt_segments']:>2}段"
         )
-    print(f"進度：{done}/{len(data['windows'])}")
+    print(f"進度：{done}/{len(windows)}")
     return 0
 
 
 def cmd_launch(args) -> int:
     data = _load_manifest()
-    pending = [w for w in data["windows"] if not _done(w)]
+    windows = _filter(data["windows"], getattr(args, "asset", None))
+    pending = [w for w in windows if not _done(w)]
     if not pending:
         print("全部窗已標完，跑 score")
         return 0
@@ -371,8 +377,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="GT 上限抽樣（盲標 → 段界 F1 天花板）")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("sample", help="抽 N 窗並寫盲標檔")
-    sub.add_parser("list", help="列出進度")
-    sub.add_parser("launch", help="逐窗開 labeler 盲標")
+    p_list = sub.add_parser("list", help="列出進度")
+    p_list.add_argument("--asset", choices=["index", "stock", "fund"], help="只看某類資產")
+    p_launch = sub.add_parser("launch", help="逐窗開 labeler 盲標")
+    p_launch.add_argument("--asset", choices=["index", "stock", "fund"], help="只開某類資產")
     p_score = sub.add_parser("score", help="算天花板（預設 vs GT）並寫 JSON")
     p_score.add_argument("--labels-dir", default=str(LABELS_DIR), help="要比對的標注目錄（預設使用者盲標）")
     p_score.add_argument("--out", default=str(RESULTS), help="輸出 JSON 路徑")
