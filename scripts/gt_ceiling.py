@@ -38,6 +38,7 @@ CEILING_DIR = ROOT / "data" / "gt_ceiling"
 INBOX_DIR = CEILING_DIR / "inbox"
 LABELS_DIR = CEILING_DIR / "labels"
 MANIFEST = CEILING_DIR / "manifest.json"
+AI_LABELS_DIR = CEILING_DIR / "ai_labels"
 RESULTS = ROOT / "docs" / "gt_ceiling_results.json"
 LABELER = ROOT / "tools" / "labeler.py"
 
@@ -123,10 +124,9 @@ def _load_manifest() -> dict:
     return json.loads(MANIFEST.read_text(encoding="utf-8"))
 
 
-def _done(window: dict) -> bool:
+def _done(window: dict, labels_dir: Path = LABELS_DIR) -> bool:
     blind = Path(window["blind_nav_file"])
-    name = blind.name
-    return (LABELS_DIR / name).exists()
+    return (Path(labels_dir) / blind.name).exists()
 
 
 def cmd_list(args) -> int:
@@ -226,14 +226,14 @@ def _day_labels(segs: list[tuple[int, int, str]], n: int) -> list[str]:
     return arr
 
 
-def _score_window(window: dict, tol_list) -> dict:
+def _score_window(window: dict, tol_list, labels_dir: Path = LABELS_DIR) -> dict:
     cfg = dataio.load_config()
     fund, start, end = window["fund"], window["start"], window["end"]
     nav = dataio.load_window_nav(fund, start, end, cfg)
     index = pd.DatetimeIndex(pd.to_datetime(nav.index))
     gt_df = load_labels(ROOT / window["gt_label_file"])
     blind_name = Path(window["blind_nav_file"]).name
-    user_path = LABELS_DIR / blind_name
+    user_path = labels_dir / blind_name
     user_df = load_labels(user_path)
     gt_segs = _segments_from_labels(gt_df, index)
     user_segs = _segments_from_labels(user_df, index)
@@ -269,11 +269,14 @@ def _score_window(window: dict, tol_list) -> dict:
 def cmd_score(args) -> int:
     data = _load_manifest()
     windows = data["windows"]
-    missing = [w for w in windows if not _done(w)]
+    labels_dir = Path(args.labels_dir)
+    out_path = Path(args.out)
+    done = [w for w in windows if _done(w, labels_dir)]
+    missing = len(windows) - len(done)
     if missing:
-        print(f"還有 {len(missing)} 窗沒標完（跑 launch），只計已完成的 {len(windows) - len(missing)} 窗")
-    tol_list = [0, 1, 2, 3]
-    rows = [_score_window(w, tol_list) for w in windows if _done(w)]
+        print(f"還有 {missing} 窗沒標完（跑 launch），只計已完成的 {len(done)} 窗")
+    tol_list = [0, 1, 2, 3, 5]
+    rows = [_score_window(w, tol_list, labels_dir) for w in done]
     if not rows:
         print("沒有可計分的窗", file=sys.stderr)
         return 1
@@ -307,10 +310,60 @@ def cmd_score(args) -> int:
                     pd.Series([r["count_ratio"] for r in sub if r["count_ratio"] is not None]).mean()
                 ),
             }
-    RESULTS.parent.mkdir(parents=True, exist_ok=True)
-    RESULTS.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({k: v for k, v in summary.items() if k != "windows"}, ensure_ascii=False, indent=2))
-    print(f"逐窗明細寫入 {RESULTS.relative_to(ROOT)}")
+    print(f"逐窗明細寫入 {out_path.relative_to(ROOT) if out_path.is_absolute() and ROOT in out_path.parents else out_path}")
+    return 0
+
+
+def _pair_metrics(window: dict, dir_a: Path, dir_b: Path, tol_list) -> dict | None:
+    name = Path(window["blind_nav_file"]).name
+    pa, pb = Path(dir_a) / name, Path(dir_b) / name
+    if not pa.exists() or not pb.exists():
+        return None
+    cfg = dataio.load_config()
+    nav = dataio.load_window_nav(window["fund"], window["start"], window["end"], cfg)
+    index = pd.DatetimeIndex(pd.to_datetime(nav.index))
+    segs_a = _segments_from_labels(load_labels(pa), index)
+    segs_b = _segments_from_labels(load_labels(pb), index)
+    ba, bb = _boundaries(segs_a), _boundaries(segs_b)
+    out = {"fund": window["fund"], "asset": window["asset"], "a_segments": len(segs_a), "b_segments": len(segs_b)}
+    for tol in tol_list:
+        k = _match(ba, bb, tol)
+        p = k / len(bb) if bb else 0.0
+        r = k / len(ba) if ba else 0.0
+        out[f"f1@{tol}"] = 2 * p * r / (p + r) if (p + r) else 0.0
+    la, lb = _day_labels(segs_a, len(index)), _day_labels(segs_b, len(index))
+    both = [(x, y) for x, y in zip(la, lb) if x != "unknown" and y != "unknown"]
+    out["day_agreement"] = sum(1 for x, y in both if x == y) / len(both) if both else None
+    return out
+
+
+def cmd_compare(args) -> int:
+    data = _load_manifest()
+    dir_a, dir_b = Path(args.a), Path(args.b)
+    tol_list = [0, 1, 2, 3, 5]
+    rows = [r for r in (_pair_metrics(w, dir_a, dir_b, tol_list) for w in data["windows"]) if r]
+    if not rows:
+        print("兩個目錄沒有共同的窗", file=sys.stderr)
+        return 1
+    summary = {
+        "a": str(dir_a),
+        "b": str(dir_b),
+        "n_windows": len(rows),
+        "boundary_f1_macro": {
+            str(t): round(float(pd.Series([r[f"f1@{t}"] for r in rows]).mean()), 4) for t in tol_list
+        },
+        "median_day_agreement": float(pd.Series([r["day_agreement"] for r in rows]).median()),
+        "windows": rows,
+    }
+    print(json.dumps({k: v for k, v in summary.items() if k != "windows"}, ensure_ascii=False, indent=2))
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"寫入 {out_path}")
     return 0
 
 
@@ -320,10 +373,23 @@ def main(argv=None) -> int:
     sub.add_parser("sample", help="抽 N 窗並寫盲標檔")
     sub.add_parser("list", help="列出進度")
     sub.add_parser("launch", help="逐窗開 labeler 盲標")
-    sub.add_parser("score", help="算天花板並寫 docs/gt_ceiling_results.json")
+    p_score = sub.add_parser("score", help="算天花板（預設 vs GT）並寫 JSON")
+    p_score.add_argument("--labels-dir", default=str(LABELS_DIR), help="要比對的標注目錄（預設使用者盲標）")
+    p_score.add_argument("--out", default=str(RESULTS), help="輸出 JSON 路徑")
+    p_cmp = sub.add_parser("compare", help="任兩個標注目錄的段界一致性（例如 你 vs AI）")
+    p_cmp.add_argument("--a", default=str(LABELS_DIR), help="目錄 A")
+    p_cmp.add_argument("--b", default=str(AI_LABELS_DIR), help="目錄 B")
+    p_cmp.add_argument("--out", default="", help="輸出 JSON 路徑（可省略）")
     args = ap.parse_args(argv)
-    return {"sample": cmd_sample, "list": cmd_list, "launch": cmd_launch, "score": cmd_score}[args.cmd](args)
+    return {
+        "sample": cmd_sample,
+        "list": cmd_list,
+        "launch": cmd_launch,
+        "score": cmd_score,
+        "compare": cmd_compare,
+    }[args.cmd](args)
 
 
 if __name__ == "__main__":
     sys.exit(main())
+
