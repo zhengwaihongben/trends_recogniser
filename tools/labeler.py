@@ -828,9 +828,10 @@ class LabelerApp:
         persist_seeds: bool = True,
         window_start: str | None = None,
         window_end: str | None = None,
+        cfg: dict | None = None,
     ) -> None:
         self.root = root
-        self.cfg = dataio.load_config()
+        self.cfg = dataio.load_config() if cfg is None else cfg
         # 標注窗口（None = 不裁，維持全歷史）。格式先解析一次：main 已經先驗過，
         # 真漏掉時寧可大聲失敗，也不要默默標到全歷史。
         self.window_start = parse_day(window_start, name="開始日期")
@@ -3352,6 +3353,14 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--autosave-seconds", type=float, default=30.0, help="草稿間隔秒數（預設 30）")
     ap.add_argument("--zoom-pad", type=int, default=30, help="放大圖左右各顯示幾個交易日（預設 30）")
     ap.add_argument(
+        "--label-dir",
+        metavar="PATH",
+        help=(
+            "標注檔輸出目錄（預設 data/labelled）。盲標／上限抽樣時指到獨立目錄，避免"
+            "覆蓋真 GT；載入、草稿與 --list 也以此目錄為準"
+        ),
+    )
+    ap.add_argument(
         "--source",
         choices=(SOURCE_AUTO, SOURCE_BLANK, SOURCE_LABELLED, SOURCE_PROGRESS, SOURCE_CANDIDATES),
         default=SOURCE_AUTO,
@@ -4009,6 +4018,11 @@ def main(argv: list[str] | None = None) -> int:
         return run_selftest(args)
 
     cfg = dataio.load_config()
+    if args.label_dir:
+        # 覆寫 [data].label_dir：盲標/上限抽樣的標注寫到獨立目錄，不動 data/labelled。
+        cfg.setdefault("data", {})["label_dir"] = str(
+            Path(args.label_dir).expanduser().resolve()
+        )
     entries = raw_entries(cfg)
     if not entries and not args.raw:
         print(
@@ -4077,6 +4091,7 @@ def main(argv: list[str] | None = None) -> int:
         zoom_pad=args.zoom_pad,
         window_start=None if args.raw else args.start,
         window_end=None if args.raw else args.end,
+        cfg=cfg,
     )
     app.load_entry(entry)
     root.mainloop()

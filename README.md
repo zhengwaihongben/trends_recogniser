@@ -206,6 +206,20 @@ python -X utf8 scripts\make_candidates.py --fund 016452
 ```
 
 `--source` 可選 `auto`（預設：labelled → in_progress → candidates → 空白）、`blank`、`labelled`、`progress`、`candidates`。
+`--label-dir PATH` 可把標注／草稿寫到別的目錄（預設 `data/labelled`），用於盲標與上限抽樣。
+
+### GT 上限抽樣（盲標 → 段界 F1 天花板）
+
+```bat
+python -X utf8 scripts\gt_ceiling.py sample   :: 分層抽 30 窗（index/stock/fund 各 10）
+python -X utf8 scripts\gt_ceiling.py list     :: 看進度
+python -X utf8 scripts\gt_ceiling.py launch   :: 逐窗開 labeler 盲標（--source blank）
+python -X utf8 scripts\gt_ceiling.py score    :: 算天花板 → docs\gt_ceiling_results.json
+```
+
+原因：`docs/gt_p1_audit.md` 的 660 段漏切代表「語意級上限」存在，但沒有數字。
+盲標一律寫到 `data/gt_ceiling/labels/`，**不會覆蓋 `data/labelled/` 的真 GT**，
+所以不需要備份/還原。協議與判讀方式見 `docs/gt_ceiling_protocol.md`。
 
 ### 個股日線抓取（A 股／港股／美股）
 

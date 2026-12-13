@@ -26,6 +26,8 @@ data/**/*.bak
 data/non_labelled/
 data/candidates/
 data/retired_raw/
+# GT 上限抽樣的中間產物（盲標檔與盲標結果，可重抽）
+data/gt_ceiling/
 
 # 沙箱殘留
 tmpfq3me0bb/

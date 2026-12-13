@@ -1401,6 +1401,26 @@ def _() -> None:
         )
 
 
+@check("label_path_for：cfg 的 label_dir 覆寫會改寫標注/草稿/候選路徑，--label-dir 有解析")
+def _() -> None:
+    import copy
+
+    from tools import labeler as G
+    from trendseg import dataio
+
+    cfg = copy.deepcopy(load_config())
+    override = Path(dataio.PROJECT_ROOT) / "data" / ".tmp_labeldir_test"
+    cfg.setdefault("data", {})["label_dir"] = str(override)
+    p = G.label_path_for("600519", "2020-01-02", "2020-12-31", cfg)
+    assert p.parent == override, p.parent
+    assert G.draft_path("600519", "2020-01-02", "2020-12-31", cfg).parent == override.parent / ".autosave"
+    # 參數解析：--label-dir 是路徑字串，預設 None。
+    ns = G._parse_args(["--raw", "x.csv", "--label-dir", str(override), "--source", "blank"])
+    assert ns.label_dir == str(override), ns.label_dir
+    assert ns.source == "blank", ns.source
+    assert G._parse_args(["--raw", "x.csv"]).label_dir is None
+
+
 @check("find_raw_window：命中該窗口、沒給窗口取最新、找不到回 None")
 def _() -> None:
     import shutil
