@@ -103,6 +103,9 @@ def _covering_sources(
     cached = dataio.cached_nav_path(fund)
     if cached is not None:
         paths.append(cached)
+    stock_cached = dataio.cached_stock_nav_path(fund)
+    if stock_cached is not None:
+        paths.append(stock_cached)
     return paths
 
 
@@ -126,6 +129,22 @@ def label_span_index(df: pd.DataFrame) -> pd.DatetimeIndex:
     days = pd.DatetimeIndex(pd.bdate_range(lo, hi))
     points = pd.DatetimeIndex(sorted(set(starts) | set(ends)))
     return days.union(points).sort_values()
+
+
+def _label_span(sub: pd.DataFrame) -> tuple[date | None, date | None]:
+    """標注列的首尾日 → ``(date, date)``；解析不到回 ``(None, None)``。
+
+    `load_labels` 會把日期欄解析成 ``Timestamp``，`dataio.as_day("2010-01-04
+    00:00:00")`` 會丟 `ValueError`；所以先正規化成 YYYY-MM-DD 再轉。
+    """
+    try:
+        lo = pd.Timestamp(sub["start_date"].min())
+        hi = pd.Timestamp(sub["end_date"].max())
+    except (TypeError, ValueError):
+        return None, None
+    if pd.isna(lo) or pd.isna(hi):
+        return None, None
+    return dataio.as_day(lo.strftime("%Y-%m-%d")), dataio.as_day(hi.strftime("%Y-%m-%d"))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -222,14 +241,34 @@ def main(argv: list[str] | None = None) -> int:
                     nav, index = candidate, idx
                     break
             else:
-                try:
-                    nav = dataio.load_nav(fund, cfg=cfg)
-                    index = pd.DatetimeIndex(nav.index)
-                except Exception as exc:
-                    print(f"{path} [{fund}]: 讀不到 NAV（{type(exc).__name__}: {exc}）")
-                    n_err += 1
-                    bad_files.append(f"{path}#{fund}")
-                    continue
+                # 沒給 --start/--end 時，拿「標注檔自己的首尾日」當窗口，只接受真的
+                # 蓋住它的淨值來源。一檔多窗口（`<code>_<s>_<e>.csv`）若直接
+                # load_nav()，可能取到另一個窗口的 NAV，整份標注被誤判成 bad_date。
+                win_lo, win_hi = _label_span(sub)
+                if win_lo is not None and win_hi is not None:
+                    for src in _covering_sources(fund, cfg, win_lo, win_hi):
+                        try:
+                            candidate = dataio.read_nav_csv(src)
+                        except Exception:
+                            continue
+                        idx, _win_err = window_bounds(
+                            pd.DatetimeIndex(candidate.index),
+                            win_lo.isoformat(),
+                            win_hi.isoformat(),
+                        )
+                        if _win_err:
+                            continue
+                        nav, index = candidate, idx
+                        break
+                if nav is None:
+                    try:
+                        nav = dataio.load_nav(fund, cfg=cfg)
+                        index = pd.DatetimeIndex(nav.index)
+                    except Exception as exc:
+                        print(f"{path} [{fund}]: 讀不到 NAV（{type(exc).__name__}: {exc}）")
+                        n_err += 1
+                        bad_files.append(f"{path}#{fund}")
+                        continue
 
             series: pd.Series | None
             if nav is None:

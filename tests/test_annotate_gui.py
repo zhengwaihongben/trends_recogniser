@@ -633,8 +633,21 @@ def section_fetch_flow() -> None:
     check(_kwarg(ff_calls[0], "refresh") is not None, "fetch_full_nav 有傳 refresh=")
 
     full_nav = _find_function(tree, "fetch_full_nav")
-    cached_calls = _calls(full_nav, "cached")
-    checks_equal(len(cached_calls), 1, "fetch_full_nav 呼叫 cached_nav 一次")
+    delegated = _calls(full_nav, "full_nav")
+    checks_equal(len(delegated), 1, "fetch_full_nav 委派 navsource.full_nav 一次")
+    delegated_refresh = _kwarg(delegated[0], "refresh")
+    check(
+        isinstance(delegated_refresh, ast.Name) and delegated_refresh.id == "refresh",
+        "navsource.full_nav(..., refresh=refresh)",
+    )
+
+    # 分流的快取邏輯現在住在 trendseg/navsource.py（同一個「先快取再直抓」契約）
+    navsource_src = (REPO_ROOT / "trendseg" / "navsource.py").read_text(encoding="utf-8")
+    navsource_tree = ast.parse(navsource_src, filename="trendseg/navsource.py")
+    navsource_full = _find_function(navsource_tree, "full_nav")
+    check(navsource_full is not None, "navsource.py 有 full_nav")
+    cached_calls = _calls(navsource_full, "cached")
+    checks_equal(len(cached_calls), 1, "navsource.full_nav 呼叫 cached_nav 一次")
     cached_refresh = _kwarg(cached_calls[0], "refresh")
     check(
         isinstance(cached_refresh, ast.Name) and cached_refresh.id == "refresh",

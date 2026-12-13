@@ -8,6 +8,21 @@ raw_dir = 'data/non_labelled'      # 原始淨值：<code>.csv 或 <code>_daily_
 label_dir = 'data/labelled'        # 人手標注完成的 7 欄 gold
 candidate_dir = 'data/candidates'  # 機器預標候選（可隨時重建）
 
+[split]
+# train/dev/test 的切分方式。
+#   "md5"   既有行為：index/非index 兩池各自 md5 排序取前 N；個股會被丟進非指數池
+#           而全部落進 train（docs/stage1_results.json 的 test 只有 600028 一檔個股）。
+#   "asset" 資產分池：index / stock / fund 三池各自切，保證 test、dev 都含個股。
+# 只影響「切分」；模型、解碼、資料集內容都不變。切換後重跑 build_train_manifest
+# 與 run_stage1/run_stage2 即可得到分池指標（scripts/report_by_asset.py 彙總）。
+mode = "md5"
+
+[assets]
+# A 股 6 位數代碼無法從形狀分辨個股與場外基金（600519 是貴州茅台、000001 是
+# 華夏成長），這裡明列「個股」。其餘 6 位數一律視為基金；指數靠 SH/SZ/BJ 前綴、
+# 海外 ticker 靠字母形狀自動判定（見 trendseg/assets.py）。
+stocks = ["002415", "002910", "600028", "600276", "600519", "601088", "601899"]
+
 [scale.main]
 min_len = 5           # up/down 硬下限（交易日數）：< 此值 → error。2026-12-09 由 10 下修到 5，讓 5–9 日的明顯短趨勢可以標注與解碼（既有語料沒有這種段，實際效果要補標後才看得到）
 warn_len = 20         # up/down 建議長度：min_len <= n < warn_len → 只給提示，不擋存檔
@@ -49,7 +64,9 @@ multiscale_span = 0          # 0 = 關閉；>=2 = 以該天數做粗解析度支
 class_weight = [1.0, 1.0, 1.0]
 short_boost_max_days = 15    # 段長 <= 此交易日數（兩端含）的標注段，方向 loss 逐日加倍；0 = 關閉
 short_boost_weight = 2.0     # 中短段每日方向 loss 的倍率（class_weight 之外的純倍率）；<=1.0 = 關閉
-dir_weight_mode = "boost"    # "boost"（預設＝上面兩鍵）/"segment"（段級監督：每段總權重相同，段內每日 1/L）
+dir_weight_mode = "segment"  # "boost"（短段加權）/"segment"（段級監督：每段總權重相同，段內每日 1/L）
+                            # 2026-12-13 三種子實測（boundary_weight=0.5、seg_prior=0）：dev 0.5987→0.6256、
+                            # test 0.5892→0.6019、段數比 0.862→0.917，故改預設；boost 仍可用 --dir-weight-mode 覆寫
 bnd_weight = 0.1             # 2026-12-09 掃描（六權重、decode 0.15）：0.1 在 test/train 最好（test 0.663 vs 0.3 的 0.647；seed1 亦 0.691 vs 0.672），見 docs/stage2_bnd_sweep.md
 dropout = 0.0                # 目前未實作（純 numpy 模型沒有 dropout）；保留為未來旋鈕
 # --- 邊界頭的四項可選升級（**預設值＝現行行為**；全部關閉時與舊模型逐位相同）---
@@ -71,6 +88,8 @@ seed = 0
 
 [decode]
 switch_penalty = 0.0
+seg_prior_weight = 0.0       # 段數先驗權重（2026-12-13 新增）：每換一段扣 w*log((T+1)/μ)，μ = prior_segments_per_100*T/100。0＝關閉（與舊行為逐位相同）；1≈Poisson 段密度後驗。診斷：test 段數比 pred/gold 約 0.85（偏少段、stock recall 只有 0.50），這個旋鈕把「每段成本」從常數改成隨窗長與目標密度縮放
+prior_segments_per_100 = 4.33 # 段數先驗的目標密度（段/100 交易日），取自 train gold：2,236 段 / 51,631 交易日 = 4.331（2026-12-09）
 range_stay_bonus = 0.0       # range 每多待一天的加分；decode.py 已讀取，保留為未來旋鈕（預設 0.0 = 關閉）
 boundary_weight = 0.05       # 2026-12-09 邊界頭修好後掃描（low 60/70/80 × bw 0.03–0.10 × band 0/2/3/4，3 種子）：low=70、0.05、band=4 在 test/dev 同時最好（test F1 0.653、MAE 1.85、±1 66%、段數比 1.10；dev F1 0.647、MAE 1.71）；再把 refine 改成 raw 分數（下一行）後 test = F1 0.651、配對 MAE 1.726、±1 0.695，dev = F1 0.653、MAE 1.589；run_stage2 的 w1/w05 仍固定 0.5/1.0 以維持歷史可比
 boundary_norm = "percentile" # "none"（原始機率，舊行為）/"percentile"（逐窗 q_low~q_high 線性映射到 0~1）；修好邊界頭後機率排序可信但絕對值偏小，需要這層才讓 boundary_weight 真正影響切點

@@ -69,7 +69,8 @@ import pandas as pd  # noqa: E402
 
 from trendseg import dataio  # noqa: E402
 from trendseg import fetch as navfetch  # noqa: E402
-from trendseg import window  # noqa: E402
+from trendseg import window
+from trendseg import navsource  # noqa: E402
 
 import annotate_common as common  # noqa: E402
 import annotate_gui_logic as logic  # noqa: E402
@@ -136,33 +137,10 @@ def nav_pairs(frame) -> list[tuple[date, float]]:
     """把淨值表抽成 `[(日期, NAV)]`（升序、去重、去掉非正值）。
 
     接受兩種形狀：index 是 Date 的（`fetch_cumulative_nav()`）或含 `Date` 欄的
-    （`fetch_range()` / `clip_range()`）。抽成純 list 之後，後面就不必猜 DataFrame
-    形狀，寫檔也一律用自己組的 3 欄表。
+    （`fetch_range()` / `clip_range()`）。實作在 `trendseg.navsource.nav_pairs`
+    （與交易所抓取共用同一套語義）。
     """
-    if frame is None:
-        return []
-    if isinstance(frame, list):
-        return list(frame)
-    if getattr(frame, "empty", True):
-        return []
-    columns = getattr(frame, "columns", ())
-    if "NAV" not in columns:
-        return []
-    if "Date" in columns:
-        stamps = pd.to_datetime(frame["Date"], errors="coerce")
-    else:
-        stamps = pd.to_datetime(pd.DatetimeIndex(frame.index), errors="coerce")
-    values = pd.to_numeric(frame["NAV"], errors="coerce")
-
-    pairs: dict[date, float] = {}
-    for stamp, value in zip(stamps, values):
-        if pd.isna(stamp) or pd.isna(value):
-            continue
-        number = float(value)
-        if not number > 0:
-            continue
-        pairs[pd.Timestamp(stamp).date()] = number
-    return sorted(pairs.items())
+    return navsource.nav_pairs(frame)
 
 
 def clip_pairs(source, start: date | None, end: date | None) -> list[tuple[date, float]]:
@@ -211,33 +189,13 @@ def build_csv_frame(pairs: list[tuple[date, float]]) -> pd.DataFrame:
 
 
 def fetch_full_nav(fund: str, *, refresh: bool = False) -> tuple[list[tuple[date, float]], str]:
-    """取該檔全歷史累計淨值，回 `(pairs, 來源說明)`。
+    """取該檔全歷史，回 `(pairs, 來源說明)`。
 
-    優先 `fetch.cached_nav()`（帶磁碟快取）；該函式不存在、簽名不合或回傳形狀
-    不對時，退回 `fetch.fetch_cumulative_nav()` 自己抓全歷史。兩條路都不裁切，
-    區間交給 `clip_pairs()`。
+    個股／指數（`[assets].stocks`、`SH000001`、`AAPL`）走 `stockfetch`（騰訊／
+    Yahoo），其餘走東財累計淨值；分流與快取邏輯都在 `trendseg.navsource.full_nav`。
+    兩條路都不裁切，區間交給 `clip_pairs()`。
     """
-    cached = getattr(navfetch, "cached_nav", None)
-    if callable(cached):
-        try:
-            result = cached(fund, refresh=refresh)
-            frame = getattr(result, "frame", result)
-            pairs = nav_pairs(frame)
-            if len(pairs) >= 2:
-                origin = str(getattr(result, "source", "") or "").strip()
-                note = "快取" if bool(getattr(result, "from_cache", False)) else "網路"
-                if origin:
-                    note = f"{note}／{origin}"
-                return pairs, note
-        except Exception:  # noqa: BLE001 - 快取層壞掉不該擋住抓取，改走直抓
-            pass
-
-    frame = navfetch.fetch_cumulative_nav(fund)
-    pairs = nav_pairs(frame)
-    if len(pairs) < 2:
-        raise navfetch.FetchError(f"基金 {fund}：抓回的累計淨值不足 2 筆，無法標注")
-    origin = str(frame.attrs.get(navfetch.SOURCE_USED_KEY) or "").strip()
-    return pairs, origin
+    return navsource.full_nav(fund, refresh=refresh)
 
 
 def backup_path(path: Path) -> Path | None:
@@ -843,18 +801,24 @@ class AnnotateApp:
 
     # -- 動作：抓取（＋標注） --------------------------------------------- #
     def _form_input(self) -> tuple[str, tuple[date, date]] | None:
-        """驗證表單；有問題就提示並回 None。成功回 `(基金代碼, (起, 迄))`。"""
+        """驗證表單；有問題就提示並回 None。成功回 `(代碼, (起, 迄))`。"""
         fund = self.var_fund.get().strip()
         if not fund:
-            messagebox.showwarning("缺少基金代碼", "請先輸入或選擇基金代碼。")
-            self.log("未輸入基金代碼。", "error")
+            messagebox.showwarning("缺少代碼", "請先輸入或選擇基金／指數／股票代碼。")
+            self.log("未輸入代碼。", "error")
+            return None
+        try:  # 正規化（US.AAPL → AAPL、sh600519 → SH600519）；形狀不合就擋
+            fund = navsource.canonical_code(fund)
+        except Exception as exc:  # noqa: BLE001 - FetchError：格式不合
+            messagebox.showwarning("代碼格式", str(exc))
+            self.log(f"代碼格式不對：{exc}", "error")
             return None
         if not common.is_valid_fund_code(fund):
             messagebox.showwarning(
-                "基金代碼格式",
-                f"基金代碼需為純數字、SH000001 這類指數碼或美股 ticker：{fund!r}",
+                "代碼格式",
+                f"代碼需為純數字、SH000001 這類指數碼或美股 ticker：{fund!r}",
             )
-            self.log(f"基金代碼格式不對：{fund!r}", "error")
+            self.log(f"代碼格式不對：{fund!r}", "error")
             return None
         try:
             window_days = logic.parse_window(self.var_start.get(), self.var_end.get())
@@ -878,7 +842,7 @@ class AnnotateApp:
         refresh = bool(self.var_refresh.get())
         self._job = {"fund": fund, "requested": (start, end), "refresh": refresh, "mode": mode}
         self._set_busy(True)
-        self._set_status(f"抓取 {fund} 累計淨值 ...")
+        self._set_status(f"抓取 {fund} 歷史資料 ...")
         label = "只抓取" if mode == MODE_FETCH else "抓取並標注"
         self.log(f"[{label}] {fund}，請求區間 {start.isoformat()}..{end.isoformat()}", "ok")
         if refresh:
@@ -892,7 +856,7 @@ class AnnotateApp:
 
     def _worker_fetch(self, fund: str, refresh: bool = False) -> None:
         """worker：抓全歷史（不裁切；`refresh=True` 時無視快取重抓）。"""
-        self._post("log", "info", "正在抓取累計淨值（全歷史），請稍候 ...")
+        self._post("log", "info", "正在抓取歷史資料（全歷史），請稍候 ...")
         try:
             pairs, note = fetch_full_nav(fund, refresh=refresh)
         except Exception as exc:  # noqa: BLE001 - FetchError 或任何來源例外

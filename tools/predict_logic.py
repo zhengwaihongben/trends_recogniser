@@ -42,6 +42,7 @@ from trendseg import dataio  # noqa: E402
 from trendseg import fetch as trend_fetch  # noqa: E402
 from trendseg import fitseg as trend_fitseg  # noqa: E402
 from trendseg import model as trend_model  # noqa: E402
+from trendseg import navsource as trend_navsource  # noqa: E402
 from trendseg import stage1 as trend_stage1  # noqa: E402
 from trendseg.decode import decode_segments  # noqa: E402
 from trendseg.eval import evaluate_window  # noqa: E402
@@ -564,13 +565,15 @@ def fetch_window(
     refresh: bool = False,
     fetch_range_fn=None,
 ) -> tuple[pd.DataFrame, dict]:
-    """抓請求區間的累計淨值，寫進 `data/.cache` 後重讀成正規化契約。
+    """抓請求區間的日資料，寫進快取後重讀成正規化契約。
 
-    `trendseg.fetch.fetch_range()` 會把**全歷史**寫進
-    `data/.cache/<code>_cumulative.csv`（不碰 `data/non_labelled`，標注佇列不會被
-    污染），所以抓完再用 `dataio.load_window_nav()` 讀一次，拿到的一定是專案
-    契約（DatetimeIndex + `nav` / `ret` / `log_nav`）。`fetch_range_fn` 供測試注入，
-    signature 同 `fetch_range()`。
+    基金走 `trendseg.fetch.fetch_range()`（東財累計淨值）；個股／指數走
+    `trendseg.navsource.fetch_range_any()`（`stockfetch`，騰訊／Yahoo）。
+    兩者都會把全歷史寫進自己的快取（基金 `data/.cache/<code>_cumulative.csv`、
+    股票 `data/.cache/stock/<code>_hfq.csv`；都**不碰** `data/non_labelled`，
+    標注佇列不會被污染），所以抓完再用 `dataio.load_window_nav()` 讀一次，
+    拿到的一定是專案契約（DatetimeIndex + `nav` / `ret` / `log_nav`）。
+    `fetch_range_fn` 供測試注入，signature 同 `fetch_range()`。
 
     Returns
     -------
@@ -591,7 +594,15 @@ def fetch_window(
     if not code:
         raise ValueError("請輸入基金代碼（例如 000369）")
     lo, hi = parse_date_range(start, end)
-    fetcher = fetch_range_fn or trend_fetch.fetch_range
+    exchange = trend_navsource.is_exchange(code)
+    word = "標的" if exchange else "基金"
+    if fetch_range_fn is not None:
+        fetcher = fetch_range_fn
+    elif exchange:
+        # 個股／指數走交易所資料（stockfetch），基金照舊走東財；見 trendseg.navsource。
+        fetcher = trend_navsource.fetch_range_any
+    else:
+        fetcher = trend_fetch.fetch_range
     raw = fetcher(
         code,
         lo,
@@ -622,15 +633,15 @@ def fetch_window(
 
     if raw is None or len(raw) == 0:
         raise FileNotFoundError(
-            f"基金 {code} 在 {lo:%Y-%m-%d}–{hi:%Y-%m-%d} 抓不到淨值資料。\n\n"
-            f"該基金目前的歷史區間：{_format_window(info['available_window'])}。\n"
-            "請確認基金代碼是否正確，或把日期改到上面的區間內再試一次。"
+            f"{word} {code} 在 {lo:%Y-%m-%d}–{hi:%Y-%m-%d} 抓不到日資料。\n\n"
+            f"該{word}目前的歷史區間：{_format_window(info['available_window'])}。\n"
+            "請確認代碼是否正確，或把日期改到上面的區間內再試一次。"
         )
 
     try:
         nav_df = normalize_nav_dataframe(raw)
     except ValueError as exc:
-        raise ValueError(f"基金 {code} 抓回的淨值格式無法使用：{exc}") from exc
+        raise ValueError(f"{word} {code} 抓回的淨值格式無法使用：{exc}") from exc
 
     # 抓取已把全歷史寫進快取；重讀一次，順便讓後續呼叫端看到同一份檔案。
     try:

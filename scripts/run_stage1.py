@@ -422,6 +422,12 @@ def main(argv=None) -> int:
         help=f"模型輸出路徑（預設 {stage1.DEFAULT_MODEL_PATH}）",
     )
     parser.add_argument("--no-save", action="store_true", help="不存模型檔")
+    parser.add_argument(
+        "--split-mode",
+        choices=("md5", "asset"),
+        default=None,
+        help="切分模式（覆寫 [split].mode；預設照 config。asset＝指數/個股/基金分池）",
+    )
     # 訓練意圖守門（review #18）：這支腳本會真的 fit 模型，必須明示。
     parser.add_argument(
         "--i-know-this-trains",
@@ -465,13 +471,14 @@ def main(argv=None) -> int:
 
     # ---- 2. 切分（必須與 Stage 0 完全相同）-------------------------------- #
     codes = sorted({e.fund for e in entries})
-    split = bl.stage0_split(codes)
+    split_mode = (args.split_mode or cfg_get(cfg, "split", "mode", default="md5")).strip().lower()
+    split = bl.split_for_codes(codes, cfg=cfg, mode=split_mode)
     by_split = {
         name: [e for e in entries if e.fund in set(split[name])]
         for name in ("train", "dev", "test")
     }
     print(
-        f"instruments={len(codes)}  train={len(split['train'])} "
+        f"instruments={len(codes)}  split_mode={split_mode}  train={len(split['train'])} "
         f"dev={len(split['dev'])} test={len(split['test'])}"
     )
 
@@ -570,6 +577,7 @@ def main(argv=None) -> int:
         ),
         "stage": 1,
         "scale": args.scale,
+        "split_mode": split_mode,
         "n_windows": len(entries),
         "train_instruments": split["train"],
         "dev_instruments": split["dev"],

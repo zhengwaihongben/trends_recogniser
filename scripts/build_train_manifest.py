@@ -34,7 +34,7 @@ if str(ROOT) not in sys.path:
 import numpy as np  # noqa: E402
 
 import trendseg.dataio as D  # noqa: E402
-from trendseg.baseline import stage0_split  # noqa: E402
+from trendseg.baseline import split_for_codes  # noqa: E402
 from trendseg.labeling import load_labels  # noqa: E402
 
 DEFAULT_OUT = ROOT / "docs" / "train_manifest.json"
@@ -52,9 +52,10 @@ def _rel(path: Path) -> str:
         return str(path)
 
 
-def build_manifest(entries, cfg) -> tuple[dict, list[dict]]:
+def build_manifest(entries, cfg, split_mode: str | None = None) -> tuple[dict, list[dict]]:
     """由 `data/labelled` 的標注窗口產生 manifest；回傳 (split, windows)。"""
-    split = stage0_split(sorted({e.fund for e in entries}))
+    mode = (split_mode or D.cfg_get(cfg, "split", "mode", default="md5")).strip().lower()
+    split = split_for_codes(sorted({e.fund for e in entries}), cfg=cfg, mode=mode)
     fund_split = {f: group for group, funds in split.items() for f in funds}
 
     windows: list[dict] = []
@@ -150,18 +151,30 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="產生 train/dev/test manifest 並稽核資料集洩漏")
     ap.add_argument("--out", default=str(DEFAULT_OUT), help="manifest 輸出路徑")
     ap.add_argument("--audit", action="store_true", help="另掃 data/.tmp/artifacts 的 npz meta")
+    ap.add_argument(
+        "--split-mode",
+        choices=("md5", "asset"),
+        default=None,
+        help="切分模式（覆寫 [split].mode；asset＝指數/個股/基金分池）",
+    )
     args = ap.parse_args(argv)
 
     cfg = D.load_config()
     entries = D.list_label_entries(cfg)
-    split, windows = build_manifest(entries, cfg)
+    split_mode = (args.split_mode or D.cfg_get(cfg, "split", "mode", default="md5")).strip().lower()
+    split, windows = build_manifest(entries, cfg, split_mode)
 
     n_by = {g: sum(1 for w in windows if w["split"] == g) for g in ("train", "dev", "test")}
     seg_by = {g: sum(w["segments"] for w in windows if w["split"] == g) for g in ("train", "dev", "test")}
     payload = {
         "generated_at": date.today().isoformat(),
         "generator": "scripts/build_train_manifest.py",
-        "split_rule": "trendseg.baseline.stage0_split（md5 排序，決定性）",
+        "split_mode": split_mode,
+        "split_rule": (
+            "trendseg.baseline.stage0_split（md5 排序，決定性）"
+            if split_mode == "md5"
+            else "trendseg.baseline.stage0_split_by_asset（指數/個股/基金分池，各池 md5 排序，決定性）"
+        ),
         "n_windows": len(windows),
         "n_windows_by_split": n_by,
         "n_segments_by_split": seg_by,
@@ -170,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
     }
 
     out = Path(args.out)
+    if not out.is_absolute():
+        out = ROOT / out
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"wrote {out.relative_to(ROOT)}")
@@ -189,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
         for row in report_leaks:
             print(f"  LEAK  {row['path']}  訓練用了 {row['leaked']}")
         if not report_leaks:
-            print(f"  全部乾淨（train_instruments 與 test 8 檔無交集）")
+            print(f"  全部乾淨（train_instruments 與 test {len(test_funds)} 檔無交集）")
 
     rows = audit(AUDIT_GLOBS, test_funds)
     leaked = [r for r in rows if r["leaked"]]

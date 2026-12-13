@@ -1146,6 +1146,25 @@ def cached_nav_path(fund: str) -> Path | None:
     return _cached_nav_csv(fund)
 
 
+def cached_stock_nav_path(fund: str) -> Path | None:
+    """交易所商品的全歷史快取（`data/.cache/stock/<CODE>_hfq.csv`）；沒有回 None。
+
+    個股／指數的歷史只存在 `trendseg.stockfetch` 的快取裡，`cached_nav_path()`
+    （東財基金快取）找不到，所以驗證與回溯需要這條路徑。純路徑判斷，**不連網**。
+    """
+    code = str(fund).strip().upper()
+    if code.startswith("US."):
+        code = code[3:]
+    try:
+        from trendseg import stockfetch as _stockfetch  # 延後 import：抓取模組較重
+
+        key = _stockfetch.file_code(_stockfetch.normalize_code(code))
+        p = Path(_stockfetch.STOCK_CACHE_DIR) / f"{key}_hfq.csv"
+    except Exception:  # noqa: BLE001 - 形狀不合或常數拿不到，就當作沒有快取
+        return None
+    return p if p.is_file() else None
+
+
 def load_nav(
     fund: str, output_dir: Path | str | None = None, cfg: dict | None = None
 ) -> pd.DataFrame:
@@ -1193,6 +1212,10 @@ def load_nav(
     cached = _cached_nav_csv(code)
     if cached is not None:
         return _read_nav_csv(cached)
+
+    stock_cached = cached_stock_nav_path(code)
+    if stock_cached is not None:
+        return _read_nav_csv(stock_cached)
 
     legacy = nav_csv_path(fund)
     if legacy.exists():

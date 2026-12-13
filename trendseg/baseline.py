@@ -26,6 +26,7 @@ import hashlib
 import numpy as np
 import pandas as pd
 
+from .assets import ASSET_CLASSES, group_codes
 from .dataio import cfg_get, load_config
 from .eval import NA_CODE, day_labels_from_segments, segments_from_labels
 from .prelabel import prelabel
@@ -333,3 +334,120 @@ def stage0_split(codes) -> dict[str, list[str]]:
     assert any(not is_index_code(c) for c in test), "test 缺少基金"
 
     return {"train": sorted(train), "dev": sorted(dev), "test": sorted(test)}
+
+
+# --------------------------------------------------------------------------- #
+# Stage 0 資料切分（資產分池；**opt-in**，預設仍是上面的 md5 切分）
+# --------------------------------------------------------------------------- #
+
+#: 資產分池配額 `(test, dev)`；合計 10 / 5。
+_ASSET_QUOTAS: dict[str, tuple[int, int]] = {
+    "index": (3, 2),
+    # 個股標注量已到 32 窗（19 檔），test 收 4 窗、dev 2 窗，讓結論不靠 3 檔在撐。
+    "stock": (4, 2),
+    "fund": (3, 1),
+}
+
+#: 可選的切分模式。`[split].mode` 或 `split_for_codes(mode=...)` 指定。
+SPLIT_MODES = ("md5", "asset")
+
+#: 配額不足時的最小 train 檔數（每類至少留 1 檔給訓練）。
+_MIN_TRAIN_PER_CLASS = 1
+
+
+def _asset_quota(name: str, available: int, quotas) -> tuple[int, int]:
+    """單一資產類別實際可切的 `(test, dev)` 數。
+
+    配額不足時先砍 dev、再砍 test，且每類至少留 `_MIN_TRAIN_PER_CLASS` 檔
+    給 train——小樣本（例如只有 2 檔個股）不會把整類抽乾。
+    """
+    test_q, dev_q = quotas.get(name, (0, 0))
+    test_n = min(int(test_q), available)
+    dev_n = min(int(dev_q), available - test_n)
+    while test_n + dev_n > available - _MIN_TRAIN_PER_CLASS:
+        if dev_n > 0:
+            dev_n -= 1
+        elif test_n > 0:
+            test_n -= 1
+        else:
+            break
+    return max(test_n, 0), max(dev_n, 0)
+
+
+def stage0_split_by_asset(codes, cfg: dict | None = None, quotas=None) -> dict[str, list[str]]:
+    """按資產類別分池的切分：test/dev 一定含指數、個股、基金（資料允許時）。
+
+    與 `stage0_split()` 的差別只有「分池方式」：
+
+    1. 每類標的先按 `assets.asset_class()` 分類（index / stock / fund）。
+    2. 每類內部用 `(md5(code), code)` 升冪排序——與 md5 切分同樣決定性、
+       與輸入順序無關。
+    3. 每類取前 `test` 檔進 test、接著 `dev` 檔進 dev（預設 index 3/2、
+       stock 4/2、fund 3/1），其餘全進 train。
+    4. assert：三組互斥、聯集完整、test 非空、每個「有 2 檔以上」的資產類別
+       都至少有一檔落在 test 或 dev（這就是「個股要有 test 覆蓋」的保證）。
+
+    Parameters
+    ----------
+    codes
+        可迭代的標的代碼（允許重複）。
+    cfg
+        config dict；用來讀 `[assets].stocks`（見 `trendseg.assets`）。
+    quotas
+        `{類別: (test 數, dev 數)}`；`None` 用 `_ASSET_QUOTAS`。
+
+    Returns
+    -------
+    dict
+        與 `stage0_split()` 同結構的 `{"train": [...], "dev": [...], "test": [...]}`。
+    """
+    uniq = sorted({str(c).strip().upper() for c in codes if str(c).strip()})
+    if not uniq:
+        raise ValueError("stage0_split_by_asset 收到空的 codes")
+
+    groups = group_codes(uniq, cfg)
+    q = dict(_ASSET_QUOTAS if quotas is None else quotas)
+
+    test: list[str] = []
+    dev: list[str] = []
+    for name in ASSET_CLASSES:
+        ordered = sorted(groups.get(name, []), key=_md5_key)
+        test_n, dev_n = _asset_quota(name, len(ordered), q)
+        test.extend(ordered[:test_n])
+        dev.extend(ordered[test_n:test_n + dev_n])
+
+    test_set, dev_set = set(test), set(dev)
+    train = [c for c in uniq if c not in test_set and c not in dev_set]
+
+    # ---- 不變量 ----
+    assert not (test_set & dev_set), "test 與 dev 有交集"
+    assert not (test_set & set(train)), "test 與 train 有交集"
+    assert not (dev_set & set(train)), "dev 與 train 有交集"
+    assert test_set | dev_set | set(train) == set(uniq), "切分未覆蓋全部代碼"
+    assert test, "test 是空的（配額或資料不足）"
+    for name in ASSET_CLASSES:
+        if len(groups.get(name, [])) >= 2:
+            covered = [c for c in groups[name] if c in test_set or c in dev_set]
+            assert covered, f"{name} 類沒有任何 test/dev 覆蓋"
+
+    return {"train": sorted(train), "dev": sorted(dev), "test": sorted(test)}
+
+
+def split_for_codes(codes, cfg: dict | None = None, mode: str | None = None) -> dict[str, list[str]]:
+    """依 `[split].mode`（或 `mode` 參數）選切分器。
+
+    * ``"md5"``（預設，既有行為）→ `stage0_split()`
+    * ``"asset"`` → `stage0_split_by_asset()`（個股/指數/基金都進 test）
+
+    Raises
+    ------
+    ValueError
+        模式不是 `SPLIT_MODES` 之一。
+    """
+    chosen = mode if mode is not None else cfg_get(cfg, "split", "mode", default="md5")
+    chosen = str(chosen).strip().lower()
+    if chosen not in SPLIT_MODES:
+        raise ValueError(f"未知的切分模式 {chosen!r}（可用：{', '.join(SPLIT_MODES)}）")
+    if chosen == "asset":
+        return stage0_split_by_asset(codes, cfg)
+    return stage0_split(codes)

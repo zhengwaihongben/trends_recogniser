@@ -25,3 +25,9 @@ US.NVDA,NVIDIA Corporation,hfq,2020-01-02,2022-12-30,756,2020-01-02,2022-12-30,y
 US.GOOGL,Alphabet Inc.,hfq,2020-01-02,2022-12-30,756,2020-01-02,2022-12-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\GOOGL_20200102_20221230.csv,2026-12-08T18:14:59+00:00
 US.TSLA,"Tesla, Inc.",hfq,2020-01-02,2022-12-30,756,2020-01-02,2022-12-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\TSLA_20200102_20221230.csv,2026-12-08T18:15:00+00:00
 US.QQQ,Invesco QQQ Trust,hfq,2020-01-02,2022-12-30,756,2020-01-02,2022-12-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\QQQ_20200102_20221230.csv,2026-12-08T18:15:01+00:00
+US.MSFT,Microsoft Corporation,hfq,2018-01-02,2020-06-30,628,2018-01-02,2020-06-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\MSFT_20180102_20200630.csv,2026-12-13T06:42:08+00:00
+US.NVDA,NVIDIA Corporation,hfq,2019-01-02,2021-06-30,629,2019-01-02,2021-06-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\NVDA_20190102_20210630.csv,2026-12-13T06:42:13+00:00
+US.AMZN,"Amazon.com, Inc.",hfq,2017-01-03,2019-06-28,626,2017-01-03,2019-06-28,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\AMZN_20170103_20190628.csv,2026-12-13T06:42:17+00:00
+US.GOOGL,Alphabet Inc.,hfq,2020-07-01,2022-12-30,631,2020-07-01,2022-12-30,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\GOOGL_20200701_20221230.csv,2026-12-13T06:42:21+00:00
+US.QQQ,Invesco QQQ Trust,hfq,2022-01-03,2024-06-28,625,2022-01-03,2024-06-28,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\QQQ_20220103_20240628.csv,2026-12-13T06:42:26+00:00
+US.AAPL,Apple Inc.,hfq,2023-07-03,2025-12-31,628,2023-07-03,2025-12-31,yahoo,C:\Users\user\Desktop\Finance\codes\trends_recogniser\data\non_labelled\AAPL_20230703_20251231.csv,2026-12-13T06:42:30+00:00

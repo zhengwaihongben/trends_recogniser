@@ -739,6 +739,56 @@ def _():
     assert "2025" in text and "2010-01-01" in text and "2010-12-31" in text
 
 
+@check("即時抓取：個股／指數代碼走 navsource（交易所），不走東財")
+def _():
+    frame = fetch_frame("2020-01-02", "2020-06-30", source="tencent")
+    calls = []
+
+    def fake_any(code, lo=None, hi=None, *, source=None, timeout=None, refresh=False):
+        calls.append((code, lo, hi, source, timeout, refresh))
+        return frame
+
+    original = L.trend_navsource.fetch_range_any
+    L.trend_navsource.fetch_range_any = fake_any
+    try:
+        nav_df, info = L.fetch_window(
+            "aapl", "2020-01-02", "2020-06-30", make_cfg(),
+            timeout=7.0, refresh=True,
+        )
+    finally:
+        L.trend_navsource.fetch_range_any = original
+    assert len(calls) == 1, f"預期呼叫 navsource 一次，實際 {len(calls)} 次"
+    code, lo, hi, source, timeout, refresh = calls[0]
+    assert code == "aapl"
+    assert pd.Timestamp(lo) == pd.Timestamp("2020-01-02")
+    assert pd.Timestamp(hi) == pd.Timestamp("2020-06-30")
+    assert source == "auto" and timeout == 7.0 and refresh is True
+    assert len(nav_df) == len(frame)
+    assert info["fetched"] is True
+    assert info["source_used"] == "tencent"
+
+
+@check("即時抓取：基金代碼仍走東財（沒被交易所分流搶走）")
+def _():
+    frame = fetch_frame("2020-01-02", "2020-06-30")
+    calls = []
+
+    def fake_fund(code, lo=None, hi=None, **kwargs):
+        calls.append((code, kwargs))
+        return frame
+
+    original = L.trend_fetch.fetch_range
+    L.trend_fetch.fetch_range = fake_fund
+    try:
+        nav_df, info = L.fetch_window("000001", "2020-01-02", "2020-06-30", make_cfg())
+    finally:
+        L.trend_fetch.fetch_range = original
+    assert len(calls) == 1
+    assert calls[0][0] == "000001"
+    assert calls[0][1]["source"] == "auto"
+    assert info["fetched"] is True
+
+
 @check("local_window_gap：區間完全相同回 (False, False)")
 def _():
     frame = make_df(n=40)

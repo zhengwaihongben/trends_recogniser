@@ -59,7 +59,8 @@ if str(_PROJECT_ROOT) not in sys.path:
 import trendseg  # noqa: E402,F401
 import pandas as pd  # noqa: E402,F401  （順序不能顛倒，見上面說明）
 from trendseg import dataio  # noqa: E402
-from trendseg import fetch as navfetch  # noqa: E402
+from trendseg import fetch as navfetch
+from trendseg import navsource  # noqa: E402
 from trendseg.window import (  # noqa: E402
     DEFAULT_START,
     fmt_window,
@@ -786,7 +787,7 @@ def write_raw_from_fetch(
     """
     print(f"抓取 {code} {start}..{end} ...")
     try:
-        frame = navfetch.fetch_range(code, start, end, source=source)
+        frame = navsource.fetch_range_any(code, start, end, source=source)
     except Exception as exc:  # noqa: BLE001 - FetchError 或任何來源例外都算抓取失敗
         print(f"抓取失敗：{exc}")
         return "error", None
@@ -856,7 +857,7 @@ def fetch_fund_csv(
         print(f"{code}: 已存在，略過（--force 覆寫）  {existing}")
         return "skip", None
     try:
-        frame = navfetch.fetch_range(code, lo.date(), hi.date(), source=source)
+        frame = navsource.fetch_range_any(code, lo.date(), hi.date(), source=source)
         first, last = _frame_span(frame)
         target = raw_write_path(code, first, last, cfg)
         path = navfetch.write_nav_csv(frame, target)
