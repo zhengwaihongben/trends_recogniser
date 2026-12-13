@@ -82,11 +82,18 @@ def _by_asset(rows: list[dict]) -> dict:
     return {k: _summary(v) for k, v in sorted(groups.items())}
 
 
-def _decode_cfg(base: dict, weight: float) -> dict:
+def _decode_cfg(base: dict, weight: float, boundary_weight: float = BOUNDARY_WEIGHT) -> dict:
     out = copy.deepcopy(base)
     out.setdefault("decode", {})["seg_prior_weight"] = float(weight)
-    out.setdefault("decode", {})["boundary_weight"] = BOUNDARY_WEIGHT
+    out.setdefault("decode", {})["boundary_weight"] = float(boundary_weight)
     return out
+
+
+def _select(rows: list[dict], asset: str | None) -> list[dict]:
+    """只留下指定資產類別的窗口列（``None`` = 全部）。"""
+    if not asset:
+        return rows
+    return [r for r in rows if assets.asset_class(str(r.get("fund"))) == asset]
 
 
 def run(args) -> dict:
@@ -122,7 +129,7 @@ def run(args) -> dict:
                     print(f"  [skip] {entry.path.stem}: {exc}", file=sys.stderr)
                     continue
                 for w in args.variants:
-                    dcfg = _decode_cfg(cfg, w)
+                    dcfg = _decode_cfg(cfg, w, args.boundary_weight)
                     segs = decode_segments(dirp, index, dcfg, bnd)
                     res = evaluate_window(index, segs, gold, dcfg)
                     per_split[sp][w].append(rs._row("w05", entry, index, res))
@@ -131,14 +138,16 @@ def run(args) -> dict:
 
         rows = []
         for w in args.variants:
-            dev = _summary(per_split["dev"][w])
-            test = _summary(per_split["test"][w])
+            dev_all = _select(per_split["dev"][w], args.asset)
+            test_all = _select(per_split["test"][w], args.asset)
+            dev = _summary(dev_all)
+            test = _summary(test_all)
             rows.append({
                 "seg_prior_weight": float(w),
                 "dev": dev,
                 "test": test,
-                "dev_by_asset": _by_asset(per_split["dev"][w]),
-                "test_by_asset": _by_asset(per_split["test"][w]),
+                "dev_by_asset": _by_asset(dev_all),
+                "test_by_asset": _by_asset(test_all),
             })
         results.append({"seed": int(seed), "params": str(params_path.relative_to(REPO_ROOT)),
                         "variants": rows})
@@ -168,7 +177,8 @@ def run(args) -> dict:
     return {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "split_mode": split_mode,
-        "boundary_weight": BOUNDARY_WEIGHT,
+        "asset": args.asset,
+        "boundary_weight": args.boundary_weight,
         "params_template": args.params_template,
         "seeds": list(args.seeds),
         "per_seed": results,
@@ -191,6 +201,8 @@ def main(argv=None) -> int:
         "--params-template",
         default="artifacts/stage2_causal_seed{seed}_params.npz",
     )
+    parser.add_argument("--asset", choices=["index", "stock", "fund"], help="只掃某類資產")
+    parser.add_argument("--boundary-weight", type=float, default=BOUNDARY_WEIGHT)
     parser.add_argument("--out", default="docs/stage2_decode_sweep.json")
     args = parser.parse_args(argv)
     doc = run(args)
