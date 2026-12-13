@@ -221,6 +221,8 @@ bp_norm = normalize_boundary_probs(boundary_probs, cfg)
 | 鍵 | 預設 | 意義 |
 |---|---|---|
 | `switch_penalty` | `0.0` | 每個額外段落的懲罰，越大越傾向少段。 |
+| `seg_prior_weight` | `0.0` | 段數先驗（2026-12-13 新增）：每段額外成本 `w × log((T+1)/μ)`，`μ = prior_segments_per_100 × T / 100`。`0`＝關閉（與舊行為逐位相同）；`1` 約等於 Poisson 段數後驗；負值＝每段給獎勵（往多切拉）。3 種子 × 7 權重實測 **w=0 最好**（dev 0.5987、test 0.5892；w>0 更少切、w<0 過切都更差），故維持關閉；實驗見 `docs/decode_calibration_2026-12-13.md`。 |
+| `prior_segments_per_100` | `4.33` | 段數先驗的目標密度（段／100 交易日），由語料 2,236 段 / 51,631 交易日常數而來（2026-12-09）。只影響 `seg_prior_weight≠0` 時的成本。 |
 | `boundary_weight` | `0.05` | 邊界機率項在 DP 目標裡的權重（只有傳入 `boundary_probs` 時才有效果）。2026-12-09 邊界頭修好後重掃，預設由 0.15 改為 0.05（`boundary_norm="percentile"` 下 test/dev 兼顧 F1 與邊界誤差）。 |
 | `boundary_norm` | `"percentile"` | 邊界機率的正規化：`"none"`（原始值、舊行為）或 `"percentile"`（逐窗用 `boundary_norm_low`～`boundary_norm_high` 分位數線性映射到 0–1）。修好邊界頭後機率排序可信（test AUC 0.84）但絕對值偏小，這層讓 `boundary_weight` 真正影響切點。 |
 | `boundary_norm_low` / `boundary_norm_high` | `70` / `95` | `"percentile"` 的分位數上下界：只有最突出的 5% edge 吃滿 1、低於 70% 分位數的 edge 歸 0（避免過切）。 |

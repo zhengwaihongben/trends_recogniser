@@ -1,4 +1,4 @@
-﻿**繁體中文** · [English](README.en.md)
+**繁體中文** · [English](README.en.md)
 
 ---
 
@@ -139,7 +139,9 @@ fund,start_date,end_date,label,scale,source,note
 
 雙擊 `annotate.bat`（或 `annotate_gui.bat`）：
 
-1. 輸入基金代碼（例如 `016452`）、開始日期、結束日期
+1. 輸入基金／指數／個股代碼（例如 `016452`、`SH000001`、`600519`、`AAPL`）、開始日期、結束日期。
+   基金走東財累計淨值，個股／指數走騰訊（A 股）／Yahoo（美股）日線；6 位數代碼是
+   基金還是個股由 `config.toml` 的 `[assets].stocks` 決定（見 `trendseg/navsource.py`）。
 2. `只抓取`：抓淨值 → 寫入 `data/non_labelled` → 不開標注器
    或 `抓取並標注`：同上，寫完檔直接開該窗口的標注器
 3. 標注器裡用滑鼠拖邊界、`s` 切分、`m` 合併、`1/2/3` 改標籤
@@ -247,6 +249,8 @@ python -X utf8 scripts\fetch_stock.py --list-record
 - **檔名與快取**：檔名一律不含市場前綴、用實際首尾交易日（`data/non_labelled/AAPL_20100104_20121231.csv`）；全歷史快取是 `data/.cache/stock/<代碼>_<復權>.csv`（美股例：`US.AAPL_hfq.csv`）。
 - **抓取記錄**：`--list-record` 讀同一份 `data/stock_record.csv`，**會同時列出 A 股、港股、美股**（用 `source` 欄分辨 `tencent` / `yahoo`）。記錄鍵是 `(代碼, 復權, 起, 迄)`，同鍵重抓只會覆寫該列。
 - **測試**：`tests/test_fetch_us.py`（離線，98 checks，假 `_http_bytes` + 假 Yahoo payload）、`tests/test_stockfetch.py`（含美股分流，94 checks）、`tests/test_fetch_stock.py`（37 checks）。美股的 `full_history` / `get_range` / `plan_windows` / `fetch_and_record` 與 A 股共用同一條路徑，只有「抓哪個來源」由 `fetch_us.is_us_symbol()` 分流。
+- **與標注入口的整合**：GUI 的「只抓取／抓取並標注」與 `annotate.py --fetch/--refetch` 也接受同一組個股／指數代碼——分流在 `trendseg/navsource.py`（`[assets].stocks` 或字母形狀 → `stockfetch`，其餘 → `fetch`），寫出的檔名一律轉成檔名代碼（`SH600519` → `600519_*.csv`、`US.AAPL` → `AAPL_*.csv`），與 `fetch_stock.py --record` 的檔名一致，不會同一個標的被切成兩個代碼。
+- **與推論 GUI 的整合**：`predict_gui`／`predict_logic.load_window_with_fetch` 的本機缺資料即時抓取同樣走 `navsource`——輸入個股／指數（`600519`、`AAPL`、`SH000001`）就抓交易所資料，基金仍走東財；`--selftest` 與 `tests/test_predict_logic.py` 皆已覆蓋兩條分流。
 
 ## 5. 模型：GBDT 與膨脹卷積神經網路
 
@@ -255,8 +259,8 @@ python -X utf8 scripts\fetch_stock.py --list-record
 ### 5.1 兩條路線的共同前提
 
 - **輸入相同**：`build_dataset()` 產出 **2,715 個樣本 × 200 日 × 8 個特徵**（183 個可切出 200 日樣本的窗、84 檔；標注檔共 184 窗，`018147_20230317_20231205` 不足 200 日不進資料集）。8 個特徵全部只用當天以前的資訊：`log_nav_z`、`ret_z`、`ret5_z`、`std20`、`std60`、`ma20_gap`、`ma60_gap`、`dd60`。
-- **切分相同**：以「標的」為單位分組（不是按樣本），test 8 檔／25 窗／769 段、dev 4 檔／12 窗／306 段、train 72 檔／147 窗／4221 段。
-- **輸出相同**：兩個模型都輸出「逐日方向機率（3 類）＋逐日邊界機率（1 條 edge）」，交給同一支 `decode_segments()` 動態規劃解碼（`[decode]`：percentile q70/q95、`boundary_weight=0.05`、`refine_band=4`、`merge_short_span=2`）。
+- **切分相同**：以「標的」為單位分組（不是按樣本），test 8 檔／25 窗／769 段、dev 4 檔／12 窗／306 段、train 72 檔／147 窗／4221 段。上面這組數字是 `[split].mode = "md5"`（預設、歷史可比）；改成 `"asset"` 會按 index／stock／fund 三池各自切，保證 test 與 dev 都有個股，個股才第一次有真正的測試覆蓋（`scripts/report_by_asset.py` 按類別彙總，`run_stage1/run_stage2 --split-mode asset` 可覆寫）。
+- **輸出相同**：兩個模型都輸出「逐日方向機率（3 類）＋逐日邊界機率（1 條 edge）」，交給同一支 `decode_segments()` 動態規劃解碼（`[decode]`：percentile q70/q95、`boundary_weight=0.05`、`refine_band=4`、`merge_short_span=2`、`seg_prior_weight=0.0`）。
 - 因此兩者分數的差距反映的是**模型本身**，不是解碼或後處理不同。
 
 ### 5.2 Stage 1：梯度提升樹（GBDT）
@@ -282,7 +286,7 @@ python -X utf8 scripts\fetch_stock.py --list-record
 
 dev 0.536（只方向／w0.5 同分）、train 0.612–0.616。同 GT 的 `slice` 對照（含未來資訊）：test 0.595（`dir_only`）／0.587／0.582，dev 0.539，train 0.587–0.598（`docs/stage1_results_slice.json`）——差 0.01，樹模型對「偷看未來」幾乎不吃香，因為特徵本身多為局部量。
 
-**判讀**：召回不差（0.65–0.69），但段數比 1.5–1.6 表示它切得比人工多五成以上——樹模型沒有時序概念，只能靠 pair 特徵猜轉折，所以容易過切；邊界頭對 F1 幾乎沒有加分。它在本專案的角色是**便宜、可解釋的對照組**，不是主力（Stage 2 causal ensemble test 0.6328）。
+**判讀**：召回不差（0.65–0.69），但段數比 1.5–1.6 表示它切得比人工多五成以上——樹模型沒有時序概念，只能靠 pair 特徵猜轉折，所以容易過切；邊界頭對 F1 幾乎沒有加分。它在本專案的角色是**便宜、可解釋的對照組**，不是主力（Stage 2 causal ensemble test 0.6471）。
 
 ### 5.3 Stage 2：膨脹卷積神經網路（主力）
 
@@ -303,15 +307,15 @@ X (B,200,8)
 
 **損失函數**（三項相加，全部逐日／逐 edge）：
 
-1. 方向交叉熵（乘類別權重）；另有**短段加權**：標注段長 ≤15 日的整段再乘 `[model].short_boost_weight=2.0`（`short_boost_max_days=15`）——直接針對「模型把 5–15 日中段判成 `range`」這個主要錯誤。
+1. 方向交叉熵（乘類別權重）。方向權重模式由 `[model].dir_weight_mode` 決定，**預設 `"segment"`**（2026-12-13：每段總權重相同、段內每日 1/L，長段不再主導；dev 0.5987→0.6256、test 0.5892→0.6019、段數比 0.858→0.905）；舊的 `"boost"` 仍可選：段長 ≤15 日整段再乘 `[model].short_boost_weight=2.0`（`short_boost_max_days=15`），直接針對「模型把 5–15 日中段判成 `range`」。
 2. 邊界二元交叉熵，答案先做**高斯柔化**（`bnd_target_sigma=0.75`：真切點 1.0、前後一天 0.62、再遠 0.11），權重 `bnd_weight=0.1`。
 3. 邊界 ±1 日的方向不計分（`ignore_band_days=1`；人工標注本身就有 1 日的模糊）。
 
 **訓練情況**：Adam（`lr=1e-3`、`weight_decay=1e-4`、bias correction）、batch 16、最多 80 epochs、`patience=8` 早停（監控 dev loss）。**一個種子一輪約 9–15 分鐘**（CPU、183 窗語料實測 640–876 秒，隨機器負載變動）；重跑 `python -X utf8 scripts\run_stage2.py --mode causal --seed 0 --hidden 64 --epochs 80`。權重存 `artifacts/stage2_<mode>_seed{0,1,2}_params.npz`（各約 165–169 KB）；`<mode>` 由 `config.toml` 的 `[training].zscore_mode` 決定，推論端（GUI／`predict_stage2.py`／`predict_logic.infer`）自動載入同模式的權重檔，`slice` 版本保留作對照。
 
-**目前表現**（官方部署解碼、容差 ±5 日、3 種子機率平均、v7 GT 語料 184 檔／25 test 窗；早停看 dev loss、選參不碰 test；**預設 `zscore_mode="causal"`**）：test F1 **0.6328**（P 0.7167／R 0.5665、段數比 1.000、方向一致率 0.708）；dev F1 **0.6465**。重跑 `python -X utf8 scripts\eval_fitseg.py` 可直接重現。
+**目前表現**（官方部署解碼、容差 ±5 日、3 種子機率平均、v7 GT 語料 190 檔／25 test 窗；早停看 dev loss、選參不碰 test；**預設 `zscore_mode="causal"`**、**預設 `dir_weight_mode="segment"`（2026-12-13）**）：test F1 **0.6471**（P 0.7282／R 0.5823、段數比 0.909、方向一致率 0.729）；dev F1 **0.6603**。重跑 `python -X utf8 scripts\eval_fitseg.py` 可直接重現。
 
-對照組：`slice` 標準化（每片含未來 250 日的 mean/std，離線回顧才成立）test 0.6421／dev 0.6962——那是**含未來資訊的樂觀上限**，不是可部署數字；兩者的差（test −0.009、dev −0.050）就是「偷看未來」的實際價值。`[fitseg]` 融合解碼（選用、預設關閉）causal test 0.6470／dev 0.6270，GUI 強窗仍會被切碎，見 §6.1 與 `docs/gt_p1_audit.md`。
+對照組：`slice` 標準化（每片含未來 250 日的 mean/std，離線回顧才成立）test 0.6421／dev 0.6962——那是**含未來資訊的樂觀上限**，不是可部署數字（此列是 boost 版舊權重，尚未用 segment 重訓）。`[fitseg]` 融合解碼（選用、預設關閉）causal test 0.6561／dev 0.6216，GUI 強窗仍會被切碎，見 §6.1 與 `docs/gt_p1_audit.md`。
 
 ### 5.4 三個種子（為什麼正式推論要跑 3 個模型）
 
@@ -338,22 +342,24 @@ X (B,200,8)
 
 **代價**：訓練 ×3；推論時特徵只算一次、模型部分 ×3（566 交易日實測 0.07 → 0.14 秒）。用法：GUI「3 種子平均（較準，慢約 2 倍）」勾選框、`scripts/predict_stage2.py --ensemble`、程式 `predict_logic.infer(..., ensemble=True)`。
 
-### 5.5 目前表現總表（2026-12-12，v7 GT 語料＋provenance 重訓，預設 causal）
+### 5.5 目前表現總表（2026-12-13，v7 GT 語料、`dir_weight_mode="segment"` 重訓，預設 causal）
 
 | 模型 | test F1 | P | R | 段數比 | 備註 |
 |---|---|---|---|---|---|
 | Stage 0 規則斜率 | 0.392\* | 0.360 | 0.237 | — | 不學習的下限 |
 | Stage 0 HMM | 0.335\* | 0.633 | 0.228 | — | 召回極低 |
 | Stage 1 GBDT | 0.585 | 0.523 | 0.664 | 1.53 | 過切、無時序（causal 重跑；slice 0.595） |
-| Stage 2 3 種子平均（**預設 causal**） | **0.6328** | 0.7167 | 0.5665 | 1.000 | dev 0.6465，容差 ±5 日；早停看 dev |
-| Stage 2＋段級 FIT 融合（`[fitseg]`，預設關） | 0.6470 | 0.6938 | 0.6061 | 0.947 | dev 0.6270；GUI 強窗被切碎，見 §6.1 |
-| Stage 2 `slice` 對照（含未來資訊） | 0.6421 | 0.7674 | 0.5520 | 0.867 | dev 0.6962；離線回顧的樂觀上限 |
+| Stage 2 3 種子平均（**預設 causal**） | **0.6471** | 0.7282 | 0.5823 | 0.909 | dev 0.6603，容差 ±5 日；早停看 dev；segment 權重 |
+| Stage 2＋段級 FIT 融合（`[fitseg]`，預設關） | 0.6561 | 0.6894 | 0.6258 | 1.000 | dev 0.6216；GUI 強窗被切碎，見 §6.1 |
+| Stage 2 `slice` 對照（含未來資訊，boost 舊權重） | 0.6421 | 0.7674 | 0.5520 | 0.867 | dev 0.6962；離線回顧的樂觀上限 |
 
 \* Stage 0 分數量測於 135 窗舊語料，只作下限參考。段數比 <1 表示比人工切得少（保守）、>1 表示過切。
 
 **已驗證無效的槓桿**（2026-12-12，詳見 `docs/error_analysis.md` 附錄）：融合解碼（強窗受害）、
 方向類別權重（test −0.017）、邊界 Tversky（recall 被 q70 正規化抵銷）、輸入特徵擴充
-（+2 欄 +0.001、+6 欄 −0.018）、段級監督加權（−0.028）。一致結論：現有 8 個形狀特徵已飽和，
+（+2 欄 +0.001、+6 欄 −0.018）；段級監督加權在舊 boost 模式下測到 −0.028，但
+2026-12-13 改用純 `dir_weight_mode="segment"` 重測為 test **+0.013**／dev **+0.027**，已改預設
+（`docs/decode_calibration_2026-12-13.md`）。一致結論：現有 8 個形狀特徵已飽和，
 瓶頸在監督訊號與人工邊界定義，不在模型容量或 loss 形狀。
 
 **一句話總結**：GBDT 是快、可解釋、但會過切的下限對照；膨脹卷積網路把 test F1 由 0.58 推到 0.62–0.64；3 個種子平均的價值不在拉高 F1，而在把邊界位置與 dev 表現變穩。
@@ -419,7 +425,8 @@ GT v7 已清掉相鄰同向段與 range 過寬，但**未逐段重看 2,592 個�
    leak 拆 166 段；`gt_lint` 0 error、flip_flop 0、range_wide 0，段數 5,598。工具見 §6。
 2. **可重現重訓已完成**：`scripts/build_train_manifest.py` 固定切分指紋，`trendseg/provenance.py`
    把 `git_head`／dataset／config sha256 寫進每個 npz 的 meta；3 種子在 v7 GT 上重訓，
-   causal test **0.6328**／dev **0.6465**（slice 對照 0.6421／0.6962，含未來資訊；`docs/stage2_results.json`）。
+   causal test **0.6471**／dev **0.6603**（2026-12-13 起改用 `dir_weight_mode="segment"`；
+   slice 對照 0.6421／0.6962 仍是 boost 舊權重、含未來資訊；`docs/stage2_results.json`）。
 3. **模型槓桿已掃完並封頂**：融合、方向權重、Tversky、特徵擴充、段級監督全部驗證為負
    （§5.5、`docs/error_analysis.md`）。要再提升只能改標註流程（段級標註／多標註者），不是調參。
 4. **GT 剩餘已知限制**：660 段 leak（A 級 69 已拆）。強反轉內的同向延續人工 GT 容許、模型
@@ -428,6 +435,14 @@ GT v7 已清掉相鄰同向段與 range 過寬，但**未逐段重看 2,592 個�
    切碎（002910 F1 0.930→0.594）；若要用，先做門檻式（只在 CNN 段數明顯偏少的窗啟用）。
 6. **產品面（未做）**：`fund_analyzer` 整合（`docs/fund_analyzer_整合開發說明.md` 需同步多窗口
    檔名契約）。這是目前對外價值最直接的一步。
+7. **資產分池評估（已完成）**：新增 `[split].mode="asset"`（index／stock／fund
+   三池各自切分）與 `scripts/report_by_asset.py`，讓個股第一次有 test 覆蓋；
+   標注補到 190 窗（stock 32 窗／19 檔）後，stock 配額最終定為 `(4,2)`
+   （test 10 檔／dev 5 檔），3 seed test 結果 index F1 **0.609**（3 窗）、
+   stock **0.597**（4 窗，含美股 `AMZN`）、fund 0.520（3 窗），逐檔股票
+   0.565–0.622 全在指數區間內，見 `docs/asset_split_eval.md`。
+   對照實驗 `--train-asset stock`（只用個股訓練、同一 test）stock F1 0.600 vs
+   統一 0.597（種子變異內），index 卻掉到 0.545——**結論維持統一模型**。
 
 ### 驗收標準（暫定）
 
@@ -506,7 +521,7 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 - [x] 嚴格因果標準化對照（`zscore_mode=causal`，rolling 250 日）已完成：test w05 **0.548**（−0.020）、dev 0.539、train 0.673，`docs/stage1_results_causal.json`
 - [x] Stage 2 超參數掃描（6 設定 × 2 seed、固定 slice）已完成：最佳 hidden 64＋epochs 80（D），test w05 **0.626**、w1 **0.576**，`docs/stage2_sweep.json`／`docs/stage2_sweep.md`；官方 `slice_seed0` 已用 D 重跑（舊語料 w05 **0.609**、w1 **0.574**）並更新預設模型 `artifacts/stage2_slice_seed0_params.npz`；新語料＋新切分三 seeds 0.623–0.657
 - [x] `[model].bnd_weight` 掃描（六權重、部署解碼 0.15 重評、seed1 確認）與 `train_loop` cfg 串接修正已完成：0.1 在 test/train 最好（test 0.663 vs 0.3 的 0.647），預設由 0.3 改為 0.1、預設權重換成 bnd 0.1 版，`docs/stage2_bnd_sweep.md`
-- [x] 互動式推論 GUI（`tools/predict_gui.py`／`tools/predict_logic.py`／`predict_gui.bat`）：代碼或 CSV、Stage 1/2 切換、邊界權重即時調整與重新解碼、走勢圖＋分段表；`Ctrl+Enter` 推論，`--selftest` 座標級驗證、本機缺資料時即時上網抓淨值（`data/.cache`）（test_predict_logic 53 checks；可勾「3 種子平均」做 ensemble 推論）
+- [x] 互動式推論 GUI（`tools/predict_gui.py`／`tools/predict_logic.py`／`predict_gui.bat`）：代碼或 CSV、Stage 1/2 切換、邊界權重即時調整與重新解碼、走勢圖＋分段表；`Ctrl+Enter` 推論，`--selftest` 座標級驗證、本機缺資料時即時上網抓淨值（`data/.cache`）（test_predict_logic 70 checks；可勾「3 種子平均」做 ensemble 推論）
 - [x] 結果匯出（GUI「匯出結果」／`Ctrl+E`、CLI `--export --out-dir`）：分段 CSV、逐日 CSV（可含機率）、JSON、走勢圖 PNG；`tests/test_export.py` 42 checks
 - [x] 解碼後處理實驗（邊界重對齊／長段補切／自適應權重）已完成並**部分採用**：修好邊界頭後 boundary 機率有資訊量（AUC 0.84），`refine_band=4`＋`refine_score="raw"` 已進推論路徑（test MAE 2.22→1.73、±1 49%→69.5%、F1 −0.015），再加上 `merge_short_span=5`（test F1 0.651→0.686、段數比 1.14→0.90）；`split` 與 adaptive 在修正前測定無效、未重測，維持不採用；`docs/postprocess_results.md`、`tests/test_postprocess.py` 44 checks
 - [x] 邊界頭四項升級實驗（σ 軟標籤／Tversky／local feats／offset aux）已完成：**σ=0.75 已採用為 config 預設**；Tversky／local feats／offset 無效；四項都沒移動邊界誤差中位（2.00 日）；**追查後發現真正的根因是邊界 loss mask bug（正例全被濾掉）**，修正後 AUC 0.466→0.84；`docs/bnd_experiment.md`、`docs/boundary_fix_results.md`、`tests/test_train_arch.py` 29 checks
@@ -523,7 +538,7 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 - [x] GT v7 清理（2026-12-12）：合併相鄰同向段 151 處、range 過寬重標 123 段、A 級 leak 拆 166 段；`scripts/gt_lint.py` 全語料 0 error、段數 5,598（`docs/gt_lint_v7.json`、`docs/gt_p1_audit.md`）
 - [x] 訓練 provenance（2026-12-12）：`scripts/build_train_manifest.py`＋`trendseg/provenance.py`，npz meta 含 `git_head`／dataset／config sha256；3 種子依 v7 GT 重訓（causal test 0.6328／dev 0.6465；slice 對照 0.6421／0.6962；早停改看 dev loss，review #9）
 - [x] 因果標準化成預設（review #11）：`[training].zscore_mode="causal"`、推論端載同模式權重、causal 3 種子重訓完成；slice 權重保留為樂觀上限對照
-- [x] 模型槓桿封頂（2026-12-12）：融合／方向權重／Tversky／14 特徵／段級監督五組全負，`docs/error_analysis.md` 有完整對照與判讀
+- [x] 解碼校正與方向權重（2026-12-13）：`[decode]` 新增 `seg_prior_weight`／`prior_segments_per_100`（段數先驗，0＝關閉）＋`scripts/sweep_decode.py` 掃描；3 種子 × 7 權重實測 **w=0 最好**（正權重更少切、負權重過切都變差），維持關閉。`[model].dir_weight_mode` 由 `boost` 改為 **`segment`**（每段等權）：dev 0.5987→**0.6256**、test 0.5892→**0.6019**、召回 0.509→0.529、段數比 0.858→0.905；官方 3 種子權重已重訓，fitseg 官方評測 test **0.6471**／dev **0.6603**（fused 0.6561／0.6216）。`docs/decode_calibration_2026-12-13.md`、`docs/stage2_results.json`、`docs/stage2_decode_sweep.json`、`tests/test_decode.py` 31 checks
 - [ ] GT 已知限制：660 段 leak（強反轉內同向延續）與 2,592 個 5–19 日短段只提示未逐段重看；當作已知上限，不再逐段追
 - [ ] `docs/train_manifest.json` 的段數（train 4,221／dev 306／test 769＝5,296）是 v7 清理前的快照；切分（fund 名單）仍正確，但 `dataset_sha256` 若要與現行 `data/labelled` 對齊需重跑 `build_train_manifest.py` 並重訓
 - [x] git repo 已建立且工作區乾淨（`git status` 無輸出；remote 仍未設）

@@ -13,7 +13,13 @@
     score = Σ_seg [ Σ_t log p[t, label]        # 段內逐日對數機率
                   + range_stay_bonus * 段長     # 只在 range 段加
                   + boundary 項 ]               # 可選，見 boundary_probs
-          - switch_penalty * (段數 - 1)         # 每換一次段扣一次
+          - (switch_penalty + seg_prior) * (段數 - 1)   # 每換一次段扣一次
+
+其中 ``seg_prior``（`[decode].seg_prior_weight`，預設 0＝關閉）是**段數先驗**：
+逐日機率是長度累加的，固定 penalty 會讓模型偏好少而長的段；先驗把
+「每段成本」定成 ``w * log((T+1) / μ)``，``μ = prior_segments_per_100 * T / 100``
+（target 段密度，預設 4.33 段/100 交易日，取自 train gold）。
+w=1 近似 Poisson 過程的後驗（段密度 λ=μ/T 的幾何先驗）。w=0 時與舊行為逐位相同。
 
 轉移限制：
     * 相鄰段標籤必須不同（不會出現兩段連續的 up）
@@ -62,6 +68,8 @@ _LABEL_TO_IDX = {name: i for i, name in enumerate(LABEL_ORDER)}
 # prior 缺省值（可由 cfg 覆寫；config.toml 沒有的鍵一律走這裡）
 _DEFAULT_MIN_LEN = 10
 _DEFAULT_SWITCH_PENALTY = 0.0
+_DEFAULT_SEG_PRIOR_WEIGHT = 0.0
+_DEFAULT_PRIOR_SEGMENTS_PER_100 = 4.33
 _DEFAULT_RANGE_STAY_BONUS = 0.0
 _DEFAULT_BOUNDARY_WEIGHT = 1.0
 _DEFAULT_BOUNDARY_NORM = "none"
@@ -95,6 +103,45 @@ def _switch_penalty(cfg: dict | None) -> float:
         )
     except (TypeError, ValueError):
         return _DEFAULT_SWITCH_PENALTY
+
+
+def _seg_prior(cfg: dict | None, total: int) -> float:
+    """段數先驗換算成「每換一次段」的額外成本（`[decode].seg_prior_weight`）。
+
+    ``cost = w * log((T+1) / μ)``，``μ = prior_segments_per_100 * T / 100``。
+    w=0（預設）回 0，解碼結果與未引入本項時完全相同。
+
+    ``w=1`` 時，若某個新段能多拿到超過 ``log((T+1)/μ)`` nats 的逐日對數機率，
+    DP 才會加它——這就是「段密度往 μ 靠」的先驗；``μ`` 由 train gold 的
+    4.33 段/100 交易日估得（config.toml 有出處）。
+    """
+    if total <= 0:
+        return 0.0
+    try:
+        weight = float(
+            cfg_get(cfg, "decode", "seg_prior_weight", default=_DEFAULT_SEG_PRIOR_WEIGHT)
+        )
+    except (TypeError, ValueError):
+        weight = _DEFAULT_SEG_PRIOR_WEIGHT
+    if weight == 0.0:
+        return 0.0
+    # 負權重 = 每段給獎勵（往「多切」拉）。它沒有目標密度可收斂，只是把
+    # switch_penalty 往負值推的等效旋鈕；實測由 dev 選。
+    try:
+        rate = float(
+            cfg_get(
+                cfg,
+                "decode",
+                "prior_segments_per_100",
+                default=_DEFAULT_PRIOR_SEGMENTS_PER_100,
+            )
+        )
+    except (TypeError, ValueError):
+        rate = _DEFAULT_PRIOR_SEGMENTS_PER_100
+    if rate <= 0.0:
+        raise ValueError(f"[decode].prior_segments_per_100 必須 > 0，收到 {rate}")
+    mu = rate * float(total) / 100.0
+    return weight * float(np.log((total + 1) / mu))
 
 
 def _range_stay_bonus(cfg: dict | None) -> float:
@@ -668,7 +715,10 @@ def decode_segments(
         交易日 `DatetimeIndex`（遞增）；段長一律以它的位置數計算。
     cfg
         config dict。讀 `scale.main.min_len`（預設 10）、
-        `decode.switch_penalty`（預設 0.0）、`decode.range_stay_bonus`（預設 0.0）、
+        `decode.switch_penalty`（預設 0.0）、`decode.seg_prior_weight`
+        （預設 0.0＝關閉；>0 加入段數先驗，見模組 docstring 與 :func:`_seg_prior`）、
+        `decode.prior_segments_per_100`（段數先驗的目標密度，預設 4.33）、
+        `decode.range_stay_bonus`（預設 0.0）、
         `decode.boundary_weight`（預設 1.0）、`decode.boundary_norm`
         （預設 "none"；"percentile" 會先做逐窗分位數映射，見
         :func:`normalize_boundary_probs`）、`decode.refine_band`
@@ -692,7 +742,8 @@ def decode_segments(
         return []
     logp = _log_probs(direction_probs, total)
     min_len = _min_len(cfg)
-    penalty = _switch_penalty(cfg)
+    # 有效換段成本 = 固定的 switch_penalty + 段數先驗（w=0 時後者為 0）
+    penalty = _switch_penalty(cfg) + _seg_prior(cfg, total)
     range_bonus = _range_stay_bonus(cfg)
     weight = _boundary_weight(cfg)
     bp = normalize_boundary_probs(boundary_probs, cfg)
@@ -769,7 +820,7 @@ def segment_cost(
 
     logp = _log_probs(direction_probs, total)
     min_len = _min_len(cfg)
-    penalty = _switch_penalty(cfg)
+    penalty = _switch_penalty(cfg) + _seg_prior(cfg, total)
     range_bonus = _range_stay_bonus(cfg)
     weight = _boundary_weight(cfg)
     bp = normalize_boundary_probs(boundary_probs, cfg)

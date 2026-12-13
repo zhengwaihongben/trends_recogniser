@@ -58,6 +58,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from trendseg import assets as asset_mod  # noqa: E402
 from trendseg import baseline as bl  # noqa: E402
 from trendseg import provenance  # noqa: E402
 from trendseg.dataio import (  # noqa: E402
@@ -568,6 +569,41 @@ def main(argv=None) -> int:
         "--scale", default="main", help="標注尺度（預設 main）"
     )
     parser.add_argument("--skip-train-eval", action="store_true")
+    parser.add_argument(
+        "--split-mode",
+        choices=("md5", "asset"),
+        default=None,
+        help="切分模式（覆寫 [split].mode；asset＝指數/個股/基金分池）",
+    )
+    parser.add_argument(
+        "--train-asset",
+        choices=("all", "index", "stock", "fund"),
+        default="all",
+        help="實驗用：只用某一資產類別的窗口訓練（dev 同步過濾；test 不變）",
+    )
+    parser.add_argument(
+        "--dir-weight-mode",
+        choices=("boost", "segment"),
+        default=None,
+        help="方向損失權重模式（覆寫 [model].dir_weight_mode）",
+    )
+    parser.add_argument(
+        "--seg-prior-weight",
+        type=float,
+        default=None,
+        help="解碼段數先驗權重（覆寫 [decode].seg_prior_weight；0＝關閉）",
+    )
+    parser.add_argument(
+        "--prior-segments-per-100",
+        type=float,
+        default=None,
+        help="段數先驗的目標密度（覆寫 [decode].prior_segments_per_100）",
+    )
+    parser.add_argument(
+        "--params",
+        default=None,
+        help="eval-only：載入既有 npz 權重，只解碼評估、不訓練（搭配上面的解碼旋鈕做掃描）",
+    )
     # 訓練意圖守門（review #18）：沒有環境變數時必須明示。
     parser.add_argument(
         "--i-know-this-trains",
@@ -576,7 +612,11 @@ def main(argv=None) -> int:
     )
     args = parser.parse_args(argv)
 
-    if not (args.i_know_this_trains or os.environ.get("TRENDSEG_ALLOW_TRAIN") == "1"):
+    if not (
+        args.params
+        or args.i_know_this_trains
+        or os.environ.get("TRENDSEG_ALLOW_TRAIN") == "1"
+    ):
         print(
             "拒絕執行：這支腳本會真的訓練 Stage 2 模型（會寫 artifacts/、docs/）。\n"
             "  要訓練請加 --i-know-this-trains，或先設環境變數 TRENDSEG_ALLOW_TRAIN=1。",
@@ -594,6 +634,14 @@ def main(argv=None) -> int:
         cfg.setdefault("model", {})["bnd_target_sigma"] = float(args.bnd_sigma)
     if args.weight_decay is not None:
         cfg.setdefault("train", {})["weight_decay"] = float(args.weight_decay)
+    if args.dir_weight_mode is not None:
+        cfg.setdefault("model", {})["dir_weight_mode"] = str(args.dir_weight_mode)
+    if args.seg_prior_weight is not None:
+        cfg.setdefault("decode", {})["seg_prior_weight"] = float(args.seg_prior_weight)
+    if args.prior_segments_per_100 is not None:
+        cfg.setdefault("decode", {})["prior_segments_per_100"] = float(
+            args.prior_segments_per_100
+        )
     mode, causal_lookback = zscore_settings(cfg)
 
     tcfg = TrainConfig.from_cfg(cfg)
@@ -621,7 +669,9 @@ def main(argv=None) -> int:
         f"stage2 mode={mode} seed={tcfg.seed} epochs={tcfg.epochs} hidden={hidden} "
         f"lr={tcfg.lr} batch={tcfg.batch_size} wd={tcfg.weight_decay} "
         f"bnd_weight={bnd_weight} bnd_sigma={bnd_sigma} patience={tcfg.patience} "
-        f"causal_lookback={causal_lookback}",
+        f"causal_lookback={causal_lookback} "
+        f"dir_weight_mode={cfg_get(cfg, 'model', 'dir_weight_mode', default='boost')} "
+        f"seg_prior_w={cfg_get(cfg, 'decode', 'seg_prior_weight', default=0.0)}",
         flush=True,
     )
 
@@ -643,12 +693,26 @@ def main(argv=None) -> int:
 
     # ---- 2. 切分（與 Stage 0/1 相同）------------------------------------- #
     codes = sorted({e.fund for e in entries})
-    split = bl.stage0_split(codes)
+    split_mode = (args.split_mode or cfg_get(cfg, "split", "mode", default="md5")).strip().lower()
+    split = bl.split_for_codes(codes, cfg=cfg, mode=split_mode)
+    if args.train_asset != "all":
+        keep = {c for c in split["train"] if asset_mod.asset_class(c, cfg) == args.train_asset}
+        split = {
+            **split,
+            "train": sorted(keep),
+            "dev": sorted(
+                c for c in split["dev"] if asset_mod.asset_class(c, cfg) == args.train_asset
+            ),
+        }
+        print(
+            f"train_asset={args.train_asset}: train={len(split['train'])} "
+            f"dev={len(split['dev'])} test={len(split['test'])}"
+        )
     by_split = {
         name: [e for e in entries if e.fund in set(split[name])] for name in SPLITS
     }
     print(
-        f"instruments={len(codes)}  train={len(split['train'])} "
+        f"instruments={len(codes)}  split_mode={split_mode}  train={len(split['train'])} "
         f"dev={len(split['dev'])} test={len(split['test'])}"
     )
     overlap = set(split["train"]) & set(split["test"])
@@ -671,24 +735,46 @@ def main(argv=None) -> int:
         flush=True,
     )
     t_train = time.perf_counter()
-    # review #9：早停／best epoch 改看 dev loss（不再看訓練 loss；test 不參與）
-    result = train_loop(train_ds, tcfg, allow_training=True, cfg=cfg, val_ds=dev_ds)
-    train_elapsed = time.perf_counter() - t_train
-    print(
-        f"  trained {result['n_steps']} steps in {train_elapsed:.1f}s  "
-        f"best_loss={result['best_loss']:.6f} ({result['stop_reason']})"
-    )
-    params = result["params"]
+    if args.params:
+        params_path = Path(args.params)
+        if not params_path.is_absolute():
+            params_path = REPO_ROOT / params_path
+        params = load_params(params_path)
+        train_elapsed = 0.0
+        result = {
+            "params": params,
+            "n_steps": 0,
+            "best_loss": float("nan"),
+            "stop_reason": "eval_only",
+            "history": [],
+        }
+        print(f"eval-only：載入既有權重 {params_path}（不訓練）", flush=True)
+    else:
+        # review #9：早停／best epoch 改看 dev loss（不再看訓練 loss；test 不參與）
+        result = train_loop(train_ds, tcfg, allow_training=True, cfg=cfg, val_ds=dev_ds)
+        train_elapsed = time.perf_counter() - t_train
+        print(
+            f"  trained {result['n_steps']} steps in {train_elapsed:.1f}s  "
+            f"best_loss={result['best_loss']:.6f} ({result['stop_reason']})"
+        )
+        params = result["params"]
 
     # ---- 4. 存模型 -------------------------------------------------------- #
-    if args.model_out:
+    if args.params:
+        model_path = Path(args.params)
+        if not model_path.is_absolute():
+            model_path = REPO_ROOT / model_path
+        print(f"eval-only：不寫入模型檔（沿用 {model_path}）", flush=True)
+    elif args.model_out:
         model_path = Path(args.model_out)
         if not model_path.is_absolute():
             model_path = REPO_ROOT / model_path
+        model_path = save_params(params, model_path)
+        print(f"模型已存：{model_path}（{model_path.stat().st_size / 1024.0:.1f} KB）", flush=True)
     else:
         model_path = DEFAULT_ARTIFACT_DIR / f"stage2_{mode}_seed{int(tcfg.seed)}_params.npz"
-    model_path = save_params(params, model_path)
-    print(f"模型已存：{model_path}（{model_path.stat().st_size / 1024.0:.1f} KB）", flush=True)
+        model_path = save_params(params, model_path)
+        print(f"模型已存：{model_path}（{model_path.stat().st_size / 1024.0:.1f} KB）", flush=True)
 
     # ---- 5. 逐切分解碼 ---------------------------------------------------- #
     per_split: dict[str, dict] = {}
@@ -744,6 +830,7 @@ def main(argv=None) -> int:
     )
     payload["split_overlap_train_test"] = overlap_train_test
     payload["split_overlap_train_dev"] = overlap_train_dev
+    payload["split_mode"] = split_mode
 
     out_path = Path(args.out)
     if not out_path.is_absolute():

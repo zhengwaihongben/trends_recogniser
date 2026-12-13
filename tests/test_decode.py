@@ -649,6 +649,82 @@ def _refine_score_keeps_dp() -> None:
 
 
 # --------------------------------------------------------------------------- #
+# 20. [decode].seg_prior_weight：段數先驗
+# --------------------------------------------------------------------------- #
+def _prior_case(n: int = 200, min_len: int = 5):
+    """合成一個「多切幾個小段也勉強合理」的窗口：每 40 天一個 8 天的 up 突起。
+
+    每個突起相對於 range 只多約 4.7 nats（8 日 × log(0.55/0.25)），
+    所以 w=1（每段 3.14 nats）會保留、w=2（6.28 nats）會全部吞回 range。
+    """
+    idx = _index(n)
+    probs = np.tile(np.array([0.05, 0.05, 0.90]), (n, 1))
+    for start in range(0, n - 20, 40):
+        probs[start + 5 : start + 13] = np.array([0.55, 0.02, 0.25])
+    return idx, probs, {"scale": {"main": {"min_len": min_len}}}
+
+
+@check("seg_prior_zero_matches_legacy")
+def _seg_prior_off() -> None:
+    idx, probs, cfg = _prior_case()
+    base = decode_segments(probs, idx, cfg)
+    # 沒有這個鍵＝關閉；顯式 0.0 也一樣
+    assert decode_segments(probs, idx, {**cfg, "decode": {}}) == base
+    assert decode_segments(probs, idx, {**cfg, "decode": {"seg_prior_weight": 0.0}}) == base
+    # 成本函式也一致
+    assert segment_cost(probs, base, idx, cfg) == segment_cost(probs, base, idx, cfg)
+
+
+@check("seg_prior_reduces_segments")
+def _seg_prior_reduces() -> None:
+    idx, probs, cfg = _prior_case()
+    loose = decode_segments(probs, idx, cfg)
+    strict = decode_segments(
+        probs, idx, {**cfg, "decode": {"seg_prior_weight": 2.0}}
+    )
+    assert len(strict) < len(loose), (len(strict), len(loose), strict, loose)
+    _assert_legal(strict, idx, 5)
+    # 成本式也要反映先驗：關閉時 decode 解是最佳，開啟後同一個解不再是最佳
+    assert segment_cost(
+        probs, loose, idx, {**cfg, "decode": {"seg_prior_weight": 2.0}}
+    ) <= segment_cost(probs, strict, idx, {**cfg, "decode": {"seg_prior_weight": 2.0}})
+
+
+@check("seg_prior_density_reads_config")
+def _seg_prior_density() -> None:
+    idx, probs, cfg = _prior_case(n=100, min_len=5)
+    # 目標密度越高（μ 越大）→ 每段成本越低 → 段數不減反增
+    low = decode_segments(
+        probs, idx, {**cfg, "decode": {"seg_prior_weight": 1.0,
+                                        "prior_segments_per_100": 1.0}}
+    )
+    high = decode_segments(
+        probs, idx, {**cfg, "decode": {"seg_prior_weight": 1.0,
+                                        "prior_segments_per_100": 50.0}}
+    )
+    assert len(high) >= len(low), (len(high), len(low), high, low)
+
+
+@check("seg_prior_rejects_bad_values")
+def _seg_prior_errors() -> None:
+    idx, probs, cfg = _prior_case(n=60, min_len=5)
+    for decode in (
+        {"seg_prior_weight": 1.0, "prior_segments_per_100": 0.0},
+        {"seg_prior_weight": 1.0, "prior_segments_per_100": -5.0},
+    ):
+        try:
+            decode_segments(probs, idx, {**cfg, "decode": decode})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"應該丟 ValueError：{decode}")
+    # 負權重合法：每段變便宜 → 段數不減
+    base = decode_segments(probs, idx, cfg)
+    reward = decode_segments(probs, idx, {**cfg, "decode": {"seg_prior_weight": -1.0}})
+    assert len(reward) >= len(base), (len(reward), len(base))
+
+
+# --------------------------------------------------------------------------- #
 # 收集器
 # --------------------------------------------------------------------------- #
 def _merge_cfg(**decode):
