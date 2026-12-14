@@ -42,12 +42,12 @@ trendseg/                 純計算層（不碰 GUI，網路存取集中在 fetc
   baseline.py             Stage 0 對照與固定切分
   provenance.py           訓練指紋（git_head／dataset／config sha256）
 tools/
-  labeler.py              標注 GUI（tkinter + matplotlib），含 --list/--next/--source/--selftest
+  labeler.py              標注 GUI（tkinter + matplotlib），含 --list/--next/--source/--conflicts/--selftest
   labeler_logic.py        純函式層：切分/合併/移動/驗證、顏色與說明文字，可單元測試
   tooltip.py              工具列提示文字
   predict_logic.py        推論 GUI 的純邏輯：CSV 解析、模型推論、摘要（可單元測試）
   predict_gui.py          推論 GUI（tkinter + matplotlib），含 --selftest
-annotate_gui.py           圖形啟動窗：抓取、抓取並標注、清單、刪除此窗口
+annotate_gui.py           圖形啟動窗：抓取、抓取並標注、複核可疑段、清單、刪除此窗口
 annotate_gui_logic.py     啟動窗的純邏輯（清單聯集、狀態、刪除搬移）
 annotate.py               舊的命令列問答流程（CLI）
 annotate.bat              雙擊入口（= annotate_gui.py）；annotate_gui.bat 同內容
@@ -427,6 +427,7 @@ warn 分布 `short_advice` 2,592（5–19 日短段，僅提示）、`too_many` 
 | 工具 | 用途 |
 |---|---|
 | `scripts/gt_lint.py` | 全語料體檢（error／warn／leak），輸出 JSON |
+| `scripts/gt_conflicts.py` | 可疑段清單：端點方向矛盾（實測 0 段）或段內越界（可調門檻），可逐段開標注器複核（見 `docs/gt_conflicts.md`） |
 | `scripts/gt_p1_audit.py` | leak 分級 A/B/C＋分層抽樣 CSV（人工複核用） |
 | `scripts/gt_leak_plan.py` | 產生／套用「段內反轉」拆段計畫（`.leakbak` 備份） |
 | `scripts/gt_flipflop_plan.py` + `gt_apply_merges.py` | 偵測並合併相鄰同向段 |

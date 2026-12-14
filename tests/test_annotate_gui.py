@@ -505,7 +505,7 @@ def _kwarg(call: ast.Call, name: str):
 
 
 def section_action_row() -> None:
-    print("[10] 動作列（三顆按鈕 / 勾選框 / 一列一窗口）")
+    print("[10] 動作列（三顆主按鈕＋複核按鈕 / 勾選框 / 一列一窗口）")
     checks_equal(
         logic.ACTION_BUTTONS, ("只抓取", "抓取並標注", "離開"), "動作列三顆按鈕"
     )
@@ -524,13 +524,17 @@ def section_action_row() -> None:
     build = _find_function(tree, "_build_ui")
     check(build is not None, "找得到 _build_ui")
     add_calls = _calls(build, "_add_button")
-    checks_equal(len(add_calls), 3, "_add_button 被呼叫三次")
+    checks_equal(len(add_calls), 4, "_add_button 被呼叫四次（含複核可疑段）")
     texts = tuple(
         call.args[0].value
         for call in add_calls
         if call.args and isinstance(call.args[0], ast.Constant)
     )
-    checks_equal(texts, logic.ACTION_BUTTONS, "按鈕文字與 ACTION_BUTTONS 一致")
+    checks_equal(
+        texts,
+        ("只抓取", "抓取並標注", "複核可疑段", "離開"),
+        "按鈕文字與 ACTION_BUTTONS＋複核一致",
+    )
 
     check_calls = _calls(build, "Checkbutton")
     checks_equal(len(check_calls), 1, "只有一個勾選框")

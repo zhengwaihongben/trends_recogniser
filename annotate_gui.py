@@ -92,6 +92,10 @@ DELETED_IN_PROGRESS_DIR = ROOT / "data" / ".tmp" / "deleted_in_progress"
 # 主執行緒每隔幾毫秒撈一次 worker 的訊息（Tk 的 after 單位是毫秒）
 DRAIN_MS = 80
 
+# 可疑段複核：清單 JSON（scripts/gt_conflicts.py 產生）與該腳本
+REVIEW_JSON = ROOT / "data" / ".tmp" / "gt_conflicts.json"
+REVIEW_SCRIPT = ROOT / "scripts" / "gt_conflicts.py"
+
 # 寫檔欄序（與 dataio 讀檔契約、fetch.COLUMNS 一致）
 CSV_COLUMNS = ("Date", "NAV", "DailyReturn")
 
@@ -341,6 +345,8 @@ class AnnotateApp:
         self.btn_fetch_label = _add_button(
             "抓取並標注", lambda: self._begin(MODE_FETCH_LABEL)
         )
+        # 可疑段複核：列出段內越界 >5% 的 up/down 段，逐一開標注器看（不改標註）
+        self.btn_conflicts = _add_button("複核可疑段", self._on_review_conflicts)
         self.btn_exit = _add_button("離開", self._on_close, side="right")
 
         # 2. 窗口清單（一列一個窗口：原始窗口 ∪ 進行中窗口）
@@ -464,6 +470,8 @@ class AnnotateApp:
             self._on_written(item[1])
         elif kind == "label_done":
             self._on_label_done(item[1])
+        elif kind == "review_done":
+            self._on_review_done(item[1])
         elif kind == "validate_done":
             self._on_validate_done(item[1])
         elif kind == "failed":
@@ -996,6 +1004,63 @@ class AnnotateApp:
         self._launch_labeler(payload["fund"], payload["start"], payload["end"])
 
     # -- 動作：標注器 / 驗證 ----------------------------------------------- #
+    def _on_review_conflicts(self) -> None:
+        """掃描可疑 GT 段並開標注器複核下一筆（第一次先掃描，之後沿用清單）。"""
+        if getattr(self, "busy", False):
+            self.log("目前有動作在跑，稍後再按。", "warn")
+            return
+        index = int(getattr(self, "_review_index", 0)) + 1
+        cmd = common.python_cmd(
+            REVIEW_SCRIPT,
+            "--out",
+            str(REVIEW_JSON),
+            "--mode",
+            "leak",
+            "--min-overshoot",
+            "0.05",
+            "--open",
+            str(index),
+        )
+        if index > 1:
+            cmd.append("--no-scan")
+        self._set_busy(True)
+        self._set_status(f"掃描可疑段（段內越界 >5%），開啟第 {index} 筆 ...")
+        self.log(f"複核可疑段：{' '.join(cmd)}")
+        threading.Thread(
+            target=self._worker_review, args=(cmd,), name="review", daemon=True
+        ).start()
+
+    def _worker_review(self, cmd: list[str]) -> None:
+        """worker：跑 gt_conflicts（掃描＋開標注器會停到使用者關窗）。"""
+        rc: int | None = None
+        try:
+            rc = subprocess.run(cmd, cwd=ROOT).returncode
+        except OSError as exc:
+            self._post("log", "error", f"無法開啟矛盾複核：{type(exc).__name__}: {exc}")
+        self._post("review_done", {"rc": rc})
+
+    def _on_review_done(self, payload: dict) -> None:
+        """主執行緒：更新「已看到第幾筆」與狀態列。"""
+        self._set_busy(False)
+        total = 0
+        try:
+            from trendseg.conflicts import load_conflicts
+
+            total = len(load_conflicts(REVIEW_JSON).get("conflicts", []))
+        except Exception:  # noqa: BLE001 - 清單缺失只影響提示
+            total = 0
+        if total == 0:
+            self._review_index = 0
+            self._set_status("可疑段：0 段（沒有需要複核的段）")
+            self.log("可疑段掃描完成：0 段。")
+            return
+        idx = min(int(getattr(self, "_review_index", 0)) + 1, total)
+        self._review_index = idx
+        self._set_status(
+            f"可疑段：已開第 {idx}/{total} 筆（再按「複核可疑段」看下一筆）"
+        )
+        self.log(f"可疑段清單共 {total} 段；目前第 {idx} 筆。")
+
     def _launch_labeler(self, fund: str, start: date, end: date) -> None:
         """開標注器（背景執行，關窗前不卡主視窗）。"""
         cmd = labeler_cmd(fund, start, end)

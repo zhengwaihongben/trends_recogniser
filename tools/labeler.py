@@ -829,9 +829,11 @@ class LabelerApp:
         window_start: str | None = None,
         window_end: str | None = None,
         cfg: dict | None = None,
+        conflict_note: str | None = None,
     ) -> None:
         self.root = root
         self.cfg = dataio.load_config() if cfg is None else cfg
+        self.conflict_note = conflict_note
         # 標注窗口（None = 不裁，維持全歷史）。格式先解析一次：main 已經先驗過，
         # 真漏掉時寧可大聲失敗，也不要默默標到全歷史。
         self.window_start = parse_day(window_start, name="開始日期")
@@ -983,6 +985,11 @@ class LabelerApp:
         # 數字見 labeler_logic.TOOLBAR_ROWS 與 toolbar_required_width_px）。
         bar = ttk.Frame(self.root, padding=(8, 6, 8, 4))
         bar.grid(row=0, column=0, sticky="ew")
+
+        if self.conflict_note:
+            ttk.Label(
+                bar, text=self.conflict_note, foreground="#b00020", anchor="w"
+            ).pack(fill="x", pady=(0, 2))
 
         row1 = ttk.Frame(bar)
         row1.pack(fill="x")
@@ -3353,6 +3360,18 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--autosave-seconds", type=float, default=30.0, help="草稿間隔秒數（預設 30）")
     ap.add_argument("--zoom-pad", type=int, default=30, help="放大圖左右各顯示幾個交易日（預設 30）")
     ap.add_argument(
+        "--conflicts",
+        metavar="PATH",
+        help="gt_conflicts.py 產生的矛盾清單 JSON（只影響上方提示，不改資料）",
+    )
+    ap.add_argument(
+        "--conflict-index",
+        type=int,
+        default=0,
+        metavar="N",
+        help="提示第 N 筆矛盾（1 起；需搭配 --conflicts）",
+    )
+    ap.add_argument(
         "--label-dir",
         metavar="PATH",
         help=(
@@ -4009,6 +4028,25 @@ def run_selftest(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def _conflict_banner(args: argparse.Namespace, cfg: dict) -> str | None:
+    """--conflicts 清單的第 N 筆提示字串；讀不到就回 None（複核是輔助，不該擋開窗）。"""
+    if not getattr(args, "conflicts", None):
+        return None
+    try:
+        import json
+
+        from trendseg.conflicts import conflict_note
+
+        payload = json.loads(Path(args.conflicts).read_text(encoding="utf-8"))
+        items = payload.get("conflicts") or []
+        i = int(getattr(args, "conflict_index", 0) or 0)
+        if not 1 <= i <= len(items):
+            return f"矛盾清單第 {i} 筆不存在（共 {len(items)} 筆）"
+        return conflict_note(items[i - 1], i, len(items))
+    except Exception as exc:  # noqa: BLE001
+        return f"讀取矛盾清單失敗：{type(exc).__name__}: {exc}"
+
+
 def main(argv: list[str] | None = None) -> int:
     _utf8_stdout()
     args = _parse_args(argv)
@@ -4092,6 +4130,7 @@ def main(argv: list[str] | None = None) -> int:
         window_start=None if args.raw else args.start,
         window_end=None if args.raw else args.end,
         cfg=cfg,
+        conflict_note=_conflict_banner(args, cfg),
     )
     app.load_entry(entry)
     root.mainloop()
