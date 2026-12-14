@@ -25,6 +25,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
 
 import numpy as np  # noqa: E402
 
@@ -38,7 +40,7 @@ from trendseg.labeling import load_labels  # noqa: E402
 LABELS = ("up", "down", "range")
 
 
-def _collect(entries, funds: set[str], cfg) -> list[dict]:
+def _collect(entries, funds: set[str], cfg, models=None) -> list[dict]:
     rows = []
     band = int(D.cfg_get(cfg, "labeling", "ignore_band_days", default=3))
     for e in entries:
@@ -50,7 +52,12 @@ def _collect(entries, funds: set[str], cfg) -> list[dict]:
             continue
         gold = load_labels(e.path)
         try:
-            r = PL.infer(nav, "stage2", None, cfg, ensemble=True)
+            if models:
+                import predict_stage2 as P2
+
+                r = P2.predict_window(models, nav, cfg)
+            else:
+                r = PL.infer(nav, "stage2", None, cfg, ensemble=True)
         except Exception:  # noqa: BLE001 - 壞窗跳過，統計為主
             continue
         idx = r["index"]
@@ -128,7 +135,24 @@ def _by_asset(rows: list[dict], t: float | None) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "docs" / "range_prob_probe.json"))
+    ap.add_argument(
+        "--params",
+        nargs="+",
+        default=None,
+        help="改用這組 npz 權重做集成（預設用部署 artifacts 的 3 檔）",
+    )
     args = ap.parse_args()
+
+    models = None
+    if args.params:
+        from trendseg.model import load_params
+
+        models = []
+        for raw in args.params:
+            path = Path(raw)
+            if not path.is_absolute():
+                path = ROOT / path
+            models.append(load_params(path))
 
     cfg = D.load_config()
     entries = D.list_label_entries(cfg)
@@ -136,7 +160,7 @@ def main() -> int:
 
     result = {"splits": {}}
     for name in ("dev", "test"):
-        rows = _collect(entries, set(split[name]), cfg)
+        rows = _collect(entries, set(split[name]), cfg, models)
         argmax = _stats(rows, None)
         sweep = {f"{t:.2f}": _stats(rows, t) for t in np.arange(0.20, 0.66, 0.05)}
         best_t = max(sweep, key=lambda k: sweep[k]["macro_f1_3class"])

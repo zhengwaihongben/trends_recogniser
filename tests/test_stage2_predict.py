@@ -33,6 +33,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from trendseg.model import init_params  # noqa: E402
+from trendseg.train_data import FEATURE_NAMES as _FN  # noqa: E402
 from trendseg.dataio import load_config  # noqa: E402
 from trendseg.train_data import zscore_settings  # noqa: E402
 
@@ -87,7 +88,7 @@ def _nav_frame(n_days: int = 130, seed: int = 0) -> pd.DataFrame:
     return pd.DataFrame({"nav": nav}, index=idx)
 
 
-def _params(f: int = 8, hidden: int = 8, seed: int = 0) -> dict:
+def _params(f: int = len(_FN), hidden: int = 8, seed: int = 0) -> dict:
     return init_params(np.random.default_rng(seed), f, hidden=hidden, cfg=None)
 
 

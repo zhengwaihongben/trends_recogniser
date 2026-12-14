@@ -206,6 +206,20 @@ def _():
         assert must in FEATURE_NAMES, must
 
 
+@check("features: 擴充欄位組 (ext) 12 欄且前 8 欄與 base 相同")
+def _():
+    from trendseg.train_data import FEATURE_NAMES_EXT
+
+    assert len(FEATURE_NAMES_EXT) == 12 and len(set(FEATURE_NAMES_EXT)) == 12
+    assert FEATURE_NAMES_EXT[: len(FEATURE_NAMES)] == FEATURE_NAMES
+    df = nav_frame(300)
+    Xb = features(df)
+    Xe = features(df, names=FEATURE_NAMES_EXT)
+    assert Xe.shape == (300, 12), Xe.shape
+    assert np.allclose(Xb, Xe[:, :8]), "前 8 欄應與 base 完全相同"
+    assert np.isfinite(Xe).all()
+
+
 @check("features: 沒有 NaN / inf")
 def _():
     X = features(nav_frame(400, seed=5))

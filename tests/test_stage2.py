@@ -30,6 +30,9 @@ from trendseg.decode import decode_segments  # noqa: E402
 from trendseg.eval import evaluate_window  # noqa: E402
 from trendseg.model import PARAM_KEYS, forward, init_params, param_norm, softmax  # noqa: E402
 from trendseg.train import TrainConfig, train_loop  # noqa: E402
+from trendseg.train_data import FEATURE_NAMES as _FN  # noqa: E402
+
+F = len(_FN)
 
 # ``scripts/run_stage2.py`` 不是套件的一部分，用 importlib 直接載入模組。
 _SPEC = importlib.util.spec_from_file_location(
@@ -93,11 +96,11 @@ def _tiny_ds(n=8, w=60, f=8, seed=0) -> dict:
     }
 
 
-def _params(f=8, hidden=8, seed=0) -> dict:
+def _params(f=F, hidden=8, seed=0) -> dict:
     return init_params(np.random.default_rng(seed), f, hidden=hidden)
 
 
-def _biased_params(dir_bias=20.0, bnd_bias=20.0, f=8, hidden=8) -> dict:
+def _biased_params(dir_bias=20.0, bnd_bias=20.0, f=F, hidden=8) -> dict:
     """把兩顆頭推到極端：方向永遠 class 0、邊界永遠 ~1。"""
     params = _params(f=f, hidden=hidden)
     params["dir_b"] = np.asarray([dir_bias, -dir_bias, -dir_bias], dtype=np.float32)
@@ -156,7 +159,7 @@ def _run_payload() -> dict:
 @check("forward 形狀 (B,T,3) 與 (B,T-1)")
 def check_forward_shapes():
     params = _params()
-    X = np.random.default_rng(1).standard_normal((3, 17, 8)).astype(np.float32)
+    X = np.random.default_rng(1).standard_normal((3, 17, F)).astype(np.float32)
     d, b = forward(params, X)
     assert d.shape == (3, 17, 3), d.shape
     assert b.shape == (3, 16), b.shape
@@ -165,7 +168,7 @@ def check_forward_shapes():
 
 @check("forward T=1 時 bnd_logits 為 (B,0)")
 def check_forward_t1():
-    d, b = forward(_params(), np.zeros((2, 1, 8), dtype=np.float32))
+    d, b = forward(_params(), np.zeros((2, 1, F), dtype=np.float32))
     assert d.shape == (2, 1, 3), d.shape
     assert b.shape == (2, 0), b.shape
 

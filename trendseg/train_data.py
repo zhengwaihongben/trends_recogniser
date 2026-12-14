@@ -47,6 +47,7 @@ from .labeling import load_labels, to_daily
 __all__ = [
     "LABEL_ORDER",
     "FEATURE_NAMES",
+    "FEATURE_NAMES_EXT",
     "window_slices",
     "features",
     "causal_zscore",
@@ -76,6 +77,15 @@ FEATURE_NAMES = (
     "ma20_gap",   # log(nav / MA20)：離 20 日均線多遠
     "ma60_gap",   # log(nav / MA60)：離 60 日均線多遠
     "dd60",       # log 淨值距 60 日高點（<= 0 的回撤深度）
+)
+
+#: 振幅／位置擴充欄位（實驗用；順序接在 `FEATURE_NAMES` 之後，所以前 8 欄不變）。
+#: 由 `[features].names`（或 `--feature-set ext`）選用；預設仍只用 `FEATURE_NAMES`。
+FEATURE_NAMES_EXT = FEATURE_NAMES + (
+    "dist_hi20",  # log(nav / 20 日高)：離 20 日高點多遠（<= 0）
+    "dist_lo20",  # log(nav / 20 日低)：離 20 日低點多遠（>= 0）
+    "amp20",      # 20 日（log 高 - log 低）：近期擺幅
+    "dd120",      # log 淨值距 120 日高點：長回撤深度
 )
 
 #: `[scale.<scale>].min_len` 的保底值（config 缺鍵時使用）。
@@ -309,10 +319,24 @@ def window_slices(n_days: int, window: int, stride: int) -> list[tuple[int, int]
 # --------------------------------------------------------------------------- #
 # 特徵
 # --------------------------------------------------------------------------- #
-def features(nav_df: pd.DataFrame) -> np.ndarray:
+
+def _feature_names(cfg: dict | None) -> tuple[str, ...]:
+    """`[features].names` 指定的欄位（缺鍵＝`FEATURE_NAMES`）。"""
+    raw = cfg_get(cfg, "features", "names", default=None)
+    if not raw:
+        return FEATURE_NAMES
+    names = tuple(str(x) for x in raw)
+    unknown = [n for n in names if n not in FEATURE_NAMES_EXT]
+    if unknown:
+        raise ValueError(f"[features].names 含未知欄位：{unknown}")
+    return names
+
+
+def features(nav_df: pd.DataFrame, names=None) -> np.ndarray:
     """由一個窗口的淨值算特徵矩陣，形狀 ``(T, len(FEATURE_NAMES))``、dtype float32。
 
-    欄位見 `FEATURE_NAMES`。歷史不足（60 日滾動窗需要 60 筆）造成的 NaN
+    欄位由 ``names`` 指定（預設 `FEATURE_NAMES`；順序即回傳欄位順序）。
+    歷史不足（60 日滾動窗需要 60 筆）造成的 NaN
     **一律填 0.0**；輸出保証沒有 NaN、也沒有 inf。整段窗口的每一欄都會用
     該窗自己的均值／標準差標準化（標準差 < 1e-9 時除以 1.0，即常數欄位
     變成 0）。
@@ -342,6 +366,10 @@ def features(nav_df: pd.DataFrame) -> np.ndarray:
         gap20 = lnav - np.log(ma20)
         gap60 = lnav - np.log(ma60)
 
+    hi20 = lnav.rolling(20, min_periods=20).max()
+    lo20 = lnav.rolling(20, min_periods=20).min()
+    hi120 = lnav.rolling(120, min_periods=120).max()
+
     raw = {
         "log_nav_z": lnav,
         "ret_z": r,
@@ -351,10 +379,15 @@ def features(nav_df: pd.DataFrame) -> np.ndarray:
         "ma20_gap": gap20,
         "ma60_gap": gap60,
         "dd60": lnav - lnav.rolling(60, min_periods=60).max(),
+        "dist_hi20": lnav - hi20,
+        "dist_lo20": lnav - lo20,
+        "amp20": hi20 - lo20,
+        "dd120": lnav - hi120,
     }
 
     cols: list[np.ndarray] = []
-    for name in FEATURE_NAMES:
+    selected = tuple(FEATURE_NAMES if names is None else names)
+    for name in selected:
         v = np.asarray(raw[name], dtype=float)
         finite = np.isfinite(v)
         if finite.any():
@@ -592,7 +625,7 @@ def build_window(
         "fund": code,
         "window": _window_key(code, start, end),
         "index": index,
-        "X": features(nav_df),
+        "X": features(nav_df, names=_feature_names(cfg)),
         "y_dir": y_dir,
         "y_bnd": boundary_target(y_dir),
         "bnd_mask": boundary_mask(y_dir),
@@ -727,7 +760,7 @@ def build_dataset(
             starts.append(int(a))
 
     n = len(xs)
-    f = len(FEATURE_NAMES)
+    f = len(_feature_names(cfg))
     ds = {
         "X": (
             np.stack(xs).astype(np.float32, copy=False)
@@ -770,7 +803,7 @@ def build_dataset(
         "truncated": list(truncated),
         "window": w,
         "stride": s,
-        "features": list(FEATURE_NAMES),
+        "features": list(_feature_names(cfg)),
         "zscore_mode": zscore_mode,
         # review #11：預設 ``slice`` 用整段窗口自己的均值／標準差 → **非因果**
         # （用到未來資料）。artifacts 都是 slice 訓練的，翻掉會作廢，所以保留

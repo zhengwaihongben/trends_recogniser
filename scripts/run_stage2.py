@@ -74,6 +74,8 @@ from trendseg.labeling import load_labels  # noqa: E402
 from trendseg.model import forward, load_params, save_params, softmax  # noqa: E402
 from trendseg.train import TrainConfig, train_loop  # noqa: E402
 from trendseg.train_data import (  # noqa: E402
+    FEATURE_NAMES,
+    FEATURE_NAMES_EXT,
     build_dataset,
     causal_zscore,
     features,
@@ -188,6 +190,24 @@ def inference_slices(n_days: int, win: int, stride: int) -> list[tuple[int, int]
     return slices
 
 
+
+def param_feature_names(params) -> tuple[str, ...]:
+    """由 ``c1_w`` 的輸入通道數回推訓練時的特徵欄位。
+
+    舊權重（8 通道）與新的 12 通道權重共用同一條推論路徑；
+    通道數落在 `FEATURE_NAMES_EXT` 前綴之外就視為不相容。
+    """
+    try:
+        ch = int(np.asarray(params["c1_w"]).shape[1])
+    except Exception:  # pragma: no cover - 缺 c1_w 會更早在 forward 炸
+        return FEATURE_NAMES
+    if 1 <= ch <= len(FEATURE_NAMES_EXT):
+        return FEATURE_NAMES_EXT[:ch]
+    raise ValueError(
+        f"參數檔的輸入通道數 {ch} 超出可用特徵（{len(FEATURE_NAMES_EXT)} 個）"
+    )
+
+
 def window_probs(params, nav_df, cfg: dict) -> tuple[np.ndarray, np.ndarray]:
     """一個窗口的逐日 (方向, 邊界) 機率，走 Stage 1 的切片路徑。
 
@@ -200,7 +220,9 @@ def window_probs(params, nav_df, cfg: dict) -> tuple[np.ndarray, np.ndarray]:
         ``(dir_probs (T,3), bnd_probs (T-1,))``；沒有任何切片覆蓋時，
         方向回均勻分布、邊界回 0.5（與 Stage 1 一致）。
     """
-    feats = np.asarray(features(nav_df), dtype=np.float32)
+    feats = np.asarray(
+        features(nav_df, names=param_feature_names(params)), dtype=np.float32
+    )
     n_days = int(feats.shape[0])
     dir_sum = np.zeros((n_days, 3), dtype=np.float64)
     dir_cnt = np.zeros(n_days, dtype=np.float64)
@@ -600,6 +622,12 @@ def main(argv=None) -> int:
         help="段數先驗的目標密度（覆寫 [decode].prior_segments_per_100）",
     )
     parser.add_argument(
+        "--feature-set",
+        choices=("base", "ext"),
+        default=None,
+        help="特徵欄位組（base＝既有 8 欄；ext＝另加振幅/位置 4 欄，實驗用）",
+    )
+    parser.add_argument(
         "--params",
         default=None,
         help="eval-only：載入既有 npz 權重，只解碼評估、不訓練（搭配上面的解碼旋鈕做掃描）",
@@ -642,6 +670,10 @@ def main(argv=None) -> int:
         cfg.setdefault("decode", {})["prior_segments_per_100"] = float(
             args.prior_segments_per_100
         )
+    if args.feature_set == "base":
+        cfg.setdefault("features", {})["names"] = list(FEATURE_NAMES)
+    elif args.feature_set == "ext":
+        cfg.setdefault("features", {})["names"] = list(FEATURE_NAMES_EXT)
     mode, causal_lookback = zscore_settings(cfg)
 
     tcfg = TrainConfig.from_cfg(cfg)
