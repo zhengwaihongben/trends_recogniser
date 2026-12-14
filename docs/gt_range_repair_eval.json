@@ -1,0 +1,62 @@
+{
+ "dev": {
+  "base": {
+   "windows": 12,
+   "micro": {
+    "tp": 207,
+    "fp": 120,
+    "fn": 93,
+    "precision": 0.6330275229357798,
+    "recall": 0.69,
+    "f1": 0.6602870813397129
+   },
+   "macro_boundary_f1": 0.6692114353701236,
+   "count_ratio_median": 1.3202341137123748,
+   "direction_rate_mean": 0.7090398282618205
+  },
+  "repaired": {
+   "windows": 12,
+   "micro": {
+    "tp": 203,
+    "fp": 124,
+    "fn": 93,
+    "precision": 0.6207951070336392,
+    "recall": 0.6858108108108109,
+    "f1": 0.651685393258427
+   },
+   "macro_boundary_f1": 0.6590161723987827,
+   "count_ratio_median": 1.3432601880877741,
+   "direction_rate_mean": 0.6632964226699868
+  }
+ },
+ "test": {
+  "base": {
+   "windows": 25,
+   "micro": {
+    "tp": 442,
+    "fp": 165,
+    "fn": 317,
+    "precision": 0.728171334431631,
+    "recall": 0.5823451910408433,
+    "f1": 0.6471449487554904
+   },
+   "macro_boundary_f1": 0.6467521842903983,
+   "count_ratio_median": 0.9090909090909091,
+   "direction_rate_mean": 0.7294890937128332
+  },
+  "repaired": {
+   "windows": 25,
+   "micro": {
+    "tp": 441,
+    "fp": 166,
+    "fn": 313,
+    "precision": 0.7265238879736409,
+    "recall": 0.5848806366047745,
+    "f1": 0.6480529022777369
+   },
+   "macro_boundary_f1": 0.6508448099963324,
+   "count_ratio_median": 0.9411764705882353,
+   "direction_rate_mean": 0.7186716114219857
+  }
+ }
+}
