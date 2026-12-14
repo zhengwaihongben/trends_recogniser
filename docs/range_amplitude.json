@@ -1,0 +1,31 @@
+{
+ "n_range_segments": 1977,
+ "length_median": 10.0,
+ "net_move_median": 0.01439304788630399,
+ "internal_amp_median": 0.03701230032837985,
+ "internal_amp_p90": 0.07852584116435349,
+ "share_amp_gt_5pct": 0.30652503793626706,
+ "share_amp_gt_8pct": 0.09307030854830552,
+ "by_len": {
+  "0-20": {
+   "segments": 1571,
+   "amp_median": 0.03139947431309273,
+   "share_amp_gt_5pct": 0.22151495862507956
+  },
+  "21-60": {
+   "segments": 371,
+   "amp_median": 0.05765539070004208,
+   "share_amp_gt_5pct": 0.633423180592992
+  },
+  "61-120": {
+   "segments": 33,
+   "amp_median": 0.06513282574724871,
+   "share_amp_gt_5pct": 0.6666666666666666
+  },
+  ">=121": {
+   "segments": 2,
+   "amp_median": 0.09993719512454369,
+   "share_amp_gt_5pct": 0.5
+  }
+ }
+}
