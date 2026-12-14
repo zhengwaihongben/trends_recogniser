@@ -59,9 +59,16 @@ def _label_path(entry) -> Path:
 def cmd_sample(args) -> int:
     cfg = dataio.load_config()
     entries = dataio.list_label_entries(cfg)
+    excluded: set[tuple[str, str, str]] = set()
+    if getattr(args, "exclude", None):
+        prev = json.loads(Path(args.exclude).read_text(encoding="utf-8"))
+        for w in prev["windows"]:
+            excluded.add((w["fund"], str(w["start"]), str(w["end"])))
     buckets: dict[str, list[tuple[str, object]]] = {"index": [], "stock": [], "fund": []}
     skipped = 0
     for e in entries:
+        if (e.fund, str(e.start), str(e.end)) in excluded:
+            continue
         try:
             nav = dataio.load_window_nav(e.fund, e.start, e.end, cfg)
         except Exception:  # noqa: BLE001
@@ -75,22 +82,28 @@ def cmd_sample(args) -> int:
         except Exception:  # noqa: BLE001
             cls = "fund"
         cls = cls if cls in buckets else "fund"
+        if getattr(args, "asset", None) and cls != args.asset:
+            continue
         buckets[cls].append((_stable_key(e), e))
 
+    n_per_class = int(getattr(args, "n", N_PER_CLASS))
     picked = []
     for cls, items in buckets.items():
         items.sort(key=lambda kv: kv[0])
-        n = min(N_PER_CLASS, len(items))
+        n = min(n_per_class, len(items))
         picked.extend((cls, e) for _, e in items[:n])
     picked.sort(key=lambda ce: (ce[0], ce[1].fund, str(ce[1].start)))
 
     INBOX_DIR.mkdir(parents=True, exist_ok=True)
-    LABELS_DIR.mkdir(parents=True, exist_ok=True)
+    labels_dir = Path(getattr(args, "labels_dir", None) or LABELS_DIR).resolve()
+    labels_dir.mkdir(parents=True, exist_ok=True)
+    inbox = Path(getattr(args, "inbox_dir", None) or INBOX_DIR).resolve()
+    inbox.mkdir(parents=True, exist_ok=True)
     manifest = []
     for cls, e in picked:
         nav = dataio.load_window_nav(e.fund, e.start, e.end, cfg)
         name = f"{e.fund}_{e.start.strftime('%Y%m%d')}_{e.end.strftime('%Y%m%d')}.csv"
-        blind = INBOX_DIR / name
+        blind = inbox / name
         out = nav[["nav"]].copy()
         out.index.name = "Date"
         out.reset_index().to_csv(blind, index=False, encoding="utf-8-sig")
@@ -105,23 +118,26 @@ def cmd_sample(args) -> int:
                 "gt_segments": int(len(gt)),
                 "gt_label_file": str(Path(e.path).relative_to(ROOT)),
                 "blind_nav_file": str(blind.relative_to(ROOT)),
-                "label_dir": str(LABELS_DIR.relative_to(ROOT)),
+                "label_dir": str(labels_dir.relative_to(ROOT)),
             }
         )
-    MANIFEST.write_text(
+    out_manifest = Path(getattr(args, "out_manifest", None) or MANIFEST)
+    out_manifest.parent.mkdir(parents=True, exist_ok=True)
+    out_manifest.write_text(
         json.dumps({"seed": SEED, "windows": manifest}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
     counts = {c: sum(1 for w in manifest if w["asset"] == c) for c in buckets}
     print(f"抽樣 {len(manifest)} 窗（{counts}），跳過 {skipped} 窗（<{MIN_DAYS} 日或讀不到）")
-    print(f"盲標檔：{INBOX_DIR.relative_to(ROOT)}；標注輸出：{LABELS_DIR.relative_to(ROOT)}")
+    print(f"盲標檔：{inbox.relative_to(ROOT)}；標注輸出：{labels_dir.relative_to(ROOT)}")
     return 0
 
 
-def _load_manifest() -> dict:
-    if not MANIFEST.exists():
-        raise SystemExit(f"找不到 {MANIFEST}，先跑 sample")
-    return json.loads(MANIFEST.read_text(encoding="utf-8"))
+def _load_manifest(path=None) -> dict:
+    p = Path(path) if path else MANIFEST
+    if not p.exists():
+        raise SystemExit(f"找不到 {p}，先跑 sample")
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 def _done(window: dict, labels_dir: Path = LABELS_DIR) -> bool:
@@ -134,12 +150,13 @@ def _filter(windows, asset: str | None):
 
 
 def cmd_list(args) -> int:
-    data = _load_manifest()
+    data = _load_manifest(getattr(args, "manifest", None))
     windows = _filter(data["windows"], getattr(args, "asset", None))
+    labels_dir = Path(getattr(args, "labels_dir", None) or LABELS_DIR)
     done = 0
     for w in windows:
-        mark = "✓" if _done(w) else "·"
-        done += _done(w)
+        mark = "✓" if _done(w, labels_dir) else "·"
+        done += _done(w, labels_dir)
         print(
             f"{mark} {w['asset']:<5} {w['fund']:<10} {w['start']}→{w['end']} "
             f"{w['days']:>4}日 GT {w['gt_segments']:>2}段"
@@ -149,9 +166,11 @@ def cmd_list(args) -> int:
 
 
 def cmd_launch(args) -> int:
-    data = _load_manifest()
+    data = _load_manifest(getattr(args, "manifest", None))
     windows = _filter(data["windows"], getattr(args, "asset", None))
-    pending = [w for w in windows if not _done(w)]
+    labels_dir = Path(getattr(args, "labels_dir", None) or LABELS_DIR)
+    labels_dir.mkdir(parents=True, exist_ok=True)
+    pending = [w for w in windows if not _done(w, labels_dir)]
     if not pending:
         print("全部窗已標完，跑 score")
         return 0
@@ -173,7 +192,7 @@ def cmd_launch(args) -> int:
                 "--source",
                 "blank",
                 "--label-dir",
-                str(LABELS_DIR),
+                str(labels_dir),
             ],
             cwd=str(ROOT),
             env=env,
@@ -181,7 +200,7 @@ def cmd_launch(args) -> int:
         if rc != 0:
             print(f"labeler 回傳 {rc}，中止", file=sys.stderr)
             return rc
-        if not _done(w):
+        if not _done(w, labels_dir):
             print("這一窗沒存檔（Ctrl+E 才算完成），中止。", file=sys.stderr)
             return 1
     print("全部完成，跑 score")
@@ -273,7 +292,7 @@ def _score_window(window: dict, tol_list, labels_dir: Path = LABELS_DIR) -> dict
 
 
 def cmd_score(args) -> int:
-    data = _load_manifest()
+    data = _load_manifest(getattr(args, "manifest", None))
     windows = data["windows"]
     labels_dir = Path(args.labels_dir)
     out_path = Path(args.out)
@@ -347,7 +366,7 @@ def _pair_metrics(window: dict, dir_a: Path, dir_b: Path, tol_list) -> dict | No
 
 
 def cmd_compare(args) -> int:
-    data = _load_manifest()
+    data = _load_manifest(getattr(args, "manifest", None))
     dir_a, dir_b = Path(args.a), Path(args.b)
     tol_list = [0, 1, 2, 3, 5]
     rows = [r for r in (_pair_metrics(w, dir_a, dir_b, tol_list) for w in data["windows"]) if r]
@@ -377,14 +396,27 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="GT 上限抽樣（盲標 → 段界 F1 天花板）")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("sample", help="抽 N 窗並寫盲標檔")
+    p_sample = sub.choices["sample"]
+    p_sample.add_argument("--n", type=int, default=N_PER_CLASS, help="每類抽幾窗（預設 10）")
+    p_sample.add_argument("--asset", choices=["index", "stock", "fund"], help="只抽某類資產")
+    p_sample.add_argument("--exclude", default="", help="排除某個 manifest 已有的 (fund,start,end)")
+    p_sample.add_argument("--out-manifest", default=str(MANIFEST), help="manifest 輸出路徑")
+    p_sample.add_argument("--inbox-dir", default=str(INBOX_DIR), help="盲標檔輸出目錄")
+    p_sample.add_argument("--labels-dir", default=str(LABELS_DIR), help="記錄在 manifest 的標注目錄")
     p_list = sub.add_parser("list", help="列出進度")
     p_list.add_argument("--asset", choices=["index", "stock", "fund"], help="只看某類資產")
+    p_list.add_argument("--manifest", default=str(MANIFEST), help="manifest 路徑")
+    p_list.add_argument("--labels-dir", default=str(LABELS_DIR), help="標注目錄")
     p_launch = sub.add_parser("launch", help="逐窗開 labeler 盲標")
     p_launch.add_argument("--asset", choices=["index", "stock", "fund"], help="只開某類資產")
+    p_launch.add_argument("--manifest", default=str(MANIFEST), help="manifest 路徑")
+    p_launch.add_argument("--labels-dir", default=str(LABELS_DIR), help="標注輸出目錄")
     p_score = sub.add_parser("score", help="算天花板（預設 vs GT）並寫 JSON")
+    p_score.add_argument("--manifest", default=str(MANIFEST), help="manifest 路徑")
     p_score.add_argument("--labels-dir", default=str(LABELS_DIR), help="要比對的標注目錄（預設使用者盲標）")
     p_score.add_argument("--out", default=str(RESULTS), help="輸出 JSON 路徑")
     p_cmp = sub.add_parser("compare", help="任兩個標注目錄的段界一致性（例如 你 vs AI）")
+    p_cmp.add_argument("--manifest", default=str(MANIFEST), help="manifest 路徑")
     p_cmp.add_argument("--a", default=str(LABELS_DIR), help="目錄 A")
     p_cmp.add_argument("--b", default=str(AI_LABELS_DIR), help="目錄 B")
     p_cmp.add_argument("--out", default="", help="輸出 JSON 路徑（可省略）")
