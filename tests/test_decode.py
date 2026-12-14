@@ -781,6 +781,24 @@ def test_decode_merge_short_switch():
     assert min(spans_off) < 5, off
 
 
+@check("boundary_weight=0 完全忽略 boundary_probs（含 refine）")
+def _zero_weight_ignores_boundary() -> None:
+    n = 80
+    idx = _index(n)
+    rng = np.random.default_rng(5)
+    probs = rng.random((n, 3))
+    probs /= probs.sum(axis=1, keepdims=True)
+    bp = 0.001 + rng.random(n - 1) * 0.02
+    bp[[19, 38, 57]] = [0.35, 0.5, 0.8]
+    cfg = {"scale": {"main": {"min_len": 10}},
+           "decode": {"boundary_weight": 0.0, "boundary_norm": "percentile",
+                      "refine_band": 6, "refine_score": "raw"}}
+    off = {**cfg, "decode": {**cfg["decode"], "refine_band": 0}}
+    plain = decode_segments(probs, idx, off, None)
+    assert decode_segments(probs, idx, cfg, None) == plain
+    assert decode_segments(probs, idx, cfg, bp) == plain
+
+
 def main() -> int:
     passed = 0
     failed = []

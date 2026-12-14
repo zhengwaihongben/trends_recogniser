@@ -1,5 +1,10 @@
 # 「現行部署」vs「新權重 + dir_only」比較（2026-12-14，未部署任何改動）
 
+> **2026-12-14 決定**：使用者選 **B（只改解碼為 dir_only、保留舊權重）**，已把
+> `config.toml [decode].boundary_weight` 設為 `0.0`（`decode_segments` weight=0 時
+> 完全忽略 boundary_probs 含 refine；`predict_logic.default_boundary_weight` 缺省改 0.0）。
+> 新權重 `data/.tmp/rules_asset_seed*` 未部署。下方表格為決定前的對照。
+
 資料均為**規則修正後的新 GT**（206 窗）。兩種權重：
 
 - **舊權重**：目前部署的 `artifacts/stage2_causal_seed{0,1,2}_params.npz`（3 seeds 機率平均）。

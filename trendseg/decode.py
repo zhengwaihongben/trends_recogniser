@@ -746,7 +746,9 @@ def decode_segments(
     penalty = _switch_penalty(cfg) + _seg_prior(cfg, total)
     range_bonus = _range_stay_bonus(cfg)
     weight = _boundary_weight(cfg)
-    bp = normalize_boundary_probs(boundary_probs, cfg)
+    # weight==0 是完全忽略 boundary_probs（不只 DP 邊界項歸零，也不做 refine），
+    # 這樣 config 的 dir_only 才與評估腳本 boundary_probs=None 的真 dir_only 等價。
+    bp = None if weight == 0.0 else normalize_boundary_probs(boundary_probs, cfg)
     cum_b, aw, right_adj = _boundary_terms(bp, total, weight)
     positions = _solve_dp(logp, min_len, penalty, range_bonus, cum_b, aw, right_adj)
 
@@ -823,7 +825,7 @@ def segment_cost(
     penalty = _switch_penalty(cfg) + _seg_prior(cfg, total)
     range_bonus = _range_stay_bonus(cfg)
     weight = _boundary_weight(cfg)
-    bp = normalize_boundary_probs(boundary_probs, cfg)
+    bp = None if weight == 0.0 else normalize_boundary_probs(boundary_probs, cfg)
     cum_b, aw, right_adj = _boundary_terms(bp, total, weight)
 
     if not segs:

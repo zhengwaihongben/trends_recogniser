@@ -91,7 +91,7 @@ switch_penalty = 0.0
 seg_prior_weight = 0.0       # 段數先驗權重（2026-12-13 新增）：每換一段扣 w*log((T+1)/μ)，μ = prior_segments_per_100*T/100。0＝關閉（與舊行為逐位相同）；1≈Poisson 段密度後驗。診斷：test 段數比 pred/gold 約 0.85（偏少段、stock recall 只有 0.50），這個旋鈕把「每段成本」從常數改成隨窗長與目標密度縮放
 prior_segments_per_100 = 4.33 # 段數先驗的目標密度（段/100 交易日），取自 train gold：2,236 段 / 51,631 交易日 = 4.331（2026-12-09）
 range_stay_bonus = 0.0       # range 每多待一天的加分；decode.py 已讀取，保留為未來旋鈕（預設 0.0 = 關閉）
-boundary_weight = 0.05       # 2026-12-09 邊界頭修好後掃描（low 60/70/80 × bw 0.03–0.10 × band 0/2/3/4，3 種子）：low=70、0.05、band=4 在 test/dev 同時最好（test F1 0.653、MAE 1.85、±1 66%、段數比 1.10；dev F1 0.647、MAE 1.71）；再把 refine 改成 raw 分數（下一行）後 test = F1 0.651、配對 MAE 1.726、±1 0.695，dev = F1 0.653、MAE 1.589；run_stage2 的 w1/w05 仍固定 0.5/1.0 以維持歷史可比
+boundary_weight = 0.0        # 2026-12-14 改 dir_only（選 B：保留部署權重、只改解碼）。weight=0 完全忽略 boundary_probs（含 refine）。同新 GT、asset 切分：dev 0.6264→0.6520、test 0.6835→0.6804、stock 盲標 10 窗 F1@5 0.6573→0.6967；代價 index test 0.755→0.710。舊值 0.05 見 docs/deploy_dir_only_compare.md（2026-12-09 掃描：low=70/0.05/band=4 在 test/dev 最好）；GUI 仍可手動調權重，細分模式強制 ≥0.08
 boundary_norm = "percentile" # "none"（原始機率，舊行為）/"percentile"（逐窗 q_low~q_high 線性映射到 0~1）；修好邊界頭後機率排序可信但絕對值偏小，需要這層才讓 boundary_weight 真正影響切點
 boundary_norm_low = 70       # 逐窗分位數下限（低於此 → 0）；70 比 60 更乾淨（少切一點、誤差更小）
 boundary_norm_high = 95      # 逐窗分位數上限（高於此 → 1）；70/95 讓只有最突出的 5% edge 吃滿分，避免過切

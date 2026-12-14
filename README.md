@@ -274,7 +274,7 @@ python -X utf8 scripts\fetch_stock.py --list-record
 
 - **輸入相同**：`build_dataset()` 產出 **2,715 個樣本 × 200 日 × 8 個特徵**（183 個可切出 200 日樣本的窗、84 檔；標注檔共 184 窗，`018147_20230317_20231205` 不足 200 日不進資料集）。8 個特徵全部只用當天以前的資訊：`log_nav_z`、`ret_z`、`ret5_z`、`std20`、`std60`、`ma20_gap`、`ma60_gap`、`dd60`。
 - **切分相同**：以「標的」為單位分組（不是按樣本），test 8 檔／25 窗／769 段、dev 4 檔／12 窗／306 段、train 72 檔／147 窗／4221 段。上面這組數字是 `[split].mode = "md5"`（預設、歷史可比）；改成 `"asset"` 會按 index／stock／fund 三池各自切，保證 test 與 dev 都有個股，個股才第一次有真正的測試覆蓋（`scripts/report_by_asset.py` 按類別彙總，`run_stage1/run_stage2 --split-mode asset` 可覆寫）。
-- **輸出相同**：兩個模型都輸出「逐日方向機率（3 類）＋逐日邊界機率（1 條 edge）」，交給同一支 `decode_segments()` 動態規劃解碼（`[decode]`：percentile q70/q95、`boundary_weight=0.05`、`refine_band=4`、`merge_short_span=2`、`seg_prior_weight=0.0`）。
+- **輸出相同**：兩個模型都輸出「逐日方向機率（3 類）＋逐日邊界機率（1 條 edge）」，交給同一支 `decode_segments()` 動態規劃解碼（`[decode]`：percentile q70/q95、`boundary_weight=0.0`（2026-12-14 起 dir_only）、`refine_band=4`、`merge_short_span=2`、`seg_prior_weight=0.0`）。
 - 因此兩者分數的差距反映的是**模型本身**，不是解碼或後處理不同。
 
 ### 5.2 Stage 1：梯度提升樹（GBDT）
@@ -476,6 +476,12 @@ GT v7 已清掉相鄰同向段與 range 過寬，但**未逐段重看 2,592 個�
    （asset 切分，未部署）：w05 test micro 0.6329→**0.6251**、dev 0.5673→0.5769；
    `dir_only` test 0.6707→**0.6840**。stock 盲標 10 窗三向：人工 vs GT 0.774、模型 vs GT
    0.624→**0.594**（模型段數比 0.67→0.63）。詳見 `docs/gt_rules_apply.md`。
+9. **部署解碼改 dir_only（2026-12-14，選項 B）**：`config.toml [decode].boundary_weight`
+   0.05→**0.0**，部署權重不變（`artifacts/stage2_causal_seed*`）；`decode_segments` 在
+   weight=0 時完全忽略 boundary_probs（含 refine），與評估的 dir_only 等價。
+   同新 GT、asset 切分：test 0.6835→**0.6804**、dev 0.6264→**0.6520**、stock 盲標 10 窗
+   F1@5 0.6573→**0.6967**；代價 index test 0.755→0.710。GUI 仍可手動調權重，
+   「細分」模式仍強制 boundary_weight ≥ 0.08。詳見 `docs/deploy_dir_only_compare.md`。
 
 ### 驗收標準（暫定）
 
