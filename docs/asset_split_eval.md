@@ -154,3 +154,42 @@ stock-only 沒有見過指數與基金，index 由 0.609 掉到 0.545——**專
    預期不划算。
 4. 港股標注若要做：`navsource` 需接受 `HK\d{5}`（`stockfetch` 已支援 `00700`），
    `dataio` 檔名規則與 `assets.asset_class` 也要同步。
+
+## 8. 2026-12-14 補標 16 窗後重訓（asset 切分）
+
+補標內容：`docs/stock_label_plan.md` 批次 A 12 窗＋批次 B 4 窗，**16 窗全部落在
+train**（逐窗核對過，沒有污染 test）。`data/labelled` 206 窗（stock 48 窗，train 39）。
+
+重訓 3 seeds（`--split-mode asset`），同一切分下「舊權重 vs 新權重」對照：
+
+| test（dir_boundary_w05） | 舊權重 | 補標重訓 | 差 |
+|---|---|---|---|
+| 全部 micro | 0.6217 | **0.6329** | **+0.0112** |
+| stock（5 窗／4 檔） | 0.6710 | **0.6826** | +0.0116 |
+| fund（11 窗） | 0.5573 | 0.5688 | +0.0115 |
+| index（10 窗） | 0.6667 | 0.6780 | +0.0113 |
+| dir_only 全部 | 0.6770 | 0.6707 | −0.0063 |
+| dev（w05） | 0.5841 | 0.5673 | −0.0168 |
+
+讀法：
+
+- 增益是**全面**的（stock/fund/index 同幅 +0.011），不是只拉某類；但幅度小，
+  3 seeds 之間的 seed 變異本來就 ±0.015，**還在雜訊邊緣**。
+- `dir_only` 反而下降、dev 下降（dev 只有 3 個 fund 窗＋4 個 stock 窗，樣本太小）。
+- 這一輪 stock test 從 4 檔變 4 檔但窗數 5（`002415`/`600276` 因新個股入池被
+  md5 重排到 test），**絕對值和 §5 的 0.597 不可直接比**；可比的是同一 eval set
+  上「舊 vs 新」。
+- 結論：補標方向正確但邊際報酬遞減（+0.011／16 窗）；要到 +0.05 等級需要
+  ~2 倍資料量或改 GT 定義。下一步建議：先做 `docs/stock_label_plan.md` 批次 C
+  盲標上限（量 GT 可靠度），再決定是否續補 20+ 窗。
+
+重現：
+
+```bash
+for s in 0,1,2: python scripts/run_stage2.py --split-mode asset --seed %s \
+    --out data/.tmp/stock_asset_results.json --model-out data/.tmp/stock_asset_seed%s_params.npz \
+    --skip-train-eval --i-know-this-trains
+python scripts/eval_ensemble.py --split-mode asset \
+    --params data/.tmp/stock_asset_seed{0,1,2}_params.npz --out data/.tmp/new_asset_ensemble.json
+```
+
