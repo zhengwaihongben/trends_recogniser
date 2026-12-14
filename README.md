@@ -376,6 +376,12 @@ X (B,200,8)
 （`docs/decode_calibration_2026-12-13.md`）。一致結論：現有 8 個形狀特徵已飽和，
 瓶頸在監督訊號與人工邊界定義，不在模型容量或 loss 形狀。
 
+**誤差來源（2026-12-14 擴充）**：`scripts/eval_error_analysis.py` 現在另報帶號偏移、漏切反轉深度、
+range/trend 標籤混淆、分資產與分波動。結論與原始 `docs/error_analysis.md` 互補：
+test 的 FN 有 83% 對應 <5% 反轉（GT 粒度細，不是漏掉大轉折）；FP/FN 距離 ≥6 日佔 74–87%（整段多切/少切，
+不是邊界抖動）；22.9% 的配對切點標籤不同且幾乎全是 range↔up/down（`up->down` 只 1 對），
+即主瓶頸是 range 判定而非切點定位。明細見 [`docs/error_analysis_2026-12-14.md`](docs/error_analysis_2026-12-14.md)。
+
 **一句話總結**：GBDT 是快、可解釋、但會過切的下限對照；膨脹卷積網路把 test F1 由 0.58 推到 0.62–0.64；3 個種子平均的價值不在拉高 F1，而在把邊界位置與 dev 表現變穩。
 
 介面、`config.toml` 各鍵、逐日標籤與資料集契約見 [`docs/ml_training_architecture.md`](docs/ml_training_architecture.md)。
