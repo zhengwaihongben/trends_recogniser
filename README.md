@@ -438,7 +438,8 @@ warn 分布 `short_advice` 2,592（5–19 日短段，僅提示）、`too_many` 
 所有批次修改都留 `<檔名>.csv.<kind>bak`（已進 `.gitignore`），回滾＝把 `.bak` 複製回去。
 
 **股票補標計畫**：`docs/stock_label_plan.md`（批次 A 12 個現成 train 窗口、批次 C 盲標上限 10 窗、
-重訓與驗收門檻）。
+重訓與驗收門檻）。批次 C 的 10 窗已標完並完成三向比較：`docs/stock_ceiling_results.md`
+（同窗天花板 0.772@5、模型 0.624@5、模型段數比 0.67）。
 
 **已知資料品質問題**：全語料 `source=model` 共 **35 段**（候選草稿直接沿用、未逐段確認）；
 GT v7 已清掉相鄰同向段與 range 過寬，但**未逐段重看 2,592 個短段**（`short_advice` 只提示）。
