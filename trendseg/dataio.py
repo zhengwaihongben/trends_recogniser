@@ -810,8 +810,18 @@ def post_label_retire(
 # 設定與目錄
 # --------------------------------------------------------------------------- #
 def load_config(path: Path | str | None = None) -> dict:
-    """讀取 config.toml。找不到時回傳空 dict（呼叫端應自行提供預設值）。"""
-    p = Path(path) if path is not None else CONFIG_PATH
+    """讀取 config.toml。找不到時回傳空 dict（呼叫端應自行提供預設值）。
+
+    未給 `path` 時，環境變數 `TRENDSEG_CONFIG` 可指向替代設定檔（實驗用：
+    例如把 `[data].label_dir` 指到一份「規則化後的 GT 副本」）；未設定則用
+    專案根目錄的 `config.toml`。
+    """
+    if path is not None:
+        p = Path(path)
+    else:
+        p = Path(os.environ.get("TRENDSEG_CONFIG") or CONFIG_PATH)
+        if not p.is_absolute():
+            p = PROJECT_ROOT / p
     if not p.exists():
         return {}
     with open(p, "rb") as fh:

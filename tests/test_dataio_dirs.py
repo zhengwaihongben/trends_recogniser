@@ -820,6 +820,25 @@ def main() -> int:
     check(not list(exdev_dst.glob("*.part")), "EXDEV 回退殘留 .part 半成品")
     print("[14] retire_raw EXDEV fallback")
 
+    # 15. TRENDSEG_CONFIG 覆寫（實驗用替代 config；未設定時行為不變）
+    with tempfile.TemporaryDirectory() as td:
+        alt = Path(td) / "alt.toml"
+        alt.write_text('[data]\nlabel_dir = "data/.tmp/X"\n', encoding="utf-8")
+        old = os.environ.get("TRENDSEG_CONFIG")
+        os.environ["TRENDSEG_CONFIG"] = str(alt)
+        try:
+            cfg_alt = dataio.load_config()
+        finally:
+            if old is None:
+                os.environ.pop("TRENDSEG_CONFIG", None)
+            else:
+                os.environ["TRENDSEG_CONFIG"] = old
+        check(cfg_alt.get("data", {}).get("label_dir") == "data/.tmp/X",
+              "TRENDSEG_CONFIG 未生效")
+        check(dataio.load_config().get("data", {}).get("label_dir") != "data/.tmp/X",
+              "未設 TRENDSEG_CONFIG 時不應讀到替代檔")
+    print("[15] TRENDSEG_CONFIG override")
+
     print(f"PASS: {CHECKS} checks")
     return 0
 
