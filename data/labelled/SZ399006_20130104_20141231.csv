@@ -1,6 +1,8 @@
 ﻿fund,start_date,end_date,label,scale,source,note
 SZ399006,2013-01-04,2013-03-06,up,main,human_edited,
-SZ399006,2013-03-07,2013-04-12,range,main,human_edited,
+SZ399006,2013-03-07,2013-03-13,down,main,human_edited,
+SZ399006,2013-03-14,2013-03-27,up,main,human_edited,
+SZ399006,2013-03-28,2013-04-12,down,main,human_edited,
 SZ399006,2013-04-15,2013-05-24,up,main,human_edited,
 SZ399006,2013-05-27,2013-06-21,down,main,human_edited,
 SZ399006,2013-06-24,2013-07-24,up,main,human_edited,

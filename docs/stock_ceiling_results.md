@@ -1,5 +1,10 @@
 # 股票盲標上限（2026-12-14，10 窗，三向比較）
 
+> **後續（2026-12-14）**：GT 套用粒度規則自動修正（227 條）後，同 10 窗重算三向比較：
+> 人工 vs GT 0.772→**0.774**、模型 vs GT 0.624→**0.594**、段數比 0.669→0.631（舊模型
+> 為部署權重；新模型為規則修正後重訓、未部署的 3 seeds）。數字見
+> `docs/gt_rules_apply.md`，本檔保留為修正前結果。
+
 協議同 `docs/gt_ceiling_protocol.md`：2 年期窗、盲標（`--raw` + `--source blank`，
 輸出在 `data/.tmp/stock_ceiling/labels/`，不碰 `data/labelled/`）。10 窗由
 `scripts/gt_ceiling.py sample --asset stock` 抽出，已排除本輪剛補標的 16 個 train 窗。

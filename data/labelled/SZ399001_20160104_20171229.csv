@@ -1,5 +1,7 @@
 ﻿fund,start_date,end_date,label,scale,source,note
-SZ399001,2016-01-04,2016-01-27,down,main,human_edited,
+SZ399001,2016-01-04,2016-01-13,down,main,human_edited,
+SZ399001,2016-01-14,2016-01-19,range,main,human_edited,
+SZ399001,2016-01-20,2016-01-27,down,main,human_edited,
 SZ399001,2016-01-28,2016-02-22,up,main,human_edited,
 SZ399001,2016-02-23,2016-02-29,down,main,human_edited,
 SZ399001,2016-03-01,2016-04-14,up,main,human_edited,

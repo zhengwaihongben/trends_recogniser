@@ -1,5 +1,7 @@
 ﻿fund,start_date,end_date,label,scale,source,note
-050025,2022-03-01,2022-06-01,range,main,human_edited,
+050025,2022-03-01,2022-03-29,up,main,human_edited,
+050025,2022-03-30,2022-05-24,down,main,human_edited,
+050025,2022-05-25,2022-06-01,up,main,human_edited,
 050025,2022-06-02,2022-06-17,down,main,human_edited,
 050025,2022-06-20,2022-07-11,range,main,human_edited,
 050025,2022-07-12,2022-08-16,up,main,human_edited,

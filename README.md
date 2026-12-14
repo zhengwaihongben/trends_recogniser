@@ -433,9 +433,11 @@ warn 分布 `short_advice` 2,592（5–19 日短段，僅提示）、`too_many` 
 | `scripts/gt_flipflop_plan.py` + `gt_apply_merges.py` | 偵測並合併相鄰同向段 |
 | `scripts/gt_range_wide_plan.py` / `gt_range_relabel.py` | range 過寬段重標 up/down |
 | `scripts/gt_split_plan.py` | 「超大振幅 up/down」拆段的建議（僅建議，未自動套用） |
+| `scripts/gt_rules_audit.py` + `scripts/gt_rules_apply.py` | GT 粒度規則稽核（R1–R6）與自動修正（`--apply` 備份後寫回、`--restore` 還原；2026-12-14 套用 227 條 auto、迭代到 0 auto，見 `docs/gt_rules_apply.md`） |
 | `scripts/build_train_manifest.py` | 重建 `docs/train_manifest.json`（訓練切分指紋） |
 
 所有批次修改都留 `<檔名>.csv.<kind>bak`（已進 `.gitignore`），回滾＝把 `.bak` 複製回去。
+2026-12-14 規則自動修正的備份在 `data/.tmp/gt_rules_backup_<UTC>/`（`--restore` 還原）。
 
 **股票補標計畫**：`docs/stock_label_plan.md`（批次 A 12 個現成 train 窗口、批次 C 盲標上限 10 窗、
 重訓與驗收門檻）。批次 C 的 10 窗已標完並完成三向比較：`docs/stock_ceiling_results.md`
@@ -468,6 +470,12 @@ GT v7 已清掉相鄰同向段與 range 過寬，但**未逐段重看 2,592 個�
    0.565–0.622 全在指數區間內，見 `docs/asset_split_eval.md`。
    對照實驗 `--train-asset stock`（只用個股訓練、同一 test）stock F1 0.600 vs
    統一 0.597（種子變異內），index 卻掉到 0.545——**結論維持統一模型**。
+8. **GT 規則自動修正已套用（2026-12-14）**：`scripts/gt_rules_apply.py` 套用 227 條 auto
+   findings（186 split→24 relabel→15 merge，迭代至 0 auto），語料 206 窗／6,851 段、
+   驗證 0 error；剩 258 條需人工（R4 251／R3 7／R5 1／R6 2）。規則修正後重訓 3 seeds
+   （asset 切分，未部署）：w05 test micro 0.6329→**0.6251**、dev 0.5673→0.5769；
+   `dir_only` test 0.6707→**0.6840**。stock 盲標 10 窗三向：人工 vs GT 0.774、模型 vs GT
+   0.624→**0.594**（模型段數比 0.67→0.63）。詳見 `docs/gt_rules_apply.md`。
 
 ### 驗收標準（暫定）
 

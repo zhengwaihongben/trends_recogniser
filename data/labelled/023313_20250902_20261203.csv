@@ -1,5 +1,8 @@
 ﻿fund,start_date,end_date,label,scale,source,note
-023313,2025-09-02,2025-11-21,range,main,human_edited,
+023313,2025-09-02,2025-09-29,up,main,human_edited,
+023313,2025-09-30,2025-10-17,down,main,human_edited,
+023313,2025-10-20,2025-10-29,up,main,human_edited,
+023313,2025-10-30,2025-11-21,down,main,human_edited,
 023313,2025-11-24,2026-01-16,up,main,human_edited,
 023313,2026-01-19,2026-02-06,down,main,human_edited,
 023313,2026-02-09,2026-02-26,up,main,human_edited,
@@ -17,4 +20,6 @@
 023313,2026-08-28,2026-09-15,down,main,human_edited,
 023313,2026-09-16,2026-09-22,up,main,human_edited,
 023313,2026-09-23,2026-11-03,down,main,human_edited,
-023313,2026-11-04,2026-12-03,range,main,model,
+023313,2026-11-04,2026-11-11,up,main,human_edited,
+023313,2026-11-12,2026-11-26,down,main,human_edited,
+023313,2026-11-27,2026-12-03,up,main,model,

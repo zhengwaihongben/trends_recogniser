@@ -1,5 +1,6 @@
 ﻿fund,start_date,end_date,label,scale,source,note
-000596,2015-01-05,2015-02-06,range,main,human_edited,
+000596,2015-01-05,2015-01-27,up,main,human_edited,
+000596,2015-01-28,2015-02-06,down,main,human_edited,
 000596,2015-02-09,2015-06-02,up,main,human_edited,
 000596,2015-06-03,2015-07-08,down,main,human_edited,
 000596,2015-07-09,2015-07-24,up,main,human_edited,
@@ -9,7 +10,9 @@
 000596,2015-09-16,2015-10-27,up,main,human_edited,
 000596,2015-10-28,2015-11-03,down,main,human_edited,
 000596,2015-11-04,2015-11-19,up,main,human_edited,
-000596,2015-11-20,2016-01-13,down,main,human_edited,
+000596,2015-11-20,2015-12-11,down,main,human_edited,
+000596,2015-12-14,2015-12-22,up,main,human_edited,
+000596,2015-12-23,2016-01-13,down,main,human_edited,
 000596,2016-01-14,2016-01-20,up,main,human_edited,
 000596,2016-01-21,2016-02-01,down,main,human_edited,
 000596,2016-02-02,2016-02-24,up,main,human_edited,

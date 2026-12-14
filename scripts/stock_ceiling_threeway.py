@@ -53,12 +53,15 @@ def main(argv=None) -> int:
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--labels-dir", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--params", nargs="+", default=None,
+                    help="權重 npz 清單（預設用部署的 artifacts/stage2_causal_seed{0,1,2}）")
     args = ap.parse_args(argv)
 
     cfg = dataio.load_config()
     manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
     labels_dir = Path(args.labels_dir)
-    plist = [load_params(p) for p in PARAMS]
+    params_paths = [Path(p) for p in args.params] if args.params else PARAMS
+    plist = [load_params(p) for p in params_paths]
     rows = []
     for w in manifest["windows"]:
         nav = dataio.load_window_nav(w["fund"], w["start"], w["end"], cfg)

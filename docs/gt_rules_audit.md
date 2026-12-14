@@ -1,5 +1,9 @@
 # GT 粒度規則稽核（唯讀）
 
+> **2026-12-14 後續**：這份稽核的 227 條 auto findings 已由 `scripts/gt_rules_apply.py`
+> 套用（迭代到 auto=0），套用後狀態見 `docs/gt_rules_audit_after.md`（258 findings、
+> auto 0）與 `docs/gt_rules_apply.md`（流程、備份、重訓評估）。本檔保留為套用前快照。
+
 生成：2026-12-14T20:20:28｜窗口 206（無 NAV 跳過 0）｜有違反的窗口 139
 
 ## 規則與門檻

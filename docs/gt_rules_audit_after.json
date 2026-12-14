@@ -1,0 +1,4693 @@
+{
+ "date": "2026-12-14T20:32:19",
+ "rules": {
+  "min_len": 5,
+  "range_tol": 0.05,
+  "min_move": 0.02,
+  "reversal_tol": 0.05,
+  "max_days": 180,
+  "flip_flop": true
+ },
+ "thresholds": {
+  "min_len": 5,
+  "range_tol_log": 0.05,
+  "min_move_log": 0.02,
+  "reversal_tol_log": 0.05,
+  "max_segment_days": 180
+ },
+ "summary": {
+  "findings": 258,
+  "auto_fixable": 0,
+  "needs_human": 258,
+  "by_rule": {
+   "R1_endpoint": 0,
+   "R2_min_len": 0,
+   "R3_range_width": 7,
+   "R4_reversal": 251,
+   "R5_length_cap": 1,
+   "R6_flip_flop": 2
+  },
+  "auto_by_rule": {
+   "R1_endpoint": 0,
+   "R2_min_len": 0,
+   "R3_range_width": 0,
+   "R4_reversal": 0,
+   "R5_length_cap": 0,
+   "R6_flip_flop": 0
+  }
+ },
+ "windows": 206,
+ "windows_with_findings": 94,
+ "skipped": [],
+ "findings": [
+  {
+   "fund": "000001",
+   "window": "000001_20100104_20121231.csv",
+   "row": 16,
+   "label": "range",
+   "start": "2010-05-10",
+   "end": "2010-05-14",
+   "days": 5,
+   "source": "human_edited",
+   "move_pct": -0.45,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000001",
+   "window": "000001_20150105_20171229.csv",
+   "row": 17,
+   "label": "down",
+   "start": "2015-06-24",
+   "end": "2015-07-03",
+   "days": 8,
+   "source": "human",
+   "move_pct": -14.44,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000001",
+   "window": "000001_20150105_20171229.csv",
+   "row": 18,
+   "label": "range",
+   "start": "2015-07-06",
+   "end": "2015-07-09",
+   "days": 4,
+   "source": "human_edited",
+   "move_pct": 2.68,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000002",
+   "window": "000002_20150105_20171229.csv",
+   "row": 13,
+   "label": "up",
+   "start": "2015-05-07",
+   "end": "2015-06-08",
+   "days": 23,
+   "source": "human_edited",
+   "move_pct": 15.51,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000002",
+   "window": "000002_20150105_20171229.csv",
+   "row": 15,
+   "label": "range",
+   "start": "2015-06-23",
+   "end": "2015-06-30",
+   "days": 6,
+   "source": "human_edited",
+   "move_pct": 1.61,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000002",
+   "window": "000002_20150105_20171229.csv",
+   "row": 29,
+   "label": "up",
+   "start": "2016-08-01",
+   "end": "2016-08-16",
+   "days": 12,
+   "source": "human_edited",
+   "move_pct": 42.74,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000002",
+   "window": "000002_20150105_20171229.csv",
+   "row": 31,
+   "label": "range",
+   "start": "2016-08-29",
+   "end": "2016-09-13",
+   "days": 12,
+   "source": "human_edited",
+   "move_pct": 2.62,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000057",
+   "window": "000057_20150105_20170630.csv",
+   "row": 15,
+   "label": "down",
+   "start": "2015-08-17",
+   "end": "2015-09-07",
+   "days": 14,
+   "source": "human_edited",
+   "move_pct": -29.56,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000057",
+   "window": "000057_20150105_20170630.csv",
+   "row": 17,
+   "label": "up",
+   "start": "2015-09-25",
+   "end": "2015-10-27",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": 17.18,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000057",
+   "window": "000057_20150105_20170630.csv",
+   "row": 24,
+   "label": "down",
+   "start": "2015-12-23",
+   "end": "2016-01-26",
+   "days": 24,
+   "source": "human_edited",
+   "move_pct": -25.21,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000127",
+   "window": "000127_20150105_20170630.csv",
+   "row": 4,
+   "label": "up",
+   "start": "2015-03-12",
+   "end": "2015-04-13",
+   "days": 22,
+   "source": "human_edited",
+   "move_pct": 25.67,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000127",
+   "window": "000127_20150105_20170630.csv",
+   "row": 6,
+   "label": "up",
+   "start": "2015-04-21",
+   "end": "2015-06-03",
+   "days": 31,
+   "source": "human_edited",
+   "move_pct": 30.82,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000127",
+   "window": "000127_20150105_20170630.csv",
+   "row": 22,
+   "label": "down",
+   "start": "2015-12-30",
+   "end": "2016-01-27",
+   "days": 20,
+   "source": "human_edited",
+   "move_pct": -29.67,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000166",
+   "window": "000166_20150105_20170630.csv",
+   "row": 5,
+   "label": "range",
+   "start": "2015-08-18",
+   "end": "2017-06-30",
+   "days": 455,
+   "source": "human_edited",
+   "move_pct": 1.28,
+   "turns": 0,
+   "rules": [
+    "R5_length_cap"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "段內無 5% 轉折可切，需人工定切點"
+  },
+  {
+   "fund": "000216",
+   "window": "000216_20260105_20261204.csv",
+   "row": 3,
+   "label": "down",
+   "start": "2026-01-30",
+   "end": "2026-02-05",
+   "days": 5,
+   "source": "human_edited",
+   "move_pct": -5.14,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000220",
+   "window": "000220_20150105_20170630.csv",
+   "row": 8,
+   "label": "down",
+   "start": "2015-08-18",
+   "end": "2015-09-15",
+   "days": 19,
+   "source": "human",
+   "move_pct": -28.18,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000220",
+   "window": "000220_20150105_20170630.csv",
+   "row": 9,
+   "label": "up",
+   "start": "2015-09-16",
+   "end": "2015-10-27",
+   "days": 25,
+   "source": "human_edited",
+   "move_pct": 25.52,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000522",
+   "window": "000522_20150105_20170630.csv",
+   "row": 12,
+   "label": "down",
+   "start": "2015-08-11",
+   "end": "2015-09-14",
+   "days": 23,
+   "source": "human_edited",
+   "move_pct": -25.89,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000596",
+   "window": "000596_20150105_20170630.csv",
+   "row": 3,
+   "label": "up",
+   "start": "2015-02-09",
+   "end": "2015-06-02",
+   "days": 75,
+   "source": "human_edited",
+   "move_pct": 74.37,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000596",
+   "window": "000596_20150105_20170630.csv",
+   "row": 4,
+   "label": "down",
+   "start": "2015-06-03",
+   "end": "2015-07-08",
+   "days": 25,
+   "source": "human_edited",
+   "move_pct": -67.37,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000596",
+   "window": "000596_20150105_20170630.csv",
+   "row": 6,
+   "label": "down",
+   "start": "2015-07-27",
+   "end": "2015-08-03",
+   "days": 6,
+   "source": "human_edited",
+   "move_pct": -7.91,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000596",
+   "window": "000596_20150105_20170630.csv",
+   "row": 8,
+   "label": "down",
+   "start": "2015-08-14",
+   "end": "2015-09-15",
+   "days": 21,
+   "source": "human_edited",
+   "move_pct": -53.45,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000596",
+   "window": "000596_20150105_20170630.csv",
+   "row": 9,
+   "label": "up",
+   "start": "2015-09-16",
+   "end": "2015-10-27",
+   "days": 25,
+   "source": "human_edited",
+   "move_pct": 29.42,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000596",
+   "window": "000596_20150105_20170630.csv",
+   "row": 18,
+   "label": "range",
+   "start": "2016-02-25",
+   "end": "2016-03-10",
+   "days": 11,
+   "source": "human_edited",
+   "move_pct": -3.81,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000698",
+   "window": "000698_20150901_20180228.csv",
+   "row": 1,
+   "label": "range",
+   "start": "2015-09-01",
+   "end": "2015-09-14",
+   "days": 8,
+   "source": "human_edited",
+   "move_pct": 1.31,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000698",
+   "window": "000698_20150901_20180228.csv",
+   "row": 12,
+   "label": "down",
+   "start": "2016-02-23",
+   "end": "2016-03-10",
+   "days": 13,
+   "source": "human_edited",
+   "move_pct": -16.3,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "000698",
+   "window": "000698_20150901_20180228.csv",
+   "row": 17,
+   "label": "up",
+   "start": "2016-05-18",
+   "end": "2016-07-26",
+   "days": 48,
+   "source": "human_edited",
+   "move_pct": 17.3,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "001092",
+   "window": "001092_20170701_20191130.csv",
+   "row": 17,
+   "label": "down",
+   "start": "2018-09-28",
+   "end": "2018-10-24",
+   "days": 14,
+   "source": "human_edited",
+   "move_pct": -16.46,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "001223",
+   "window": "001223_20180102_20200529.csv",
+   "row": 21,
+   "label": "range",
+   "start": "2019-03-12",
+   "end": "2019-04-03",
+   "days": 17,
+   "source": "human_edited",
+   "move_pct": -2.03,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "001410",
+   "window": "001410_20240603_20261204.csv",
+   "row": 20,
+   "label": "range",
+   "start": "2026-01-28",
+   "end": "2026-02-25",
+   "days": 15,
+   "source": "human_edited",
+   "move_pct": -1.03,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "001579",
+   "window": "001579_20180102_20200529.csv",
+   "row": 12,
+   "label": "down",
+   "start": "2018-10-08",
+   "end": "2018-10-29",
+   "days": 16,
+   "source": "human_edited",
+   "move_pct": -8.05,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002415",
+   "window": "002415_20100528_20121231.csv",
+   "row": 1,
+   "label": "range",
+   "start": "2010-05-28",
+   "end": "2010-06-10",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": 1.9,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002415",
+   "window": "002415_20100528_20121231.csv",
+   "row": 3,
+   "label": "range",
+   "start": "2010-07-05",
+   "end": "2010-07-15",
+   "days": 9,
+   "source": "human_edited",
+   "move_pct": -0.03,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002415",
+   "window": "002415_20100528_20121231.csv",
+   "row": 11,
+   "label": "range",
+   "start": "2010-11-16",
+   "end": "2010-11-19",
+   "days": 4,
+   "source": "human_edited",
+   "move_pct": 1.57,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002415",
+   "window": "002415_20100528_20121231.csv",
+   "row": 15,
+   "label": "range",
+   "start": "2010-12-22",
+   "end": "2010-12-31",
+   "days": 8,
+   "source": "human_edited",
+   "move_pct": -4.47,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002415",
+   "window": "002415_20100528_20121231.csv",
+   "row": 28,
+   "label": "range",
+   "start": "2011-07-18",
+   "end": "2011-08-23",
+   "days": 27,
+   "source": "human_edited",
+   "move_pct": 0.69,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002415",
+   "window": "002415_20100528_20121231.csv",
+   "row": 37,
+   "label": "down",
+   "start": "2011-12-12",
+   "end": "2012-01-18",
+   "days": 25,
+   "source": "human_edited",
+   "move_pct": -18.83,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002415",
+   "window": "002415_20100528_20121231.csv",
+   "row": 48,
+   "label": "down",
+   "start": "2012-08-10",
+   "end": "2012-08-30",
+   "days": 15,
+   "source": "human_edited",
+   "move_pct": -14.2,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002910",
+   "window": "002910_20170125_20190630.csv",
+   "row": 7,
+   "label": "up",
+   "start": "2017-11-06",
+   "end": "2017-11-29",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": 6.71,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002910",
+   "window": "002910_20170125_20190630.csv",
+   "row": 23,
+   "label": "up",
+   "start": "2019-01-03",
+   "end": "2019-04-04",
+   "days": 61,
+   "source": "human_edited",
+   "move_pct": 19.93,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002910",
+   "window": "002910_20190701_20211231.csv",
+   "row": 6,
+   "label": "up",
+   "start": "2020-02-04",
+   "end": "2020-03-05",
+   "days": 23,
+   "source": "human_edited",
+   "move_pct": 18.29,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002910",
+   "window": "002910_20190701_20211231.csv",
+   "row": 18,
+   "label": "down",
+   "start": "2021-03-19",
+   "end": "2021-04-09",
+   "days": 15,
+   "source": "human_edited",
+   "move_pct": -2.26,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002910",
+   "window": "002910_20190701_20211231.csv",
+   "row": 19,
+   "label": "up",
+   "start": "2021-04-12",
+   "end": "2021-08-13",
+   "days": 86,
+   "source": "human_edited",
+   "move_pct": 24.26,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002910",
+   "window": "002910_20220101_20240630.csv",
+   "row": 6,
+   "label": "up",
+   "start": "2022-04-27",
+   "end": "2022-08-23",
+   "days": 81,
+   "source": "human_edited",
+   "move_pct": 45.76,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002910",
+   "window": "002910_20240701_20261204.csv",
+   "row": 32,
+   "label": "up",
+   "start": "2026-04-03",
+   "end": "2026-05-25",
+   "days": 33,
+   "source": "human_edited",
+   "move_pct": 43.85,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "002910",
+   "window": "002910_20240701_20261204.csv",
+   "row": 34,
+   "label": "up",
+   "start": "2026-06-02",
+   "end": "2026-06-30",
+   "days": 20,
+   "source": "human_edited",
+   "move_pct": 44.12,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20170512_20190930.csv",
+   "row": 7,
+   "label": "range",
+   "start": "2018-10-09",
+   "end": "2018-11-16",
+   "days": 29,
+   "source": "human_edited",
+   "move_pct": -0.85,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20191001_20220228.csv",
+   "row": 17,
+   "label": "up",
+   "start": "2021-01-20",
+   "end": "2021-02-09",
+   "days": 15,
+   "source": "human_edited",
+   "move_pct": 9.73,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20191001_20220228.csv",
+   "row": 20,
+   "label": "up",
+   "start": "2021-03-17",
+   "end": "2021-06-01",
+   "days": 51,
+   "source": "human_edited",
+   "move_pct": 17.91,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20220301_20240731.csv",
+   "row": 10,
+   "label": "up",
+   "start": "2022-11-29",
+   "end": "2023-05-04",
+   "days": 104,
+   "source": "human_edited",
+   "move_pct": 44.31,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20220301_20240731.csv",
+   "row": 26,
+   "label": "range",
+   "start": "2024-03-22",
+   "end": "2024-05-27",
+   "days": 42,
+   "source": "human_edited",
+   "move_pct": -4.54,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20240801_20261204.csv",
+   "row": 1,
+   "label": "range",
+   "start": "2024-08-01",
+   "end": "2024-08-30",
+   "days": 22,
+   "source": "human_edited",
+   "move_pct": 0.44,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20240801_20261204.csv",
+   "row": 6,
+   "label": "range",
+   "start": "2024-11-11",
+   "end": "2025-02-19",
+   "days": 66,
+   "source": "human_edited",
+   "move_pct": 1.01,
+   "turns": 9,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20240801_20261204.csv",
+   "row": 13,
+   "label": "down",
+   "start": "2025-09-01",
+   "end": "2025-09-09",
+   "days": 7,
+   "source": "human_edited",
+   "move_pct": -14.28,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20240801_20261204.csv",
+   "row": 20,
+   "label": "up",
+   "start": "2025-11-24",
+   "end": "2025-12-24",
+   "days": 23,
+   "source": "human_edited",
+   "move_pct": 34.94,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20240801_20261204.csv",
+   "row": 21,
+   "label": "down",
+   "start": "2025-12-25",
+   "end": "2026-01-20",
+   "days": 17,
+   "source": "human_edited",
+   "move_pct": -7.95,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20240801_20261204.csv",
+   "row": 22,
+   "label": "up",
+   "start": "2026-01-21",
+   "end": "2026-05-13",
+   "days": 71,
+   "source": "human_edited",
+   "move_pct": 67.99,
+   "turns": 8,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20240801_20261204.csv",
+   "row": 24,
+   "label": "up",
+   "start": "2026-05-22",
+   "end": "2026-06-24",
+   "days": 23,
+   "source": "human_edited",
+   "move_pct": 21.47,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20240801_20261204.csv",
+   "row": 25,
+   "label": "down",
+   "start": "2026-06-25",
+   "end": "2026-07-27",
+   "days": 23,
+   "source": "human_edited",
+   "move_pct": -34.54,
+   "turns": 6,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004320",
+   "window": "004320_20240801_20261204.csv",
+   "row": 32,
+   "label": "down",
+   "start": "2026-09-21",
+   "end": "2026-11-20",
+   "days": 39,
+   "source": "human_edited",
+   "move_pct": -77.47,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004432",
+   "window": "004432_20240603_20261204.csv",
+   "row": 16,
+   "label": "up",
+   "start": "2025-05-30",
+   "end": "2025-10-09",
+   "days": 88,
+   "source": "human_edited",
+   "move_pct": 51.73,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004432",
+   "window": "004432_20240603_20261204.csv",
+   "row": 19,
+   "label": "range",
+   "start": "2026-01-27",
+   "end": "2026-02-27",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": 0.75,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004432",
+   "window": "004432_20240603_20261204.csv",
+   "row": 27,
+   "label": "down",
+   "start": "2026-06-22",
+   "end": "2026-07-17",
+   "days": 20,
+   "source": "human_edited",
+   "move_pct": -25.84,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004432",
+   "window": "004432_20240603_20261204.csv",
+   "row": 30,
+   "label": "down",
+   "start": "2026-09-09",
+   "end": "2026-11-23",
+   "days": 48,
+   "source": "human_edited",
+   "move_pct": -32.68,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004854",
+   "window": "004854_20200601_20220729.csv",
+   "row": 2,
+   "label": "down",
+   "start": "2020-07-15",
+   "end": "2020-07-24",
+   "days": 8,
+   "source": "human_edited",
+   "move_pct": -3.76,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004854",
+   "window": "004854_20200601_20220729.csv",
+   "row": 8,
+   "label": "range",
+   "start": "2020-12-02",
+   "end": "2021-02-18",
+   "days": 51,
+   "source": "human_edited",
+   "move_pct": 1.26,
+   "turns": 7,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004854",
+   "window": "004854_20200601_20220729.csv",
+   "row": 17,
+   "label": "down",
+   "start": "2021-07-13",
+   "end": "2021-07-27",
+   "days": 11,
+   "source": "human_edited",
+   "move_pct": -6.71,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004854",
+   "window": "004854_20200601_20220729.csv",
+   "row": 18,
+   "label": "up",
+   "start": "2021-07-28",
+   "end": "2021-09-07",
+   "days": 30,
+   "source": "human_edited",
+   "move_pct": 16.35,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004905",
+   "window": "004905_20180102_20200529.csv",
+   "row": 13,
+   "label": "down",
+   "start": "2018-09-27",
+   "end": "2018-10-29",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": -14.96,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "004905",
+   "window": "004905_20180102_20200529.csv",
+   "row": 18,
+   "label": "up",
+   "start": "2019-01-04",
+   "end": "2019-04-01",
+   "days": 57,
+   "source": "human_edited",
+   "move_pct": 34.14,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "005223",
+   "window": "005223_20240603_20261204.csv",
+   "row": 26,
+   "label": "range",
+   "start": "2026-03-16",
+   "end": "2026-05-12",
+   "days": 38,
+   "source": "human_edited",
+   "move_pct": -3.22,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "005669",
+   "window": "005669_20200601_20220729.csv",
+   "row": 7,
+   "label": "up",
+   "start": "2020-11-18",
+   "end": "2021-01-07",
+   "days": 36,
+   "source": "human_edited",
+   "move_pct": 36.97,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "005669",
+   "window": "005669_20200601_20220729.csv",
+   "row": 8,
+   "label": "range",
+   "start": "2021-01-08",
+   "end": "2021-01-22",
+   "days": 11,
+   "source": "human_edited",
+   "move_pct": 4.73,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "005669",
+   "window": "005669_20200601_20220729.csv",
+   "row": 15,
+   "label": "up",
+   "start": "2021-05-13",
+   "end": "2021-08-04",
+   "days": 59,
+   "source": "human_edited",
+   "move_pct": 70.12,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "008279",
+   "window": "008279_20200601_20220729.csv",
+   "row": 7,
+   "label": "range",
+   "start": "2020-12-03",
+   "end": "2021-01-20",
+   "days": 34,
+   "source": "human_edited",
+   "move_pct": -0.52,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "008279",
+   "window": "008279_20200601_20220729.csv",
+   "row": 17,
+   "label": "up",
+   "start": "2021-07-09",
+   "end": "2021-09-13",
+   "days": 47,
+   "source": "human_edited",
+   "move_pct": 46.56,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "008279",
+   "window": "008279_20200601_20220729.csv",
+   "row": 18,
+   "label": "down",
+   "start": "2021-09-14",
+   "end": "2021-10-08",
+   "days": 12,
+   "source": "human_edited",
+   "move_pct": -13.38,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "008279",
+   "window": "008279_20200601_20220729.csv",
+   "row": 19,
+   "label": "up",
+   "start": "2021-10-11",
+   "end": "2021-10-19",
+   "days": 7,
+   "source": "human_edited",
+   "move_pct": 2.5,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "008281",
+   "window": "008281_20200601_20220729.csv",
+   "row": 28,
+   "label": "down",
+   "start": "2022-03-01",
+   "end": "2022-04-22",
+   "days": 37,
+   "source": "human_edited",
+   "move_pct": -27.5,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "008281",
+   "window": "008281_20200601_20220729.csv",
+   "row": 29,
+   "label": "up",
+   "start": "2022-04-25",
+   "end": "2022-06-02",
+   "days": 26,
+   "source": "human_edited",
+   "move_pct": 17.14,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "013415",
+   "window": "013415_20230801_20250331.csv",
+   "row": 18,
+   "label": "up",
+   "start": "2024-10-17",
+   "end": "2024-11-11",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": 10.49,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "016500",
+   "window": "016500_20241101_20261204.csv",
+   "row": 3,
+   "label": "range",
+   "start": "2024-11-27",
+   "end": "2025-01-27",
+   "days": 43,
+   "source": "human_edited",
+   "move_pct": 0.36,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "016500",
+   "window": "016500_20241101_20261204.csv",
+   "row": 23,
+   "label": "down",
+   "start": "2026-05-25",
+   "end": "2026-06-08",
+   "days": 11,
+   "source": "human_edited",
+   "move_pct": -16.69,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "016500",
+   "window": "016500_20241101_20261204.csv",
+   "row": 25,
+   "label": "down",
+   "start": "2026-06-30",
+   "end": "2026-07-31",
+   "days": 24,
+   "source": "human_edited",
+   "move_pct": -31.62,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "018147",
+   "window": "018147_20240102_20261203.csv",
+   "row": 5,
+   "label": "up",
+   "start": "2024-04-17",
+   "end": "2024-07-05",
+   "days": 50,
+   "source": "human_edited",
+   "move_pct": 20.58,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "018147",
+   "window": "018147_20240102_20261203.csv",
+   "row": 6,
+   "label": "down",
+   "start": "2024-07-08",
+   "end": "2024-08-06",
+   "days": 22,
+   "source": "human_edited",
+   "move_pct": -25.71,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "018147",
+   "window": "018147_20240102_20261203.csv",
+   "row": 13,
+   "label": "up",
+   "start": "2024-11-29",
+   "end": "2025-01-06",
+   "days": 24,
+   "source": "human_edited",
+   "move_pct": 10.07,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "018147",
+   "window": "018147_20240102_20261203.csv",
+   "row": 19,
+   "label": "up",
+   "start": "2025-04-08",
+   "end": "2025-10-27",
+   "days": 128,
+   "source": "human_edited",
+   "move_pct": 63.89,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "018147",
+   "window": "018147_20240102_20261203.csv",
+   "row": 33,
+   "label": "down",
+   "start": "2026-06-22",
+   "end": "2026-07-29",
+   "days": 26,
+   "source": "human_edited",
+   "move_pct": -40.39,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "018147",
+   "window": "018147_20240102_20261203.csv",
+   "row": 34,
+   "label": "range",
+   "start": "2026-07-30",
+   "end": "2026-10-27",
+   "days": 56,
+   "source": "human_edited",
+   "move_pct": 2.55,
+   "turns": 6,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "018147",
+   "window": "018147_20240102_20261203.csv",
+   "row": 35,
+   "label": "down",
+   "start": "2026-10-28",
+   "end": "2026-11-20",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": -38.55,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "018147",
+   "window": "018147_20240102_20261203.csv",
+   "row": 36,
+   "label": "up",
+   "start": "2026-11-23",
+   "end": "2026-12-03",
+   "days": 8,
+   "source": "human_edited",
+   "move_pct": 10.46,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "023313",
+   "window": "023313_20250902_20261203.csv",
+   "row": 13,
+   "label": "up",
+   "start": "2026-06-02",
+   "end": "2026-06-30",
+   "days": 20,
+   "source": "human_edited",
+   "move_pct": 40.15,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "023313",
+   "window": "023313_20250902_20261203.csv",
+   "row": 14,
+   "label": "down",
+   "start": "2026-07-01",
+   "end": "2026-07-20",
+   "days": 14,
+   "source": "model",
+   "move_pct": -30.96,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "023313",
+   "window": "023313_20250902_20261203.csv",
+   "row": 15,
+   "label": "range",
+   "start": "2026-07-21",
+   "end": "2026-07-27",
+   "days": 5,
+   "source": "model",
+   "move_pct": -0.38,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "050025",
+   "window": "050025_20191001_20220228.csv",
+   "row": 2,
+   "label": "down",
+   "start": "2020-02-19",
+   "end": "2020-03-23",
+   "days": 24,
+   "source": "human_edited",
+   "move_pct": -36.38,
+   "turns": 6,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "100038",
+   "window": "100038_20180301_20200529.csv",
+   "row": 12,
+   "label": "range",
+   "start": "2018-10-08",
+   "end": "2018-11-30",
+   "days": 40,
+   "source": "human_edited",
+   "move_pct": -3.66,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "159869",
+   "window": "159869_20230103_20231229.csv",
+   "row": 11,
+   "label": "down",
+   "start": "2023-04-12",
+   "end": "2023-04-20",
+   "days": 7,
+   "source": "human_edited",
+   "move_pct": -1.41,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "159869",
+   "window": "159869_20230103_20231229.csv",
+   "row": 12,
+   "label": "up",
+   "start": "2023-04-21",
+   "end": "2023-05-04",
+   "days": 7,
+   "source": "human_edited",
+   "move_pct": 18.61,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "159869",
+   "window": "159869_20240102_20241231.csv",
+   "row": 3,
+   "label": "range",
+   "start": "2024-01-11",
+   "end": "2024-01-25",
+   "days": 11,
+   "source": "human_edited",
+   "move_pct": -0.71,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "160213",
+   "window": "160213_20180301_20200529.csv",
+   "row": 23,
+   "label": "down",
+   "start": "2020-02-19",
+   "end": "2020-03-16",
+   "days": 19,
+   "source": "human_edited",
+   "move_pct": -28.93,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "160216",
+   "window": "160216_20210104_20211231.csv",
+   "row": 23,
+   "label": "range",
+   "start": "2021-12-01",
+   "end": "2021-12-17",
+   "days": 13,
+   "source": "human_edited",
+   "move_pct": -2.85,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "161125",
+   "window": "161125_20181201_20201130.csv",
+   "row": 16,
+   "label": "down",
+   "start": "2020-02-19",
+   "end": "2020-03-20",
+   "days": 23,
+   "source": "human_edited",
+   "move_pct": -36.88,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "161125",
+   "window": "161125_20181201_20201130.csv",
+   "row": 17,
+   "label": "up",
+   "start": "2020-03-23",
+   "end": "2020-06-08",
+   "days": 52,
+   "source": "human_edited",
+   "move_pct": 35.72,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "161226",
+   "window": "161226_20200102_20201231.csv",
+   "row": 26,
+   "label": "up",
+   "start": "2020-12-01",
+   "end": "2020-12-31",
+   "days": 23,
+   "source": "human_edited",
+   "move_pct": 13.07,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "161226",
+   "window": "161226_20260105_20261210.csv",
+   "row": 2,
+   "label": "down",
+   "start": "2026-02-02",
+   "end": "2026-02-13",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": -51.51,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "161226",
+   "window": "161226_20260105_20261210.csv",
+   "row": 7,
+   "label": "range",
+   "start": "2026-04-02",
+   "end": "2026-04-17",
+   "days": 11,
+   "source": "human",
+   "move_pct": 2.75,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "161226",
+   "window": "161226_20260105_20261210.csv",
+   "row": 25,
+   "label": "range",
+   "start": "2026-11-23",
+   "end": "2026-12-10",
+   "days": 14,
+   "source": "human_edited",
+   "move_pct": 4.81,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "161725",
+   "window": "161725_20150527_20170831.csv",
+   "row": 1,
+   "label": "range",
+   "start": "2015-05-27",
+   "end": "2015-06-23",
+   "days": 15,
+   "source": "human_edited",
+   "move_pct": 2.08,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "161725",
+   "window": "161725_20150527_20170831.csv",
+   "row": 2,
+   "label": "down",
+   "start": "2015-06-24",
+   "end": "2015-07-27",
+   "days": 24,
+   "source": "human_edited",
+   "move_pct": -26.97,
+   "turns": 6,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "161725",
+   "window": "161725_20150527_20170831.csv",
+   "row": 5,
+   "label": "range",
+   "start": "2015-08-26",
+   "end": "2015-09-15",
+   "days": 13,
+   "source": "human_edited",
+   "move_pct": -0.29,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "161725",
+   "window": "161725_20170901_20191231.csv",
+   "row": 16,
+   "label": "down",
+   "start": "2018-09-28",
+   "end": "2018-10-30",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": -21.69,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20131101_20160131.csv",
+   "row": 14,
+   "label": "up",
+   "start": "2014-10-14",
+   "end": "2014-11-07",
+   "days": 19,
+   "source": "human_edited",
+   "move_pct": 11.72,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20131101_20160131.csv",
+   "row": 24,
+   "label": "range",
+   "start": "2015-07-28",
+   "end": "2015-11-27",
+   "days": 82,
+   "source": "human_edited",
+   "move_pct": -0.84,
+   "turns": 10,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20131101_20160131.csv",
+   "row": 26,
+   "label": "up",
+   "start": "2015-12-22",
+   "end": "2016-01-04",
+   "days": 9,
+   "source": "human_edited",
+   "move_pct": 4.93,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20131101_20160131.csv",
+   "row": 28,
+   "label": "up",
+   "start": "2016-01-19",
+   "end": "2016-01-29",
+   "days": 9,
+   "source": "human_edited",
+   "move_pct": 16.8,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20180401_20200531.csv",
+   "row": 21,
+   "label": "range",
+   "start": "2019-08-15",
+   "end": "2019-08-27",
+   "days": 9,
+   "source": "human_edited",
+   "move_pct": 0.0,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20180401_20200531.csv",
+   "row": 28,
+   "label": "down",
+   "start": "2020-01-08",
+   "end": "2020-03-20",
+   "days": 47,
+   "source": "human_edited",
+   "move_pct": -84.28,
+   "turns": 7,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20180401_20200531.csv",
+   "row": 29,
+   "label": "range",
+   "start": "2020-03-23",
+   "end": "2020-04-01",
+   "days": 8,
+   "source": "human_edited",
+   "move_pct": 1.14,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20180401_20200531.csv",
+   "row": 30,
+   "label": "up",
+   "start": "2020-04-02",
+   "end": "2020-04-30",
+   "days": 20,
+   "source": "human_edited",
+   "move_pct": 44.09,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20180401_20200531.csv",
+   "row": 31,
+   "label": "range",
+   "start": "2020-05-06",
+   "end": "2020-05-29",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": 4.28,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20200601_20220731.csv",
+   "row": 1,
+   "label": "range",
+   "start": "2020-06-01",
+   "end": "2020-07-08",
+   "days": 26,
+   "source": "human_edited",
+   "move_pct": -4.57,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20200601_20220731.csv",
+   "row": 5,
+   "label": "down",
+   "start": "2020-09-18",
+   "end": "2020-11-06",
+   "days": 30,
+   "source": "human_edited",
+   "move_pct": -16.04,
+   "turns": 5,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20200601_20220731.csv",
+   "row": 15,
+   "label": "up",
+   "start": "2021-04-21",
+   "end": "2021-06-24",
+   "days": 43,
+   "source": "human_edited",
+   "move_pct": 25.62,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20200601_20220731.csv",
+   "row": 17,
+   "label": "range",
+   "start": "2021-07-19",
+   "end": "2021-08-18",
+   "days": 23,
+   "source": "human_edited",
+   "move_pct": -4.35,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20200601_20220731.csv",
+   "row": 20,
+   "label": "down",
+   "start": "2021-11-09",
+   "end": "2021-12-01",
+   "days": 17,
+   "source": "human_edited",
+   "move_pct": -16.9,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20200601_20220731.csv",
+   "row": 36,
+   "label": "down",
+   "start": "2022-06-08",
+   "end": "2022-07-14",
+   "days": 27,
+   "source": "human_edited",
+   "move_pct": -34.87,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20220801_20241031.csv",
+   "row": 1,
+   "label": "up",
+   "start": "2022-08-01",
+   "end": "2022-08-25",
+   "days": 19,
+   "source": "human_edited",
+   "move_pct": 12.45,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20220801_20241031.csv",
+   "row": 8,
+   "label": "down",
+   "start": "2022-11-08",
+   "end": "2022-12-09",
+   "days": 24,
+   "source": "human_edited",
+   "move_pct": -22.6,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20220801_20241031.csv",
+   "row": 39,
+   "label": "range",
+   "start": "2024-09-12",
+   "end": "2024-09-26",
+   "days": 9,
+   "source": "human_edited",
+   "move_pct": -0.2,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20241101_20261204.csv",
+   "row": 6,
+   "label": "down",
+   "start": "2025-03-26",
+   "end": "2025-04-10",
+   "days": 11,
+   "source": "human_edited",
+   "move_pct": -22.68,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20241101_20261204.csv",
+   "row": 21,
+   "label": "up",
+   "start": "2026-04-20",
+   "end": "2026-05-15",
+   "days": 17,
+   "source": "human_edited",
+   "move_pct": 6.72,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "162411",
+   "window": "162411_20241101_20261204.csv",
+   "row": 25,
+   "label": "range",
+   "start": "2026-07-23",
+   "end": "2026-08-04",
+   "days": 9,
+   "source": "human_edited",
+   "move_pct": -1.97,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "270042",
+   "window": "270042_20191001_20220228.csv",
+   "row": 4,
+   "label": "down",
+   "start": "2020-02-20",
+   "end": "2020-03-16",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": -29.9,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "588000",
+   "window": "588000_20260105_20261209.csv",
+   "row": 15,
+   "label": "range",
+   "start": "2026-07-01",
+   "end": "2026-07-09",
+   "days": 7,
+   "source": "human_edited",
+   "move_pct": 1.68,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "588000",
+   "window": "588000_20260105_20261209.csv",
+   "row": 17,
+   "label": "range",
+   "start": "2026-07-20",
+   "end": "2026-07-24",
+   "days": 5,
+   "source": "human_edited",
+   "move_pct": 3.74,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "600276",
+   "window": "600276_20100104_20121231.csv",
+   "row": 11,
+   "label": "range",
+   "start": "2010-05-04",
+   "end": "2010-05-17",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": 0.25,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "600276",
+   "window": "600276_20100104_20121231.csv",
+   "row": 12,
+   "label": "up",
+   "start": "2010-05-18",
+   "end": "2010-06-10",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": 15.6,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "600276",
+   "window": "600276_20150105_20171229.csv",
+   "row": 8,
+   "label": "range",
+   "start": "2015-05-28",
+   "end": "2015-06-10",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": 0.57,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "600276",
+   "window": "600276_20150105_20171229.csv",
+   "row": 9,
+   "label": "down",
+   "start": "2015-06-11",
+   "end": "2015-07-08",
+   "days": 19,
+   "source": "human_edited",
+   "move_pct": -24.48,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "600276",
+   "window": "600276_20150105_20171229.csv",
+   "row": 10,
+   "label": "range",
+   "start": "2015-07-09",
+   "end": "2015-07-27",
+   "days": 13,
+   "source": "human_edited",
+   "move_pct": -1.79,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "600276",
+   "window": "600276_20150105_20171229.csv",
+   "row": 12,
+   "label": "range",
+   "start": "2015-08-05",
+   "end": "2015-08-18",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": -1.06,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "600519",
+   "window": "600519_20100104_20121231.csv",
+   "row": 47,
+   "label": "down",
+   "start": "2011-12-23",
+   "end": "2012-01-18",
+   "days": 17,
+   "source": "human_edited",
+   "move_pct": -11.89,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "600519",
+   "window": "600519_20150105_20171229.csv",
+   "row": 8,
+   "label": "down",
+   "start": "2015-06-12",
+   "end": "2015-07-08",
+   "days": 18,
+   "source": "human",
+   "move_pct": -10.72,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "601088",
+   "window": "601088_20150105_20171229.csv",
+   "row": 13,
+   "label": "down",
+   "start": "2015-06-10",
+   "end": "2015-07-02",
+   "days": 16,
+   "source": "human_edited",
+   "move_pct": -21.92,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "601088",
+   "window": "601088_20150105_20171229.csv",
+   "row": 14,
+   "label": "up",
+   "start": "2015-07-03",
+   "end": "2015-07-16",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": 12.58,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "601088",
+   "window": "601088_20150105_20171229.csv",
+   "row": 27,
+   "label": "range",
+   "start": "2016-01-05",
+   "end": "2016-01-07",
+   "days": 3,
+   "source": "human_edited",
+   "move_pct": -0.46,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "601899",
+   "window": "601899_20100104_20121231.csv",
+   "row": 24,
+   "label": "range",
+   "start": "2010-10-26",
+   "end": "2010-11-08",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": -0.57,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "601899",
+   "window": "601899_20150105_20171229.csv",
+   "row": 1,
+   "label": "range",
+   "start": "2015-01-05",
+   "end": "2015-01-21",
+   "days": 13,
+   "source": "human_edited",
+   "move_pct": 2.82,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "601899",
+   "window": "601899_20150105_20171229.csv",
+   "row": 8,
+   "label": "up",
+   "start": "2015-04-09",
+   "end": "2015-06-04",
+   "days": 16,
+   "source": "human_edited",
+   "move_pct": 37.14,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "601899",
+   "window": "601899_20150105_20171229.csv",
+   "row": 12,
+   "label": "up",
+   "start": "2015-07-09",
+   "end": "2015-07-20",
+   "days": 8,
+   "source": "human_edited",
+   "move_pct": 9.35,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "601899",
+   "window": "601899_20150105_20171229.csv",
+   "row": 19,
+   "label": "down",
+   "start": "2015-09-10",
+   "end": "2015-09-28",
+   "days": 13,
+   "source": "human_edited",
+   "move_pct": -4.07,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "601899",
+   "window": "601899_20150105_20171229.csv",
+   "row": 26,
+   "label": "down",
+   "start": "2015-12-23",
+   "end": "2016-01-18",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": -11.84,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "AAPL",
+   "window": "AAPL_20140102_20151231.csv",
+   "row": 35,
+   "label": "up",
+   "start": "2015-08-25",
+   "end": "2015-09-16",
+   "days": 16,
+   "source": "model",
+   "move_pct": 11.52,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "AAPL",
+   "window": "AAPL_20230703_20251231.csv",
+   "row": 40,
+   "label": "range",
+   "start": "2025-05-08",
+   "end": "2025-05-12",
+   "days": 3,
+   "source": "human_edited",
+   "move_pct": 6.65,
+   "turns": 0,
+   "rules": [
+    "R3_range_width"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "段長 3 日 < min_len，改 up 會 too_short"
+  },
+  {
+   "fund": "AMZN",
+   "window": "AMZN_20170103_20190628.csv",
+   "row": 37,
+   "label": "down",
+   "start": "2018-10-17",
+   "end": "2018-10-30",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": -17.97,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "ARKK",
+   "window": "ARKK_20220103_20221230.csv",
+   "row": 6,
+   "label": "range",
+   "start": "2022-02-02",
+   "end": "2022-02-14",
+   "days": 9,
+   "source": "human_edited",
+   "move_pct": -2.42,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "ARKK",
+   "window": "ARKK_20220103_20221230.csv",
+   "row": 9,
+   "label": "down",
+   "start": "2022-02-28",
+   "end": "2022-03-11",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": -23.74,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "ARKK",
+   "window": "ARKK_20220103_20221230.csv",
+   "row": 15,
+   "label": "range",
+   "start": "2022-05-12",
+   "end": "2022-05-24",
+   "days": 9,
+   "source": "human_edited",
+   "move_pct": 0.56,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "ARKK",
+   "window": "ARKK_20220103_20221230.csv",
+   "row": 16,
+   "label": "up",
+   "start": "2022-05-25",
+   "end": "2022-06-07",
+   "days": 9,
+   "source": "human_edited",
+   "move_pct": 8.75,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "ARKK",
+   "window": "ARKK_20220103_20221230.csv",
+   "row": 19,
+   "label": "up",
+   "start": "2022-06-16",
+   "end": "2022-07-08",
+   "days": 15,
+   "source": "human_edited",
+   "move_pct": 23.68,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "ARKK",
+   "window": "ARKK_20220103_20221230.csv",
+   "row": 22,
+   "label": "range",
+   "start": "2022-07-22",
+   "end": "2022-07-28",
+   "days": 5,
+   "source": "human_edited",
+   "move_pct": -0.15,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "ARKK",
+   "window": "ARKK_20220103_20221230.csv",
+   "row": 23,
+   "label": "up",
+   "start": "2022-07-29",
+   "end": "2022-08-12",
+   "days": 11,
+   "source": "human_edited",
+   "move_pct": 14.19,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "GOOGL",
+   "window": "GOOGL_20200701_20221230.csv",
+   "row": 53,
+   "label": "range",
+   "start": "2022-06-27",
+   "end": "2022-06-30",
+   "days": 4,
+   "source": "human_edited",
+   "move_pct": -6.11,
+   "turns": 0,
+   "rules": [
+    "R3_range_width"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "段長 4 日 < min_len，改 down 會 too_short"
+  },
+  {
+   "fund": "KWEB",
+   "window": "KWEB_20180102_20181231.csv",
+   "row": 28,
+   "label": "range",
+   "start": "2018-11-08",
+   "end": "2018-11-21",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": -0.63,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "KWEB",
+   "window": "KWEB_20210104_20211231.csv",
+   "row": 29,
+   "label": "range",
+   "start": "2021-11-01",
+   "end": "2021-11-04",
+   "days": 4,
+   "source": "human_edited",
+   "move_pct": -5.01,
+   "turns": 0,
+   "rules": [
+    "R3_range_width"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "段長 4 日 < min_len，改 down 會 too_short"
+  },
+  {
+   "fund": "KWEB",
+   "window": "KWEB_20220103_20221230.csv",
+   "row": 5,
+   "label": "up",
+   "start": "2022-01-28",
+   "end": "2022-02-15",
+   "days": 13,
+   "source": "human_edited",
+   "move_pct": 10.36,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "KWEB",
+   "window": "KWEB_20220103_20221230.csv",
+   "row": 8,
+   "label": "down",
+   "start": "2022-03-01",
+   "end": "2022-03-11",
+   "days": 9,
+   "source": "human_edited",
+   "move_pct": -33.68,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "KWEB",
+   "window": "KWEB_20220103_20221230.csv",
+   "row": 9,
+   "label": "up",
+   "start": "2022-03-14",
+   "end": "2022-03-18",
+   "days": 5,
+   "source": "human_edited",
+   "move_pct": 37.72,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "KWEB",
+   "window": "KWEB_20220103_20221230.csv",
+   "row": 10,
+   "label": "range",
+   "start": "2022-03-21",
+   "end": "2022-04-01",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": 4.57,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "KWEB",
+   "window": "KWEB_20220103_20221230.csv",
+   "row": 18,
+   "label": "down",
+   "start": "2022-06-09",
+   "end": "2022-06-16",
+   "days": 6,
+   "source": "human_edited",
+   "move_pct": -4.33,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "MSFT",
+   "window": "MSFT_20180102_20200630.csv",
+   "row": 39,
+   "label": "down",
+   "start": "2020-02-19",
+   "end": "2020-03-16",
+   "days": 19,
+   "source": "human_edited",
+   "move_pct": -32.42,
+   "turns": 6,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "MSFT",
+   "window": "MSFT_20180102_20200630.csv",
+   "row": 40,
+   "label": "range",
+   "start": "2020-03-17",
+   "end": "2020-03-20",
+   "days": 4,
+   "source": "human_edited",
+   "move_pct": -6.5,
+   "turns": 0,
+   "rules": [
+    "R3_range_width"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "段長 4 日 < min_len，改 down 會 too_short"
+  },
+  {
+   "fund": "MSFT",
+   "window": "MSFT_20180102_20200630.csv",
+   "row": 41,
+   "label": "up",
+   "start": "2020-03-23",
+   "end": "2020-04-17",
+   "days": 19,
+   "source": "human_edited",
+   "move_pct": 27.26,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "NVDA",
+   "window": "NVDA_20150102_20171229.csv",
+   "row": 1,
+   "label": "range",
+   "start": "2015-01-02",
+   "end": "2015-01-29",
+   "days": 19,
+   "source": "human_edited",
+   "move_pct": -1.76,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "NVDA",
+   "window": "NVDA_20150102_20171229.csv",
+   "row": 36,
+   "label": "up",
+   "start": "2016-11-10",
+   "end": "2016-11-18",
+   "days": 7,
+   "source": "human_edited",
+   "move_pct": 32.04,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "NVDA",
+   "window": "NVDA_20150102_20171229.csv",
+   "row": 38,
+   "label": "up",
+   "start": "2016-12-02",
+   "end": "2016-12-27",
+   "days": 17,
+   "source": "human_edited",
+   "move_pct": 28.25,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "NVDA",
+   "window": "NVDA_20190102_20210630.csv",
+   "row": 2,
+   "label": "up",
+   "start": "2019-01-03",
+   "end": "2019-01-25",
+   "days": 16,
+   "source": "human_edited",
+   "move_pct": 22.41,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "NVDA",
+   "window": "NVDA_20190102_20210630.csv",
+   "row": 6,
+   "label": "up",
+   "start": "2019-03-07",
+   "end": "2019-04-10",
+   "days": 25,
+   "source": "human_edited",
+   "move_pct": 25.23,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "NVDA",
+   "window": "NVDA_20190102_20210630.csv",
+   "row": 8,
+   "label": "range",
+   "start": "2019-06-04",
+   "end": "2019-07-23",
+   "days": 35,
+   "source": "human_edited",
+   "move_pct": 20.57,
+   "turns": 2,
+   "rules": [
+    "R3_range_width",
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "NVDA",
+   "window": "NVDA_20190102_20210630.csv",
+   "row": 10,
+   "label": "range",
+   "start": "2019-08-06",
+   "end": "2019-12-02",
+   "days": 83,
+   "source": "human_edited",
+   "move_pct": 31.91,
+   "turns": 5,
+   "rules": [
+    "R3_range_width",
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "NVDA",
+   "window": "NVDA_20190102_20210630.csv",
+   "row": 16,
+   "label": "down",
+   "start": "2020-03-04",
+   "end": "2020-03-16",
+   "days": 9,
+   "source": "human_edited",
+   "move_pct": -37.06,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "NVDA",
+   "window": "NVDA_20190102_20210630.csv",
+   "row": 21,
+   "label": "range",
+   "start": "2020-04-17",
+   "end": "2020-04-30",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": -0.01,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "NVDA",
+   "window": "NVDA_20190102_20210630.csv",
+   "row": 22,
+   "label": "up",
+   "start": "2020-05-01",
+   "end": "2020-06-10",
+   "days": 28,
+   "source": "human_edited",
+   "move_pct": 28.18,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "NVDA",
+   "window": "NVDA_20190102_20210630.csv",
+   "row": 29,
+   "label": "range",
+   "start": "2020-09-03",
+   "end": "2020-09-22",
+   "days": 13,
+   "source": "human_edited",
+   "move_pct": -2.95,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "NVDA",
+   "window": "NVDA_20190102_20210630.csv",
+   "row": 33,
+   "label": "range",
+   "start": "2020-11-09",
+   "end": "2021-01-26",
+   "days": 53,
+   "source": "human_edited",
+   "move_pct": -1.42,
+   "turns": 5,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "QQQ",
+   "window": "QQQ_20200102_20221230.csv",
+   "row": 6,
+   "label": "down",
+   "start": "2020-02-19",
+   "end": "2020-03-16",
+   "days": 19,
+   "source": "human_edited",
+   "move_pct": -33.63,
+   "turns": 6,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "QQQ",
+   "window": "QQQ_20200102_20221230.csv",
+   "row": 7,
+   "label": "range",
+   "start": "2020-03-17",
+   "end": "2020-03-31",
+   "days": 11,
+   "source": "human_edited",
+   "move_pct": 4.65,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SH000001",
+   "window": "SH000001_20140102_20151231.csv",
+   "row": 11,
+   "label": "up",
+   "start": "2014-10-27",
+   "end": "2015-01-05",
+   "days": 49,
+   "source": "human_edited",
+   "move_pct": 38.04,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SH000001",
+   "window": "SH000001_20140102_20151231.csv",
+   "row": 12,
+   "label": "range",
+   "start": "2015-01-06",
+   "end": "2015-01-23",
+   "days": 14,
+   "source": "human_edited",
+   "move_pct": 0.01,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SH000001",
+   "window": "SH000001_20140102_20151231.csv",
+   "row": 27,
+   "label": "range",
+   "start": "2015-08-27",
+   "end": "2015-09-28",
+   "days": 21,
+   "source": "human_edited",
+   "move_pct": 0.56,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SH000934",
+   "window": "SH000934_20120517_20131231.csv",
+   "row": 10,
+   "label": "down",
+   "start": "2013-02-04",
+   "end": "2013-03-18",
+   "days": 26,
+   "source": "human_edited",
+   "move_pct": -13.83,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SH000934",
+   "window": "SH000934_20140102_20141231.csv",
+   "row": 10,
+   "label": "up",
+   "start": "2014-11-19",
+   "end": "2014-12-17",
+   "days": 21,
+   "source": "human_edited",
+   "move_pct": 42.54,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SH000935",
+   "window": "SH000935_20120517_20131231.csv",
+   "row": 15,
+   "label": "up",
+   "start": "2013-06-25",
+   "end": "2013-08-19",
+   "days": 40,
+   "source": "model",
+   "move_pct": 17.46,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SH000935",
+   "window": "SH000935_20140102_20141231.csv",
+   "row": 15,
+   "label": "range",
+   "start": "2014-12-05",
+   "end": "2014-12-12",
+   "days": 6,
+   "source": "human_edited",
+   "move_pct": 1.17,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SPY",
+   "window": "SPY_20200102_20221230.csv",
+   "row": 8,
+   "label": "down",
+   "start": "2020-03-04",
+   "end": "2020-03-20",
+   "days": 13,
+   "source": "human",
+   "move_pct": -30.7,
+   "turns": 6,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399001",
+   "window": "SZ399001_20100104_20111230.csv",
+   "row": 17,
+   "label": "down",
+   "start": "2010-12-15",
+   "end": "2011-01-25",
+   "days": 29,
+   "source": "human_edited",
+   "move_pct": -11.41,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399005",
+   "window": "SZ399005_20100104_20111230.csv",
+   "row": 15,
+   "label": "down",
+   "start": "2010-12-15",
+   "end": "2011-01-24",
+   "days": 28,
+   "source": "human_edited",
+   "move_pct": -18.66,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399005",
+   "window": "SZ399005_20130104_20141231.csv",
+   "row": 5,
+   "label": "up",
+   "start": "2013-06-24",
+   "end": "2013-07-24",
+   "days": 23,
+   "source": "human_edited",
+   "move_pct": 11.76,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399005",
+   "window": "SZ399005_20130104_20141231.csv",
+   "row": 21,
+   "label": "up",
+   "start": "2014-11-13",
+   "end": "2014-12-12",
+   "days": 22,
+   "source": "human_edited",
+   "move_pct": 8.37,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399006",
+   "window": "SZ399006_20100602_20111230.csv",
+   "row": 7,
+   "label": "up",
+   "start": "2010-10-18",
+   "end": "2010-11-10",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": 20.24,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399006",
+   "window": "SZ399006_20100602_20111230.csv",
+   "row": 18,
+   "label": "range",
+   "start": "2011-07-18",
+   "end": "2011-08-24",
+   "days": 28,
+   "source": "human_edited",
+   "move_pct": -0.63,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399006",
+   "window": "SZ399006_20100602_20111230.csv",
+   "row": 20,
+   "label": "range",
+   "start": "2011-10-10",
+   "end": "2011-10-20",
+   "days": 9,
+   "source": "human_edited",
+   "move_pct": -1.41,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399006",
+   "window": "SZ399006_20130104_20141231.csv",
+   "row": 7,
+   "label": "up",
+   "start": "2013-06-24",
+   "end": "2013-07-24",
+   "days": 23,
+   "source": "human_edited",
+   "move_pct": 21.4,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399006",
+   "window": "SZ399006_20130104_20141231.csv",
+   "row": 9,
+   "label": "up",
+   "start": "2013-08-16",
+   "end": "2013-10-09",
+   "days": 32,
+   "source": "human_edited",
+   "move_pct": 22.37,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399006",
+   "window": "SZ399006_20130104_20141231.csv",
+   "row": 12,
+   "label": "range",
+   "start": "2013-11-11",
+   "end": "2013-12-19",
+   "days": 29,
+   "source": "human_edited",
+   "move_pct": 3.52,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399006",
+   "window": "SZ399006_20130104_20141231.csv",
+   "row": 17,
+   "label": "up",
+   "start": "2014-05-19",
+   "end": "2014-07-02",
+   "days": 32,
+   "source": "human_edited",
+   "move_pct": 14.49,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399006",
+   "window": "SZ399006_20130104_20141231.csv",
+   "row": 21,
+   "label": "up",
+   "start": "2014-11-14",
+   "end": "2014-12-15",
+   "days": 22,
+   "source": "human_edited",
+   "move_pct": 13.98,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399006",
+   "window": "SZ399006_20200102_20211231.csv",
+   "row": 11,
+   "label": "range",
+   "start": "2020-07-14",
+   "end": "2020-07-31",
+   "days": 14,
+   "source": "human_edited",
+   "move_pct": -2.24,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399006",
+   "window": "SZ399006_20200102_20211231.csv",
+   "row": 29,
+   "label": "up",
+   "start": "2021-06-18",
+   "end": "2021-07-21",
+   "days": 24,
+   "source": "human_edited",
+   "move_pct": 9.44,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399006",
+   "window": "SZ399006_20200102_20211231.csv",
+   "row": 30,
+   "label": "range",
+   "start": "2021-07-22",
+   "end": "2021-08-03",
+   "days": 9,
+   "source": "human_edited",
+   "move_pct": -1.91,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399006",
+   "window": "SZ399006_20260105_20261204.csv",
+   "row": 7,
+   "label": "down",
+   "start": "2026-06-30",
+   "end": "2026-07-30",
+   "days": 23,
+   "source": "human_edited",
+   "move_pct": -29.15,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "SZ399330",
+   "window": "SZ399330_20120104_20121231.csv",
+   "row": 1,
+   "label": "up",
+   "start": "2012-01-04",
+   "end": "2012-03-09",
+   "days": 43,
+   "source": "human_edited",
+   "move_pct": 18.04,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20100629_20121231.csv",
+   "row": 14,
+   "label": "down",
+   "start": "2010-11-30",
+   "end": "2010-12-14",
+   "days": 11,
+   "source": "human_edited",
+   "move_pct": -21.38,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20100629_20121231.csv",
+   "row": 16,
+   "label": "down",
+   "start": "2010-12-23",
+   "end": "2011-01-20",
+   "days": 19,
+   "source": "human_edited",
+   "move_pct": -28.54,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20100629_20121231.csv",
+   "row": 21,
+   "label": "down",
+   "start": "2011-02-10",
+   "end": "2011-02-22",
+   "days": 8,
+   "source": "human_edited",
+   "move_pct": -5.99,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20100629_20121231.csv",
+   "row": 27,
+   "label": "range",
+   "start": "2011-04-29",
+   "end": "2011-05-23",
+   "days": 17,
+   "source": "human_edited",
+   "move_pct": -2.87,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20100629_20121231.csv",
+   "row": 29,
+   "label": "down",
+   "start": "2011-06-01",
+   "end": "2011-06-17",
+   "days": 13,
+   "source": "human_edited",
+   "move_pct": -7.34,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20100629_20121231.csv",
+   "row": 35,
+   "label": "range",
+   "start": "2011-08-09",
+   "end": "2011-08-11",
+   "days": 3,
+   "source": "human_edited",
+   "move_pct": 0.95,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20100629_20121231.csv",
+   "row": 47,
+   "label": "up",
+   "start": "2012-01-20",
+   "end": "2012-03-23",
+   "days": 45,
+   "source": "human_edited",
+   "move_pct": 24.78,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20100629_20121231.csv",
+   "row": 20,
+   "label": "range",
+   "start": "2011-02-08",
+   "end": "2011-02-09",
+   "source": "human_edited",
+   "days": 2,
+   "move_pct": -5.37,
+   "turns": 0,
+   "rules": [
+    "R6_flip_flop"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "合併後違反 range 寬度或方向規則，需人工",
+   "merge_row": 20
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20150102_20171229.csv",
+   "row": 18,
+   "label": "down",
+   "start": "2015-08-05",
+   "end": "2015-08-24",
+   "days": 14,
+   "source": "human_edited",
+   "move_pct": -21.04,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20150102_20171229.csv",
+   "row": 28,
+   "label": "range",
+   "start": "2015-12-02",
+   "end": "2015-12-16",
+   "days": 11,
+   "source": "human_edited",
+   "move_pct": 1.08,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20150102_20171229.csv",
+   "row": 56,
+   "label": "up",
+   "start": "2017-03-21",
+   "end": "2017-05-10",
+   "days": 36,
+   "source": "human_edited",
+   "move_pct": 26.03,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20150102_20171229.csv",
+   "row": 60,
+   "label": "range",
+   "start": "2017-07-07",
+   "end": "2017-07-31",
+   "days": 17,
+   "source": "human_edited",
+   "move_pct": 3.22,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 1,
+   "label": "up",
+   "start": "2020-01-02",
+   "end": "2020-01-22",
+   "days": 14,
+   "source": "human_edited",
+   "move_pct": 28.05,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 8,
+   "label": "down",
+   "start": "2020-03-04",
+   "end": "2020-03-17",
+   "days": 10,
+   "source": "human",
+   "move_pct": -55.52,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 12,
+   "label": "down",
+   "start": "2020-04-20",
+   "end": "2020-05-01",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": -6.22,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 16,
+   "label": "range",
+   "start": "2020-07-08",
+   "end": "2020-08-10",
+   "days": 24,
+   "source": "human_edited",
+   "move_pct": 3.78,
+   "turns": 3,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 27,
+   "label": "up",
+   "start": "2020-11-16",
+   "end": "2021-02-02",
+   "days": 53,
+   "source": "human_edited",
+   "move_pct": 76.02,
+   "turns": 8,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 28,
+   "label": "down",
+   "start": "2021-02-03",
+   "end": "2021-02-26",
+   "days": 17,
+   "source": "human_edited",
+   "move_pct": -23.53,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 34,
+   "label": "down",
+   "start": "2021-04-14",
+   "end": "2021-06-03",
+   "days": 36,
+   "source": "human_edited",
+   "move_pct": -24.55,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 37,
+   "label": "down",
+   "start": "2021-06-29",
+   "end": "2021-07-23",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": -5.65,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 43,
+   "label": "down",
+   "start": "2021-11-22",
+   "end": "2021-12-20",
+   "days": 20,
+   "source": "human_edited",
+   "move_pct": -25.11,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 47,
+   "label": "down",
+   "start": "2022-01-14",
+   "end": "2022-02-23",
+   "days": 27,
+   "source": "human_edited",
+   "move_pct": -31.76,
+   "turns": 4,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 55,
+   "label": "down",
+   "start": "2022-05-05",
+   "end": "2022-05-16",
+   "days": 8,
+   "source": "human_edited",
+   "move_pct": -18.7,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 59,
+   "label": "down",
+   "start": "2022-06-03",
+   "end": "2022-06-16",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": -9.58,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 60,
+   "label": "up",
+   "start": "2022-06-17",
+   "end": "2022-08-12",
+   "days": 39,
+   "source": "human_edited",
+   "move_pct": 32.51,
+   "turns": 8,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 68,
+   "label": "down",
+   "start": "2022-09-28",
+   "end": "2022-10-20",
+   "days": 17,
+   "source": "human_edited",
+   "move_pct": -32.82,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 70,
+   "label": "down",
+   "start": "2022-11-01",
+   "end": "2022-11-21",
+   "days": 15,
+   "source": "human_edited",
+   "move_pct": -30.54,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "TSLA",
+   "window": "TSLA_20200102_20221230.csv",
+   "row": 72,
+   "label": "down",
+   "start": "2022-12-02",
+   "end": "2022-12-30",
+   "days": 20,
+   "source": "human_edited",
+   "move_pct": -45.86,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "USO",
+   "window": "USO_20200102_20201231.csv",
+   "row": 6,
+   "label": "down",
+   "start": "2020-03-03",
+   "end": "2020-03-27",
+   "days": 19,
+   "source": "human_edited",
+   "move_pct": -79.41,
+   "turns": 6,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "USO",
+   "window": "USO_20200102_20201231.csv",
+   "row": 7,
+   "label": "up",
+   "start": "2020-03-30",
+   "end": "2020-04-07",
+   "days": 7,
+   "source": "human_edited",
+   "move_pct": 18.51,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "USO",
+   "window": "USO_20200102_20201231.csv",
+   "row": 8,
+   "label": "down",
+   "start": "2020-04-08",
+   "end": "2020-04-27",
+   "days": 13,
+   "source": "human_edited",
+   "move_pct": -89.69,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "USO",
+   "window": "USO_20200102_20201231.csv",
+   "row": 14,
+   "label": "down",
+   "start": "2020-06-08",
+   "end": "2020-06-26",
+   "days": 15,
+   "source": "human_edited",
+   "move_pct": -3.63,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "XBI",
+   "window": "XBI_20220103_20221230.csv",
+   "row": 13,
+   "label": "down",
+   "start": "2022-05-04",
+   "end": "2022-05-11",
+   "days": 6,
+   "source": "human_edited",
+   "move_pct": -22.4,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "XBI",
+   "window": "XBI_20220103_20221230.csv",
+   "row": 14,
+   "label": "range",
+   "start": "2022-05-12",
+   "end": "2022-06-07",
+   "days": 18,
+   "source": "human_edited",
+   "move_pct": 11.2,
+   "turns": 4,
+   "rules": [
+    "R3_range_width",
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "XBI",
+   "window": "XBI_20220103_20221230.csv",
+   "row": 35,
+   "label": "range",
+   "start": "2022-12-05",
+   "end": "2022-12-30",
+   "days": 19,
+   "source": "human",
+   "move_pct": 0.14,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "XLE",
+   "window": "XLE_20200102_20201231.csv",
+   "row": 5,
+   "label": "down",
+   "start": "2020-03-04",
+   "end": "2020-03-18",
+   "days": 11,
+   "source": "human_edited",
+   "move_pct": -66.74,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "XLE",
+   "window": "XLE_20200102_20201231.csv",
+   "row": 6,
+   "label": "up",
+   "start": "2020-03-19",
+   "end": "2020-03-26",
+   "days": 6,
+   "source": "human_edited",
+   "move_pct": 19.33,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "XLE",
+   "window": "XLE_20200102_20201231.csv",
+   "row": 9,
+   "label": "range",
+   "start": "2020-04-09",
+   "end": "2020-04-20",
+   "days": 7,
+   "source": "human_edited",
+   "move_pct": -3.05,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "XLE",
+   "window": "XLE_20200102_20201231.csv",
+   "row": 15,
+   "label": "down",
+   "start": "2020-06-09",
+   "end": "2020-07-08",
+   "days": 21,
+   "source": "human_edited",
+   "move_pct": -20.63,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "XLE",
+   "window": "XLE_20200102_20201231.csv",
+   "row": 25,
+   "label": "range",
+   "start": "2020-11-25",
+   "end": "2020-12-09",
+   "days": 10,
+   "source": "human_edited",
+   "move_pct": 2.48,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "XLE",
+   "window": "XLE_20210104_20211231.csv",
+   "row": 31,
+   "label": "range",
+   "start": "2021-11-19",
+   "end": "2021-12-01",
+   "days": 8,
+   "source": "human_edited",
+   "move_pct": -1.21,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "XLE",
+   "window": "XLE_20210104_20211231.csv",
+   "row": 31,
+   "label": "range",
+   "start": "2021-10-27",
+   "end": "2021-12-01",
+   "source": "human_edited",
+   "days": 25,
+   "move_pct": -6.16,
+   "turns": 0,
+   "rules": [
+    "R6_flip_flop"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "合併後違反 range 寬度或方向規則，需人工",
+   "merge_row": 31
+  },
+  {
+   "fund": "XLF",
+   "window": "XLF_20200102_20201231.csv",
+   "row": 4,
+   "label": "down",
+   "start": "2020-02-19",
+   "end": "2020-03-23",
+   "days": 24,
+   "source": "human_edited",
+   "move_pct": -55.84,
+   "turns": 6,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "XLF",
+   "window": "XLF_20200102_20201231.csv",
+   "row": 7,
+   "label": "range",
+   "start": "2020-04-13",
+   "end": "2020-04-20",
+   "days": 6,
+   "source": "human_edited",
+   "move_pct": -2.38,
+   "turns": 1,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  },
+  {
+   "fund": "XLF",
+   "window": "XLF_20200102_20201231.csv",
+   "row": 14,
+   "label": "down",
+   "start": "2020-06-09",
+   "end": "2020-06-26",
+   "days": 14,
+   "source": "human_edited",
+   "move_pct": -14.12,
+   "turns": 2,
+   "rules": [
+    "R4_reversal"
+   ],
+   "auto": false,
+   "fix": null,
+   "reason": "5% 回轉切出的 up/down 段不足 min_len，需人工"
+  }
+ ]
+}

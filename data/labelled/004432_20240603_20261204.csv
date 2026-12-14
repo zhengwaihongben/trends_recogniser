@@ -1,5 +1,6 @@
 ﻿fund,start_date,end_date,label,scale,source,note
-004432,2024-06-03,2024-07-15,range,main,human_edited,
+004432,2024-06-03,2024-06-27,down,main,human_edited,
+004432,2024-06-28,2024-07-15,up,main,human_edited,
 004432,2024-07-16,2024-09-11,down,main,human_edited,
 004432,2024-09-12,2024-10-08,up,main,human_edited,
 004432,2024-10-09,2024-10-17,range,main,human_edited,
