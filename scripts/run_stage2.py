@@ -75,6 +75,7 @@ from trendseg.model import forward, load_params, save_params, softmax  # noqa: E
 from trendseg.train import TrainConfig, train_loop  # noqa: E402
 from trendseg.train_data import (  # noqa: E402
     FEATURE_NAMES,
+    FEATURE_NAMES_AMP,
     FEATURE_NAMES_EXT,
     build_dataset,
     causal_zscore,
@@ -623,9 +624,9 @@ def main(argv=None) -> int:
     )
     parser.add_argument(
         "--feature-set",
-        choices=("base", "ext"),
+        choices=("base", "amp", "ext"),
         default=None,
-        help="特徵欄位組（base＝既有 8 欄；ext＝另加振幅/位置 4 欄，實驗用）",
+        help="特徵欄位組（base＝既有 8 欄；amp＝另加 amp20；ext＝另加振幅/位置 4 欄，實驗用）",
     )
     parser.add_argument(
         "--params",
@@ -672,6 +673,8 @@ def main(argv=None) -> int:
         )
     if args.feature_set == "base":
         cfg.setdefault("features", {})["names"] = list(FEATURE_NAMES)
+    elif args.feature_set == "amp":
+        cfg.setdefault("features", {})["names"] = list(FEATURE_NAMES_AMP)
     elif args.feature_set == "ext":
         cfg.setdefault("features", {})["names"] = list(FEATURE_NAMES_EXT)
     mode, causal_lookback = zscore_settings(cfg)

@@ -47,6 +47,7 @@ from .labeling import load_labels, to_daily
 __all__ = [
     "LABEL_ORDER",
     "FEATURE_NAMES",
+    "FEATURE_NAMES_AMP",
     "FEATURE_NAMES_EXT",
     "window_slices",
     "features",
@@ -87,6 +88,9 @@ FEATURE_NAMES_EXT = FEATURE_NAMES + (
     "amp20",      # 20 日（log 高 - log 低）：近期擺幅
     "dd120",      # log 淨值距 120 日高點：長回撤深度
 )
+
+#: 最小擴充：只加「近期擺幅」一欄（實驗用；`--feature-set amp`）。
+FEATURE_NAMES_AMP = FEATURE_NAMES + ("amp20",)
 
 #: `[scale.<scale>].min_len` 的保底值（config 缺鍵時使用）。
 _DEFAULT_MIN_LEN = {"main": 10, "sub": 5}

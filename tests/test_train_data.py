@@ -191,6 +191,17 @@ def _():
     assert [a for a, _ in out] == list(range(0, 441, 20))
 
 
+@check("features: 最小擴充 (amp) 9 欄，只多 amp20")
+def _():
+    from trendseg.train_data import FEATURE_NAMES_AMP
+
+    assert len(FEATURE_NAMES_AMP) == 9 and FEATURE_NAMES_AMP[-1] == "amp20"
+    assert FEATURE_NAMES_AMP[:8] == FEATURE_NAMES
+    Xa = features(nav_frame(300), names=FEATURE_NAMES_AMP)
+    assert Xa.shape == (300, 9), Xa.shape
+    assert np.isfinite(Xa).all()
+
+
 # --------------------------------------------------------------------------- #
 # 2. features
 # --------------------------------------------------------------------------- #
