@@ -26,6 +26,7 @@ import pandas as pd  # noqa: E402
 import gt_ceiling as G  # noqa: E402
 import run_stage2 as R  # noqa: E402
 from trendseg import dataio  # noqa: E402
+from trendseg.decode import decode_segments  # noqa: E402
 from trendseg.model import load_params  # noqa: E402
 
 TOLS = (0, 1, 2, 3, 5)
@@ -55,6 +56,9 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--params", nargs="+", default=None,
                     help="權重 npz 清單（預設用部署的 artifacts/stage2_causal_seed{0,1,2}）")
+    ap.add_argument("--setting", default="dir_boundary_w1",
+                    choices=["deployed", "dir_only", "dir_boundary_w1", "dir_boundary_w05"],
+                    help="模型解碼設定（deployed=config 現行 decode 預設；dir_boundary_w1 與 docs 舊報告可比）")
     args = ap.parse_args(argv)
 
     cfg = dataio.load_config()
@@ -74,10 +78,13 @@ def main(argv=None) -> int:
         probs = [R.window_probs(p, nav, cfg) for p in plist]
         d = np.mean([np.asarray(x[0], dtype=np.float64) for x in probs], axis=0)
         b = np.mean([np.asarray(x[1], dtype=np.float64) for x in probs], axis=0)
-        segs = R.decode_all(d, b, index, cfg)
+        if args.setting == "deployed":
+            model_segs = decode_segments(d, index, cfg, b)
+        else:
+            model_segs = R.decode_all(d, b, index, cfg)[args.setting]
         pos = {pd.Timestamp(ts).normalize(): i for i, ts in enumerate(index)}
         model = []
-        for s, e, lab in segs["dir_boundary_w1"]:
+        for s, e, lab in model_segs:
             a = pos.get(pd.Timestamp(s).normalize())
             z = pos.get(pd.Timestamp(e).normalize())
             if a is not None and z is not None:
