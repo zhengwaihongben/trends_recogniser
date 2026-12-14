@@ -1,18 +1,14 @@
 **English** · [繁體中文](README.md)
 
-> **Note (2026-12-14):** the Chinese [README.md](README.md) is authoritative and has been updated through 2026-12-14 (stock/index coverage, asset split, GT rules, dir-only decode). This English translation is a snapshot from 2026-12-11; its data and model numbers are outdated.
-
 ---
 
 # trends_recogniser
 
-A **trend segmentation labeling** project for fund NAV curves: it splits a NAV history into consecutive "uptrend / downtrend / sideways range" segments and marks the turning points. The output is segmented label data ready for machine-learning training.
+A **trend segmentation labeling** project for fund NAV curves: it splits a NAV history into consecutive segments of "uptrend / downtrend / sideways range" and marks the turning points. The output is segmented label data ready for machine-learning training.
 
 **This is a standalone project**: it was conceptually inspired by NAV event detection in `fund_analyzer`, but it is not a sub-project of it and does not depend on its code or data formats. It installs, runs and ships on its own; the only contact point is the optional integration described in `docs/fund_analyzer_整合開發說明.md`.
 
 The goal is not trading signals but an objective description of "what trend is this fund in during this stretch". The inspiring z-score event detection in `fund_analyzer` catches only 1–11 trading-day spikes, not 1–5 month trends; this project works at the latter scale.
-
-> This project started from a `基金趨勢識別子專案_交接.md` handover note that was lost in an accidental deletion and cannot be recovered. **This README is now the authoritative description of the project**; the formal contract for labeling rules remains `labeling_spec.md`.
 
 ## 1. Core Design Decisions (read this first; everything below follows from it)
 
@@ -37,13 +33,21 @@ trendseg/                 pure computation layer (no GUI; network access confine
   labeling.py             label-file schema, load/save, validate() rules
   prelabel.py             pre-labeler: 3-state HMM + binary segmentation + multi-window slope rules, ensembled
   window.py               labeling windows (DEFAULT_START = 2024-01-01)
+  train_data.py           features (8 columns) / dataset building / loose-labels supervision masks
+  train.py                numpy hand-written CNN training loop (Adam, early stopping)
+  model.py                numpy hand-written forward/backward (dilated convolution, two heads)
+  decode.py               DP segmentation decoding (optional segment-level fit cuts)
+  fitseg.py               segment-level linear-fit cuts (optional; `[fitseg]` off by default)
+  eval.py                 boundary/direction metrics (±tol, micro/macro)
+  baseline.py             Stage 0 control and fixed splits
+  provenance.py           training fingerprint (git_head / dataset / config sha256)
 tools/
-  labeler.py              labeling GUI (tkinter + matplotlib), with --list/--next/--source/--selftest
+  labeler.py              labeling GUI (tkinter + matplotlib), with --list/--next/--source/--raw/--label-dir/--conflicts/--selftest
   labeler_logic.py        pure functions: split/merge/move/validate, colors and help text; unit-testable
   tooltip.py              toolbar tooltip strings
   predict_logic.py        pure logic behind the inference GUI: CSV parsing, model inference, summaries (unit-testable)
   predict_gui.py          inference GUI (tkinter + matplotlib), with --selftest
-annotate_gui.py           graphical launcher: fetch, fetch-and-label, list, delete-this-window
+annotate_gui.py           graphical launcher: fetch, fetch-and-label, review suspicious segments, list, delete-this-window
 annotate_gui_logic.py     pure logic for the launcher (list union, status, delete/move)
 annotate.py               legacy command-line Q&A flow (CLI)
 annotate.bat              double-click entry (= annotate_gui.py); annotate_gui.bat is identical
@@ -51,16 +55,42 @@ annotate_cli.bat          legacy CLI entry (= annotate.py)
 predict_gui.bat           double-click entry for the inference GUI (= tools/predict_gui.py)
 scripts/
   fetch_nav.py            batch NAV fetching (--start/--end/--refresh/--full)
+  fetch_index.py          batch index fetching (Tencent)
+  fetch_stock.py          stock daily bars (A-shares / HK / US; --adjust/--record/--windows plan)
   fetch_windows.py        batch-fetch multiple windows from a list
   make_candidates.py      generate pre-label candidate files
+  plan_train_windows.py   plan windows for additional labeling
   run_baseline.py         Stage 0 baseline measurement (all-range / HMM / rule slope)
   run_stage1.py           Stage 1 feature-model measurement (direction HGB + boundary HGB + DP)
   predict_stage1.py       predict unlabeled windows with the trained Stage 1 model
   run_stage2.py           Stage 2 network training/evaluation (pure numpy CNN + DP, multi-seed)
   predict_stage2.py       predict unlabeled windows with the trained Stage 2 model
+  eval_ensemble.py        ensemble evaluation (probability average across seeds)
+  eval_fitseg.py          segment-level fit cuts / fused decoding evaluation (test/dev comparison)
+  eval_error_analysis.py  error analysis (signed offsets, missed-reversal depth, label confusion, by asset)
+  feature_ext_report.py   feature-extension experiment report
+  sweep_decode.py         decode parameter sweep (segment-count prior / boundary weight, etc.)
+  deploy_compare.py       deployed decode comparison (config default vs dir_only)
+  report_by_asset.py      aggregate results by asset class (index/stock/fund)
+  build_train_manifest.py rebuild the training split fingerprint `docs/train_manifest.json`
+  gt_lint.py              full-corpus GT lint (error / warn / leak)
+  gt_ceiling.py           blind-label ceiling sampling (sample/list/launch/score)
+  gt_conflicts.py         GT suspicious-segment list and per-segment review
+  gt_rules_audit.py       GT granularity rule audit (R1–R6)
+  gt_rules_apply.py       GT granularity rule auto-fix (--apply / --restore)
+  gt_normalize.py         GT internal structure normalization (re-cut by rules)
+  gt_p1_audit.py          leak grading + stratified sampling (manual review)
+  gt_leak_plan.py         leak split plan / apply
+  gt_flipflop_plan.py     adjacent same-direction segment detection (applied with gt_apply_merges.py)
+  gt_range_audit.py       range amplitude audit / repair evaluation
+  gt_range_apply_b.py     apply class-B range fixes
+  gt_range_wide_plan.py   over-wide range detection (re-labeled with gt_range_relabel.py)
+  gt_range_split_plan.py  split suggestions for oversized-amplitude segments (suggestions only)
+  stock_ceiling_threeway.py three-way comparison for 10 blind-labeled stock windows (human / model / GT)
   validate_labels.py      validate label files (human-readable conclusions)
   migrate_filenames.py    old naming → new naming (one-off)
-  trim_raw_window.py      crop an over-wide raw file to a given range (one-off)
+  trim_raw_window.py      crop an over-wide raw file to a given range (one-off tool)
+
 data/
   non_labelled/           raw NAV awaiting labeling (<code>_<startYYYYMMDD>_<endYYYYMMDD>.csv)
   labelled/               finished labels (same naming, one file per window)
@@ -70,14 +100,15 @@ data/
   .autosave/              labeling drafts (reloaded with Ctrl+D)
   .tmp/backup_raw/        backups taken before re-fetching overwrites a file
   .tmp/rename_backup/     backups taken before renaming
-tests/                    17 test files, each runnable independently
+tests/                    30 test files, each runnable independently
 docs/
   fund_analyzer_整合開發說明.md   optional integration note (not needed to run this project)
 labeling_spec.md          labeling spec (scales, conventions, validation rules, pilot flow)
 config.toml               single source of parameters (scales, tolerances, pre-label settings)
+requirements.txt          direct dependencies (numpy / pandas / matplotlib; Python ≥ 3.11)
 ```
 
-File names are always `<code>_<startYYYYMMDD>_<endYYYYMMDD>.csv`; one fund may have several windows at once (for example `018147` has both a 2023 and a 2024 window).
+File names are always `<code>_<startYYYYMMDD>_<endYYYYMMDD>.csv`; one instrument may have several windows at once (for example `018147` has both a 2023 and a 2024 window).
 
 ## 3. Data Formats
 
@@ -125,7 +156,8 @@ fund,start_date,end_date,label,scale,source,note
 
 Double-click `annotate.bat` (or `annotate_gui.bat`):
 
-1. Enter a fund code (for example `016452`), a start date and an end date
+1. Enter a fund / index / stock code (for example `016452`, `SH000001`, `600519`, `AAPL`), a start date and an end date.
+   Funds use Eastmoney cumulative NAV; stocks and indices use Tencent (A-shares) / Yahoo (US) daily bars. Whether a 6-digit code is a fund or a stock is decided by `[assets].stocks` in `config.toml` (see `trendseg/navsource.py`).
 2. `只抓取` (fetch only): fetch NAV → write into `data/non_labelled` → do not open the labeler
    or `抓取並標注` (fetch and label): same, but open the labeler for that window right after writing
 3. In the labeler, drag boundaries with the mouse, press `s` to split, `m` to merge, `1/2/3` to change labels
@@ -190,6 +222,65 @@ python -X utf8 scripts\make_candidates.py --fund 016452
 ```
 
 `--source` accepts `auto` (default: labelled → in_progress → candidates → blank), `blank`, `labelled`, `progress`, `candidates`.
+`--label-dir PATH` writes labels/drafts to another directory (default `data/labelled`), used for blind labeling and ceiling sampling.
+
+### GT ceiling sampling (blind labeling → segment-boundary F1 ceiling)
+
+```bat
+python -X utf8 scripts\gt_ceiling.py sample   :: stratified 30 windows (10 each: index/stock/fund)
+python -X utf8 scripts\gt_ceiling.py list     :: check progress
+python -X utf8 scripts\gt_ceiling.py launch   :: open labeler per window for blind labeling (--source blank)
+python -X utf8 scripts\gt_ceiling.py score    :: compute ceiling → docs\gt_ceiling_results.json
+```
+
+Why: the leak candidates from `gt_lint.py` (759 segments measured 2026-12-14; the old 660 are in `docs/gt_p1_audit.md`) imply a "semantic ceiling", but there was no number for it.
+Blind labels always go to `data/gt_ceiling/labels/`, **never overwriting the real GT in `data/labelled/`**,
+so no backup/restore is needed. Protocol and interpretation are in `docs/gt_ceiling_protocol.md`.
+
+### Stock daily bars (A-shares / HK / US)
+
+```bat
+python -X utf8 scripts\fetch_stock.py 600519 --start 2010-01-01 --end 2012-12-31 --record
+python -X utf8 scripts\fetch_stock.py 00700 --windows plan
+python -X utf8 scripts\fetch_stock.py AAPL --start 2010-01-01 --end 2012-12-31 --record
+python -X utf8 scripts\fetch_stock.py usAAPL US.MSFT SPY --dry-run
+python -X utf8 scripts\fetch_stock.py --list-record
+```
+
+Positional arguments may mix all three markets; they are normalized internally:
+
+| Market | Accepted input | Internal code | Filename code | `source` |
+|---|---|---|---|---|
+| A-share | `600519` / `sh600519` / `SH600519` | `SH600519` | `600519` | `tencent` |
+| HK | `00700` / `hk00700` | `HK00700` | `00700` | `tencent` |
+| US | `AAPL` / `aapl` / `usAAPL` / `us.AAPL` / `US.AAPL` | `US.AAPL` | `AAPL` | `yahoo` |
+
+- **US data source**: Yahoo Finance chart API (`urllib`, no extra dependency) —
+  `https://query1.finance.yahoo.com/v8/finance/chart/AAPL?period1=0&period2=9999999999&interval=1d&events=div%2Csplit`.
+  One request returns the full history; the range is cropped in Python. **Both Eastmoney and Tencent fail, measured**: (1) Eastmoney's
+  push2his kline path is completely cut off on this machine — quote endpoints on the same host return JSON, but kline
+  returns `Remote end closed connection` regardless of parameters; (2) Tencent's fqkline is the A-share/HK endpoint and US
+  is broken — `count=640` returns 2 rows, `count=3000` returns empty, and a date range returns 1 row.
+  So `fetch_us.py` only uses Yahoo; a non-empty `chart.error` or empty `chart.result` is always an error.
+- **Code format**: `US.` prefix (stored internally as `US.AAPL`), stripped in file names (`AAPL_*.csv`).
+  Rule: after stripping the prefix it must match `^[A-Z][A-Z0-9.\-]{0,9}$`; purely numeric codes are rejected (they are A-shares/HK).
+  Yahoo's own US tickers use hyphens (`BRK-B`); dotted forms (`BRK.B`) are not found, and the error message says so.
+- **Adjustment**: `--adjust hfq` (default, backward adjustment) / `qfq` (forward) / `none` (unadjusted).
+  US mapping: `hfq` = Yahoo `adjclose` (adjusted for splits and dividends; the last day equals the raw close and earlier
+  days are scaled up, **always positive**); `qfq` = Yahoo `close` (Yahoo's `close` is **already split-adjusted**; measured
+  AAPL 2014-06-05 `close` is 23.12 while the actual traded close was 647.35 = 23.12 × 28 (7:1 and
+  4:1 splits), so there is no second split adjustment; it only lacks dividends); `none` = multiply `close`
+  by the subsequent split factors to restore the actual traded price — this creates fake huge single-day drops across
+  split dates (AAPL 2014-06-09 7:1 split looks like −85%), so split checks must use `hfq` / `qfq`.
+  **Why forward adjustment can go negative**: that is Eastmoney `fqt=1` behavior — it scales early
+  prices by later splits/rights issues, and high-dividend, long-history stocks get pushed below 0 (measured AAPL 1990-01-02 = −10.55,
+  `sh600519` 2001-08-27 = −312.68); negative prices cannot be log-transformed, and trend segmentation is out of the question. Yahoo does not
+  have this problem, but the fetch layer still errors on any `NAV <= 0` and the message says "use --adjust hfq instead".
+- **File names and cache**: file names never include the market prefix and use the actual first/last trading day (`data/non_labelled/AAPL_20100104_20121231.csv`); the full-history cache is `data/.cache/stock/<code>_<adjust>.csv` (US example: `US.AAPL_hfq.csv`).
+- **Fetch record**: `--list-record` reads the same `data/stock_record.csv` and **lists A-shares, HK and US together** (`source` column distinguishes `tencent` / `yahoo`). The record key is `(code, adjust, start, end)`; re-fetching the same key overwrites that row.
+- **Tests**: `tests/test_fetch_us.py` (offline, 98 checks, fake `_http_bytes` + fake Yahoo payload), `tests/test_stockfetch.py` (with US routing, 94 checks), `tests/test_fetch_stock.py` (37 checks). US `full_history` / `get_range` / `plan_windows` / `fetch_and_record` share the same path with A-shares; only the source is routed by `fetch_us.is_us_symbol()`.
+- **Integration with the annotation entry points**: the GUI's fetch / fetch-and-label and `annotate.py --fetch/--refetch` accept the same stock/index codes — routing is in `trendseg/navsource.py` (`[assets].stocks` or alphabetic shape → `stockfetch`, otherwise → `fetch`), and filenames are always converted to the filename code (`SH600519` → `600519_*.csv`, `US.AAPL` → `AAPL_*.csv`), matching `fetch_stock.py --record`, so one instrument is never split into two codes.
+- **Integration with the inference GUI**: `predict_gui` / `predict_logic.load_window_with_fetch` also route on-demand fetching through `navsource` — stocks/indices (`600519`, `AAPL`, `SH000001`) hit exchange data, funds still use Eastmoney; both routes are covered by `--selftest` and `tests/test_predict_logic.py`.
 
 ## 5. Models: GBDT and the Dilated CNN
 
@@ -197,9 +288,9 @@ This section covers the two model routes themselves: what they are, how they are
 
 ### 5.1 What both routes share
 
-- **Same input**: `build_dataset()` yields **2,715 samples x 200 days x 8 features** (183 windows, 84 instruments). All eight features use past data only: `log_nav_z`, `ret_z`, `ret5_z`, `std20`, `std60`, `ma20_gap`, `ma60_gap`, `dd60`.
-- **Same split**: grouped by **instrument** (never by sample) — test 8 instruments / 25 windows / 796 boundaries, dev 4 / 12 / 308, train 72 / 146.
-- **Same output**: both models emit daily direction probabilities (3 classes) plus daily boundary probabilities (one per edge), fed to the same `decode_segments()` dynamic program (`[decode]`: percentile q70/q95, `boundary_weight=0.05`, `refine_band=4`, `merge_short_span=2`).
+- **Same input**: `build_dataset()` yields **2,995 samples × 200 days × 8 features** (205 windows that fit a 200-day sample, 91 instruments; 206 label files, and `018147_20230317_20231205` is too short for one window and is skipped). All eight features use past data only: `log_nav_z`, `ret_z`, `ret5_z`, `std20`, `std60`, `ma20_gap`, `ma60_gap`, `dd60`.
+- **Same split**: grouped by **instrument** (never by sample). `[split].mode = "md5"` (default, historically comparable): test 8 instruments / 25 windows, dev 4 / 12, train 79 / 168 (boundary baseline in `docs/train_manifest.json`: test 804 / dev 320 / train 5,727). Setting it to `"asset"` splits three pools (index / stock / fund) independently (test 10 instruments / 26 windows, dev 5 / 11, train 76 / 168), guaranteeing stocks are actually covered in test and dev for the first time (`scripts/report_by_asset.py` aggregates by class; `run_stage1/run_stage2 --split-mode asset` overrides). All numbers above are on the 2026-12-14 GT after the rule fixes.
+- **Same output**: both models emit daily direction probabilities (3 classes) plus daily boundary probabilities (one per edge), fed to the same `decode_segments()` dynamic program (`[decode]`: percentile q70/q95, `boundary_weight=0.0` (dir_only since 2026-12-14), `refine_band=4`, `merge_short_span=2`, `seg_prior_weight=0.0`).
 - So score differences reflect the **model**, not the decoder or post-processing.
 
 ### 5.2 Stage 1: gradient-boosted trees (GBDT)
@@ -213,17 +304,19 @@ This section covers the two model routes themselves: what they are, how they are
 
 **Training settings**: 120 trees (`max_iter=120`), `learning_rate=0.1`, `max_depth=6`, `min_samples_leaf=20`, `class_weight="balanced"` (to offset the `range` majority), `random_state=0`. Direction rows keep only supervised days (boundary +/-1 day and short segments excluded); boundary rows keep only edges where both days carry labels.
 
-**Training cost**: about **2 minutes** per fit; model size **1.78 MB**; roughly 64k day-rows for the direction head. Rerun with `python -X utf8 scripts\run_stage1.py` (writes `artifacts/stage1_model.pkl` and `docs/stage1_results.json` by default).
+**Training cost**: about **2 minutes** per fit; model size **1.78 MB**; roughly 64k day-rows for the direction head. Rerun with `python -X utf8 scripts\run_stage1.py --i-know-this-trains` (writes `artifacts/stage1_model.pkl` and `docs/stage1_results.json` by default; feature standardization follows `[training].zscore_mode`, now `causal`, matching Stage 2).
 
-**Current scores** (rerun 2026-12-11, 183-window corpus, tolerance +/-5 days):
+**v7 GT baseline scores** (rerun 2026-12-12 evening on v7 GT; tolerance ±5 days; causal features, matching the default; Stage 1 has not been rerun on the 2026-12-14 rule-fixed GT yet):
 
 | Setting | test F1 | P | R | direction agreement | count ratio |
 |---|---|---|---|---|---|
-| direction only (`dir_only`) | **0.577** | 0.504 | 0.673 | 0.622 | 1.69 |
-| direction + boundary w1.0 | 0.550 | 0.539 | 0.562 | 0.593 | 1.43 |
-| direction + boundary w0.5 | 0.554 | 0.534 | 0.577 | 0.587 | 1.46 |
+| direction only (`dir_only`) | 0.584 | 0.508 | 0.688 | 0.617 | 1.64 |
+| direction + boundary w1.0 | 0.580 | 0.523 | 0.651 | 0.559 | 1.48 |
+| direction + boundary w0.5 | **0.585** | 0.523 | 0.664 | 0.580 | 1.53 |
 
-dev 0.499 (direction only), train 0.543. **Reading**: recall is fine (0.67) but the count ratio of 1.69 means it cuts about 70% more segments than the human labels — trees have no notion of time, so they guess turns from pairwise features and over-segment. Its role here is a **cheap, interpretable floor**.
+dev 0.536 (direction only / w0.5 tie), train 0.612–0.616. Same-GT `slice` control (uses future information): test 0.595 (`dir_only`) / 0.587 / 0.582, dev 0.539, train 0.587–0.598 (`docs/stage1_results_slice.json`) — about a 0.01 difference; trees barely benefit from peeking at the future because the features are already local quantities.
+
+**Reading**: recall is fine (0.65–0.69), but the count ratio of 1.5–1.6 means it cuts over 50% more segments than the human labels — trees have no notion of time, so they guess turns from pairwise features and over-segment; the boundary head adds almost nothing to F1. Its role in this project is a **cheap, interpretable control**, not the main model (Stage 2 causal ensemble test 0.6471).
 
 ### 5.3 Stage 2: the dilated CNN (primary model)
 
@@ -244,23 +337,25 @@ X (B,200,8)
 
 **Loss** (three terms, all per day / per edge):
 
-1. Direction cross-entropy with class weights, plus **short-segment weighting**: whole labelled segments up to 15 days are multiplied by `[model].short_boost_weight=2.0` (`short_boost_max_days=15`) — aimed squarely at the "model calls a 5-15 day middle `range`" failure.
+1. Direction cross-entropy with class weights. The direction weight mode is set by `[model].dir_weight_mode`, now **`"segment"`** (2026-12-13: every segment gets the same total weight, 1/L per day inside it, so long segments no longer dominate; dev 0.5987→0.6256, test 0.5892→0.6019, count ratio 0.858→0.905); the old `"boost"` remains selectable: segments up to 15 days are multiplied by `[model].short_boost_weight=2.0` (`short_boost_max_days=15`) — aimed squarely at the "model calls a 5–15 day middle `range`" failure.
 2. Boundary binary cross-entropy against **Gaussian-softened targets** (`bnd_target_sigma=0.75`: true cut 1.0, neighbours 0.62, then 0.11), weighted by `bnd_weight=0.1`.
-3. No direction supervision within +/-1 day of a boundary (`ignore_band_days=1`; human labels carry that one-day blur).
+3. No direction supervision within ±1 day of a boundary (`ignore_band_days=1`; human labels carry that one-day blur).
 
-**Training cost**: Adam (`lr=1e-3`, `weight_decay=1e-4`), batch 16, up to 80 epochs, `patience=8` early stopping on dev loss. **One seed takes 9-15 minutes** (CPU, 183-window corpus: 640-876 s measured); rerun with `python -X utf8 scripts\run_stage2.py --mode slice --seed 0 --hidden 64 --epochs 80`. Weights live in `artifacts/stage2_slice_seed{0,1,2}_params.npz` (~169 KB each).
+**Training cost**: Adam (`lr=1e-3`, `weight_decay=1e-4`, bias correction), batch 16, up to 80 epochs, `patience=8` early stopping on dev loss. **One seed takes 9–15 minutes** (CPU, 183-window corpus: 640–876 s measured, varying with load); rerun with `python -X utf8 scripts\run_stage2.py --mode causal --seed 0 --hidden 64 --epochs 80`. Weights live in `artifacts/stage2_<mode>_seed{0,1,2}_params.npz` (~165–169 KB each); `<mode>` comes from `[training].zscore_mode` in `config.toml`, and the inference side (GUI / `predict_stage2.py` / `predict_logic.infer`) loads the matching mode automatically; the `slice` variant is kept as a control.
 
-**Current scores** (deployment decode, +/-10-day tolerance, three-seed average): test F1 **0.626** (P 0.780 / R 0.523), boundary MAE **1.25 trading days**, +/-1-day 75.1%, short-segment recall 0.464 / precision 0.648, count ratio 0.658; dev F1 **0.684**. Full table in `docs/short_boost_results.json`.
+**v7 GT baseline scores** (2026-12-13, official deployment decode; tolerance ±5 days, three-seed probability average, v7 GT corpus 190 instruments / 25 test windows; early stopping on dev loss, no test peeking; **default `zscore_mode="causal"`**, **default `dir_weight_mode="segment"` (2026-12-13)**): test F1 **0.6471** (P 0.7282 / R 0.5823, count ratio 0.909, direction agreement 0.729); dev F1 **0.6603**. Rerun with `python -X utf8 scripts\eval_fitseg.py` (v7 GT). Results on the 2026-12-14 rule-fixed GT with the dir_only deployment decode are in §7.8–§7.9.
+
+Control: `slice` normalization (each slice includes the mean/std of the next 250 days, valid only for offline review) test 0.6421 / dev 0.6962 — an **optimistic ceiling that uses future information**, not a deployable number (this row uses the old boost weights, not retrained with segment weighting). The optional `[fitseg]` fused decoding (off by default) gives causal test 0.6561 / dev 0.6216; strong GUI windows still get chopped, see §6.1 and `docs/gt_p1_audit.md`.
 
 ### 5.4 Three seeds (why production runs three models)
 
 **What a seed is**: `[train].seed` changes exactly two things — weight initialization and the batch shuffle order. Same architecture, same data, same hyperparameters, another seed = **another independent fit** that lands in a different local minimum.
 
-**How they are trained**: `--seed 0/1/2`, three fits with no shared weights (training cost x3, about 30-45 minutes).
+**How they are trained**: `--seed 0/1/2`, three fits with no shared weights (training cost ×3, about 30–45 minutes).
 
 **How they are merged**: not a vote — the daily direction softmaxes and boundary sigmoids are **averaged in probability space**, then handed to the same DP decoder. The average is still a valid distribution, so the decoder is unchanged.
 
-**Side-by-side on the same test set** (183-window corpus, deployment decode, +/-5-day tolerance, test 25 windows):
+**Side-by-side on the same test set** (2026-12-11 old corpus; current numbers in §5.5):
 
 | | test F1 | P | R | boundary MAE | dev F1 |
 |---|---|---|---|---|---|
@@ -271,69 +366,133 @@ X (B,200,8)
 
 **Reading**:
 
-- Single seeds already differ by **0.03 F1** (0.602-0.634) — more than any tuning change produced, which is why a single-seed result must never be reported as "the model improved".
+- Single seeds already differ by **0.03 F1** (0.602–0.634) — more than any tuning change produced, which is why a single-seed result must never be reported as "the model improved".
 - The average is not the best on F1 (0.623 < seed0's 0.634) but has the **highest precision (0.795), lowest boundary MAE (1.30) and highest dev F1 (0.694)**; seed0's test lead does not reproduce on dev, so it is test-set luck.
 - Production uses the three-seed average because it is clearly better on **dev, which was never used for tuning**, not because it wins the test score.
 
-**Cost**: training x3; at inference the features are computed once and only the model part triples (0.07 -> 0.14 s on 566 trading days). Use it via the GUI checkbox "3-seed average (more accurate, ~2x slower)", `scripts/predict_stage2.py --ensemble`, or `predict_logic.infer(..., ensemble=True)`.
+**Cost**: training ×3; at inference the features are computed once and only the model part triples (0.07 → 0.14 s on 566 trading days). Use it via the GUI checkbox "3-seed average (more accurate, ~2x slower)", `scripts/predict_stage2.py --ensemble`, or `predict_logic.infer(..., ensemble=True)`.
 
-### 5.5 Summary table (2026-12-11, official weights)
+### 5.5 v7 GT baseline summary table (2026-12-13 snapshot; 2026-12-14 new GT / dir_only in §7.8–7.9)
 
-| Model | test F1 | P | R | boundary MAE | count ratio | Note |
-|---|---|---|---|---|---|---|
-| Stage 0 slope rule | 0.392\* | 0.360 | 0.237 | — | — | non-learning floor |
-| Stage 0 HMM | 0.335\* | 0.633 | 0.228 | — | — | very low recall |
-| Stage 1 GBDT | 0.577 | 0.504 | 0.673 | — | 1.69 | over-segments, no time model |
-| Stage 2 single seed0 | 0.634 | 0.775 | 0.536 | 1.35 | — | +/-5-day tolerance |
-| **Stage 2 three-seed average (default)** | **0.623** | **0.795** | 0.512 | **1.30** | — | +/-5-day tolerance |
-| same, official report convention | **0.626** | 0.780 | 0.523 | 1.25 | 0.658 | +/-10-day tolerance |
+| Model | test F1 | P | R | count ratio | Note |
+|---|---|---|---|---|---|
+| Stage 0 slope rule | 0.392\* | 0.360 | 0.237 | — | non-learning floor |
+| Stage 0 HMM | 0.335\* | 0.633 | 0.228 | — | very low recall |
+| Stage 1 GBDT | 0.585 | 0.523 | 0.664 | 1.53 | over-segments, no time model (causal rerun; slice 0.595) |
+| Stage 2 three-seed average (**default causal**) | **0.6471** | 0.7282 | 0.5823 | 0.909 | dev 0.6603, ±5-day tolerance; early stop on dev; segment weighting |
+| Stage 2 + segment-level FIT fusion (`[fitseg]`, off by default) | 0.6561 | 0.6894 | 0.6258 | 1.000 | dev 0.6216; strong GUI windows get chopped, see §6.1 |
+| Stage 2 `slice` control (uses future info, old boost weights) | 0.6421 | 0.7674 | 0.5520 | 0.867 | dev 0.6962; optimistic offline-review ceiling |
 
 \* Stage 0 numbers were measured on the older 135-window corpus and are a floor reference only. A count ratio below 1 means fewer segments than the human labels (conservative); above 1 means over-segmentation.
 
-**One-line summary**: GBDT is the fast, interpretable floor that over-segments; the dilated CNN lifts test F1 from 0.58 to 0.62-0.63 and pushes boundary error under 1.3 trading days; averaging three seeds is not about the F1 headline but about stabilising boundary position and dev performance.
+> This table is the v7 GT, `md5` split historical baseline. With the 2026-12-14 rule-fixed GT (206 windows, 6,851 segments), `asset` split, old deployed weights + `dir_only` decode: test micro F1 **0.6804** / dev **0.6520** (test 26 windows; new weights not deployed; see `docs/deploy_dir_only_compare.md`).
+
+**Levers verified as ineffective** (2026-12-12, see `docs/error_analysis.md` appendix): fused decoding (hurts strong windows),
+direction class weights (test −0.017), boundary Tversky (recall offset by q70 normalization), input feature expansion
+(+2 columns +0.001, +6 columns −0.018); segment-level supervision weighting measured −0.028 under old boost,
+but 2026-12-13 retested as pure `dir_weight_mode="segment"` it gave test **+0.013** / dev **+0.027** and became the default
+(`docs/decode_calibration_2026-12-13.md`). Consistent conclusion: the existing 8 shape features are saturated;
+the bottleneck is supervision signal and the human boundary definition, not model capacity or loss shape.
+
+**Error sources (2026-12-14 expansion)**: `scripts/eval_error_analysis.py` now also reports signed offsets, missed-reversal depth,
+range/trend label confusion, by-asset and by-volatility views. The conclusions complement `docs/error_analysis.md`:
+83% of test FNs correspond to <5% reversals (fine GT granularity, not missed big turns); 74–87% of FP/FN distances are ≥6 days (whole-segment over/under-cut,
+not boundary jitter); 22.9% of matched cut pairs have different labels, almost all range↔up/down (`up->down` only 1 pair),
+so the main bottleneck is range determination, not cut placement. Details in [`docs/error_analysis_2026-12-14.md`](docs/error_analysis_2026-12-14.md).
+
+**One-line summary**: GBDT is the fast, interpretable floor that over-segments; the dilated CNN lifts test F1 from 0.58 to 0.62–0.64; averaging three seeds is not about the F1 headline but about stabilising boundary position and dev performance.
 
 Interface, every `config.toml` key, and the per-day label / dataset contracts are in [`docs/ml_training_architecture.md`](docs/ml_training_architecture.md).
 
-## 6. Data Inventory (2026-12-11)
+## 6. Data Inventory (2026-12-14, after GT rule fixes)
 
 Actual counts (rerun anytime):
 
 ```bat
-C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 -c "import glob,csv,os; [print(d, len(glob.glob(d+'/*.csv'))) for d in ('data/non_labelled','data/labelled','data/candidates','data/in_progress','data/retired_raw')]"
+C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 -c "import glob; [print(d, len(glob.glob(d+'/*.csv'))) for d in ('data/non_labelled','data/labelled','data/candidates','data/in_progress','data/retired_raw')]"
 ```
 
 ```
-data/non_labelled 204
-data/labelled 173
-data/candidates 46
+data/non_labelled 177
+data/labelled 206
+data/candidates 52
 data/in_progress 0
-data/retired_raw 175
+data/retired_raw 208
 ```
 
-- Labeled windows: **184 labeled files / 183 usable windows** (windows of the same instrument never overlap; most instruments have 2–6 windows)
-- Instruments covered: **84** (17 indices + 67 funds; each is an independent instrument at split time)
-- Total segments: **5,347** (total after the third plus group-A/B labeling rounds)
-- Split boundary targets: test **796** (25 windows; test = 3 indices + 5 funds), dev 4 instruments (12 windows / 308 boundaries), train 72 instruments (146 windows)
-- Window length: 164–733 trading days (median **527** ≈ 2.1 years); 5–38 segments per window
-- Awaiting labeling: **204** files in `non_labelled` (measured 2026-12-11)
-- Pre-label candidates: **46** files in `candidates` (including stale drafts of already-labeled windows, kept for reference; no longer extended)
-- Archived raw NAV: **175** files in `retired_raw`
-- Historic decision (2026-12-06): the 9 segments of `012553_20210721_20261204` beyond its NAV were handled as "not used for training/eval, file kept". That file has since been moved out of `labelled` entirely (now under `data/.tmp/removed_labelled/`, with a `candidates` copy), so the current corpus does not include it.
-- Data decision (2026-12-08): **indices and funds are mixed in one model**; at split time indices are just instruments like funds, grouped by the `fund` column.
+- Labeled windows: **206 label files / 205 usable windows** (windows of the same instrument never overlap; most instruments have 2–9 windows)
+- Instruments covered: **91** (17 indices + 23 stocks/ETFs + 51 funds; each is an independent instrument at split time)
+- Total segments: **6,851** (2026-12-14 GT granularity rule auto-fix: 227 auto findings applied, iterated 3 rounds to auto=0; before the fix 6,625)
+- Splits (`docs/train_manifest.json`, rebuilt 2026-12-14): `md5` train 79 instruments / 168 windows, dev 4 / 12, test 8 / 25 (boundary baseline train 5,727 / dev 320 / test 804); `asset` train 76 / 168, dev 5 / 11, test 10 / 26
+- Window length: 164–756 trading days (median **512** ≈ 2.0 years); 5–99 segments per window
+- Awaiting labeling: **177** files in `non_labelled`; pre-label candidates **52** (including stale drafts of already-labeled windows, kept for reference, no longer extended); archived raw NAV **208**; stock fetch records `data/stock_record.csv` **32** rows
+- Historic decisions (2026-12-06 / 12-08): `012553_20210721_20261204` was moved out of `labelled` entirely (`data/.tmp/removed_labelled/`); indices, funds and stocks are all mixed in one model, each an independent instrument at split time, grouped only by the `fund` column.
 
-**Sampling result** (`build_dataset()`, `window=200`): **2,715 samples, 84 instruments, 183 windows**, `truncated` 0. Only `018147_20230317_20231205` (164 trading days) is skipped for being shorter than one window.
+**Sampling result** (`build_dataset()`, `window=200`): **2,995 samples, 91 instruments, 205 windows**, `truncated` 0. Only `018147_20230317_20231205` (164 trading days) is skipped for being shorter than one window.
 
-The most segment-heavy instrument is `SH000001` (226 segments, about 7.5%), then `161725` (5 windows, 123 segments, about 4.1%). They got many segments because they move a lot and cut finely, which does not make them more important — neither the split nor the scores should let them dominate.
+The most segment-heavy instruments are `QQQ` (237 segments, about 3.5%), `SH000001` (234 segments, about 3.4%) and `TSLA` (211) — many segments just mean high volatility and fine cuts, not greater importance; neither the split nor the scores should let them dominate.
 
-**Known data-quality problem**: the corpus holds **35 `source=model` segments** (candidate drafts carried over without segment-by-segment review), spread over the newly labeled windows; sweep them in the GUI and press `p` on each before treating them as ground truth.
+**GT quality now** (`scripts/gt_lint.py`, measured 2026-12-14): 0 errors, 205 instruments with warnings; **3,544 warnings** (`short_advice` 3,370, `too_many` 164, `range_wide` 7, `flip_flop` 2, `segment_long` 1); **759 leak segments** (same-direction continuation inside a strong reversal, which the model cannot learn; a main source of the recall ceiling). The `scripts/gt_rules_audit.py` rule audit leaves **258 findings needing human review** (R4 251 / R3 7 / R5 1 / R6 2), with 0 auto-fixable.
+
+**GT maintenance tools** (all using the same `validate()` as the single source of truth):
+
+| Tool | Purpose |
+|---|---|
+| `scripts/gt_lint.py` | Full-corpus lint (error / warn / leak), outputs JSON |
+| `scripts/gt_ceiling.py` | Blind-label ceiling sampling and scoring (`sample` / `list` / `launch` / `score`) |
+| `scripts/gt_conflicts.py` | Suspicious-segment list: endpoint direction contradiction or in-segment overshoot; opens the labeler per segment for review (see `docs/gt_conflicts.md`) |
+| `scripts/gt_p1_audit.py` | Leak grading A/B/C + stratified sampling CSV (for manual review) |
+| `scripts/gt_leak_plan.py` | Generate / apply "in-segment reversal" split plans (`.leakbak` backup) |
+| `scripts/gt_flipflop_plan.py` + `gt_apply_merges.py` | Detect and merge adjacent same-direction segments |
+| `scripts/gt_range_audit.py` / `gt_range_repair_eval.py` / `gt_range_apply_b.py` | Range amplitude audit, repair evaluation, apply class-B fixes |
+| `scripts/gt_range_wide_plan.py` / `gt_range_relabel.py` | Re-label over-wide range segments as up/down |
+| `scripts/gt_range_split_plan.py` | Suggestions for splitting oversized-amplitude up/down segments (suggestions only, never auto-applied) |
+| `scripts/gt_rules_audit.py` + `scripts/gt_rules_apply.py` | GT granularity rule audit (R1–R6) and auto-fix (`--apply` backs up then writes; `--restore` restores; on 2026-12-14 applied 227 auto findings, iterated to 0 auto, see `docs/gt_rules_apply.md`) |
+| `scripts/build_train_manifest.py` | Rebuild `docs/train_manifest.json` (training split fingerprint) |
+
+All batch modifications leave `<filename>.csv.<kind>bak` (in `.gitignore`); rollback = copy the `.bak` back.
+The 2026-12-14 rule auto-fix backups are in `data/.tmp/gt_rules_backup_<UTC>/` (`--restore` restores).
+
+**Stock labeling plan**: `docs/stock_label_plan.md` (batch A ready train windows, batch C 10 blind-labeled ceiling windows, retraining and acceptance thresholds). Stocks are now labeled up to **48 windows / 23 instruments**; the 10-window three-way comparison is in `docs/stock_ceiling_results.md` (same-window ceiling 0.7738@5; model under the deployed dir_only decode 0.6967@5, count ratio 0.981, see `docs/deploy_dir_only_compare.md`).
+
+**Known data-quality issues**: the corpus still holds **85 `source=model` segments** (candidate drafts carried over without per-segment review); the 3,370 `short_advice` short segments (5–19 days) are only warned about, not reviewed individually.
 
 ## 7. Next Steps (in order)
 
-1. **Stage 0 baseline is done**: all-`range` / 3-state HMM (pre-labeler ensemble) / rule slope, scored on the fixed split (md5 ordering, 3 indices + 5 funds as `test`) with boundary F1, direction agreement and segment-count ratio → all-`range` 0.000, HMM **0.312**, rule slope **0.323**; results in `docs/baseline_stage0.json`.
-2. **Labeling is complete (2026-12-08)**: all **39 windows** in `non_labelled` are labeled and archived (`non_labelled` is now empty), growing the corpus from 98 windows / 54 instruments to **135 windows / 58 instruments / 3,003 segments**; the four newly covered indices (`SH000016` / `SH000928` / `SH000930` / `SH000935`) had no labels at all before. The priority docs [`docs/label_priority.md`](docs/label_priority.md) and [`docs/label_queue_suggested.md`](docs/label_queue_suggested.md) remain as historical records.
-3. **Stage 1 feature model is done (rerun on the 183-window corpus, 2026-12-11)**: the 8 features with HGB (direction head + boundary head) plus the same `decode.py` DP decoding → test micro F1 **0.577** (direction only; P 0.504 / R 0.673, direction agreement 0.622, segment-count ratio 1.69), dev 0.499, i.e. **+0.24 over the best Stage 0 score of 0.335** and past the 0.32 bar; results in `docs/stage1_results.json`, rerun with `python -X utf8 scripts\run_stage1.py`. The model is saved to `artifacts/stage1_model.pkl`; score unlabeled windows with `scripts/predict_stage1.py`. What remains first is **more labels** (more instruments, especially 2010–2014 indices).
-4. **Stage 2 network is done and was retrained after the boundary-head fix**: setting D (hidden 64 / 80 epochs) plus `[model].bnd_target_sigma=0.75` on the **new corpus** (135 windows / 58 instruments, test 8 instruments = 22 windows / 464 boundaries, `window=200`). **All three seeds were retrained after the 2026-12-09 boundary-head mask fix** → report `dir_boundary_w05` test **0.651 ± 0.009**, dev 0.634, train 0.804; **deployment decode** (percentile q70/q95 + bw 0.05 + `refine_band=4` + `refine_score="raw"` + `merge_short_span=5`) test **0.686 ± 0.006**, boundary MAE **1.65 trading days**, ±1-day **68.5%**, count ratio 0.90. Old corpus 0.609 → new corpus 0.637 → dead-head σ version 0.670 → fixed head 0.651 (boundary positions far better) → **0.686 after segment merging**. Results in `docs/stage2_results.json`, diagnosis in `docs/boundary_fix_results.md`; inference via `scripts/predict_stage2.py`. **Latest official scores (2026-12-11, 183-window corpus + short-segment direction weighting ×2.0, three-seed ensemble)**: test F1 **0.626**, recall **0.523**, precision 0.780, boundary MAE **1.247 days**, dev 0.684, count ratio 0.658 (`docs/short_boost_results.json`).
-5. Later: synthetic data (regime-switching, calibrated to real statistics), multi-scale (`main` + `sub`), online (causal) mode, the `shock` second layer.
+1. **GT cleanup is complete**: v7 cleanup (2026-12-12) merged 151 adjacent same-direction pairs, re-labeled 123 over-wide range segments, split 166 class-A leak segments; after the 2026-12-14 granularity rule fixes (item 8) the corpus is 206 windows / 6,851 segments, 0 errors, 205 instruments with warnings (see §6). Tools in §6.
+2. **Reproducible retraining is done**: `scripts/build_train_manifest.py` freezes the split fingerprint, `trendseg/provenance.py` writes `git_head` / dataset / config sha256 into each npz meta; three seeds were retrained on v7 GT,
+   causal test **0.6471** / dev **0.6603** (switched to `dir_weight_mode="segment"` on 2026-12-13;
+   slice control 0.6421 / 0.6962 still uses old boost weights and includes future information; `docs/stage2_results.json`; these are v7 GT snapshots, newest new-GT results in items 8 and 9).
+3. **Model levers are exhausted and capped**: fusion, direction weights, Tversky, feature expansion, segment-level supervision were all verified negative
+   (§5.5, `docs/error_analysis.md`). Further gains require changing the labeling process (segment-level labeling / multiple labelers), not tuning.
+4. **Remaining known GT limits**: after the rule fixes there are still 759 leak segments, plus 258 rule findings needing human review
+   (R4 251 / R3 7 / R5 1 / R6 2). Human GT allows same-direction continuation inside strong reversals, which the model
+   cannot learn — the main source of the recall ceiling; treat as "known" and stop chasing segment by segment.
+5. **Optional feature**: `[fitseg] enabled=true` segment-fit fusion gains +0.03 on the test aggregate, but strong GUI windows get
+   chopped (002910 F1 0.930→0.594); if used, first make it thresholded (enable only when CNN segment count is clearly too low).
+6. **Product side (not done)**: `fund_analyzer` integration (`docs/fund_analyzer_整合開發說明.md` needs the multi-window
+   filename contract synced). This is the most directly valuable external step right now.
+7. **Asset-pool evaluation (done)**: added `[split].mode="asset"` (index / stock / fund
+   split independently) and `scripts/report_by_asset.py`, giving stocks a test split for the first time;
+   after labeling grew to 206 windows (48 stock windows / 23 instruments), the stock quota is `(4,2)`
+   (test 10 instruments / 26 windows; fund 11, index 10, stock 5). On new GT with old weights, keeping the deployed decode
+   (boundary_weight=0.05): test micro fund **0.619** / index **0.755** / stock **0.710**;
+   switching to dir_only: fund 0.643 / index 0.741 / stock 0.690, see `docs/deploy_dir_only_compare.md`;
+   quota rationale and per-instrument tables in `docs/asset_split_eval.md`.
+   Control `--train-asset stock` (train on stocks only, same test; 190-window era):
+   stock F1 0.600 vs unified 0.597 (within seed noise), but index dropped to 0.545 —
+   **conclusion: keep the unified model**.
+8. **GT rule auto-fix applied (2026-12-14)**: `scripts/gt_rules_apply.py` applied 227 auto findings (186 split → 24 relabel → 15 merge, iterated to 0 auto), corpus 206 windows / 6,851 segments,
+   validation 0 errors; 258 findings remain for human review (R4 251 / R3 7 / R5 1 / R6 2). Retrained 3 seeds after the rule fixes
+   (asset split, not deployed): w05 test micro 0.6329→**0.6251**, dev 0.5673→0.5769;
+   `dir_only` test 0.6707→**0.6840**. Stock blind-labeled 10 windows three-way: human vs GT 0.774, model vs GT
+   0.624→**0.594** (model count ratio 0.67→0.63). Details in `docs/gt_rules_apply.md`.
+9. **Deployment decode switched to dir_only (2026-12-14, option B)**: `config.toml [decode].boundary_weight`
+   0.05→**0.0**, deployed weights unchanged (`artifacts/stage2_causal_seed*`); `decode_segments` at
+   weight=0 completely ignores boundary_probs (including refine), equivalent to dir_only evaluation.
+   On the same new GT, asset split: test 0.6835→**0.6804**, dev 0.6264→**0.6520**, stock blind-labeled 10 windows
+   F1@5 0.6573→**0.6967**; cost: index test 0.755→0.710. The GUI can still adjust the weight manually,
+   and "fine" mode still forces boundary_weight ≥ 0.08. Details in `docs/deploy_dir_only_compare.md`.
 
 ### Acceptance criteria (provisional)
 
@@ -373,45 +532,52 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 | Test file | Checks | Result |
 |---|---|---|
 | `tests/test_core.py` | 42 | PASS |
-| `tests/test_dataio_dirs.py` | 149 | PASS |
+| `tests/test_dataio_dirs.py` | 162 | PASS |
 | `tests/test_fetch.py` | 166 | ALL PASS (network endpoint tests SKIP by default) |
 | `tests/test_fetch_index.py` | 86 | ALL PASS |
 | `tests/test_fetch_stock.py` | 37 | ALL PASS |
 | `tests/test_fetch_us.py` | 98 | ALL PASS |
-| `tests/test_annotate.py` | 105 | ALL PASS |
-| `tests/test_annotate_gui.py` | 327 | PASS |
-| `tests/test_labeler.py` | 72 | ALL PASS |
-| `tests/test_train_data.py` | 43 | ALL PASS |
+| `tests/test_annotate.py` | 154 | ALL PASS |
+| `tests/test_annotate_gui.py` | 330 | PASS |
+| `tests/test_labeler.py` | 78 | ALL PASS |
+| `tests/test_train_data.py` | 46 | ALL PASS |
 | `tests/test_train_arch.py` | 41 | ALL PASS |
-| `tests/test_decode.py` | 27 | ALL PASS |
+| `tests/test_decode.py` | 32 | ALL PASS |
 | `tests/test_eval.py` | 23 | ALL PASS |
 | `tests/test_baseline.py` | 40 | ALL PASS |
 | `tests/test_stage1.py` | 98 | ALL PASS |
 | `tests/test_stage2.py` | 36 | ALL PASS |
 | `tests/test_stage2_predict.py` | 30 | ALL PASS |
-| `tests/test_predict_logic.py` | 53 | ALL PASS |
+| `tests/test_predict_logic.py` | 70 | ALL PASS |
 | `tests/test_export.py` | 42 | ALL PASS |
-| `tests/test_postprocess.py` | 43 | ALL PASS |
+| `tests/test_postprocess.py` | 44 | ALL PASS |
 | `tests/test_stockfetch.py` | 94 | ALL PASS |
+| `tests/test_fitseg.py` | 10 | ALL PASS |
+| `tests/test_provenance.py` | 5 | ALL PASS |
+| `tests/test_plan_train_windows.py` | 142 | ALL PASS |
+| `tests/test_assets.py` | 45 | PASS |
+| `tests/test_conflicts.py` | 42 | OK |
+| `tests/test_navsource.py` | 47 | PASS |
+| `tests/test_validate_labels.py` | 16 | PASS |
+| `tests/test_gt_rules.py` | 33 | PASS |
+| `tests/test_gt_rules_apply.py` | 24 | ALL PASS |
 
-(One-shot run: `run_tests.bat`; **21 suites, 1,648 checks total**, measured exit 0 on 2026-12-09.)
+(One-shot run: `run_tests.bat`; **30 suites**, all exit 0 measured 2026-12-14.)
 
 Installed in `machine_learning`: numpy 2.5.4, pandas 3.0.6, scipy 1.18.1, matplotlib 3.11.1, scikit-learn 1.9.1, akshare 1.20.74, tkinter 8.6, torch 2.15.0+cpu, tensorflow 2.21.0.
+Direct dependencies are in `requirements.txt` (numpy / pandas / matplotlib; Python ≥ 3.11 for `tomllib`).
 
 `trendseg/model.py` and `trendseg/train.py` deliberately depend on numpy only (hand-written forward/backward and Adam), so they do not import torch; torch is installed anyway, so switching the implementation to torch later needs no install step.
 
 ## 9. Known Issues and TODO
 
-- [x] Short-segment direction weighting (2026-12-11, `[model].short_boost_max_days=15` / `short_boost_weight=2.0`): the daily direction loss of 5–15 day labelled segments is multiplied by 2.0 (`train_data.short_segment_weight` → `dir_weight` → `loss_and_grads`, a pure multiplier like `class_weight`); after retraining the three seeds test F1 **0.601→0.626**, recall 0.485→**0.523**, boundary MAE 1.373→**1.247 days**, dev 0.685→0.684 (flat); official artifacts swapped, `docs/short_boost_results.json`, `tests/test_train_data.py` 43 and `tests/test_train_arch.py` 41 checks
-- [ ] **35 `source=model` segments** (candidate drafts) still need per-segment human confirmation before they count as ground truth
-- [x] `trendseg/eval.py` exists (boundary P/R/F1, direction agreement, segment-count ratio; see `docs/ml_training_architecture.md`)
-- [x] Stage 0 baselines (all-`range` / HMM / rule slope) measured and written to `docs/baseline_stage0.json` (new-corpus test micro F1 0.000 / 0.335 / 0.286)
-- [x] Stage 1 feature model (direction HGB + boundary HGB + DP decoding) measured and written to `docs/stage1_results.json` (test micro F1 **0.577**, +0.24 vs Stage 0, rerun 2026-12-11); model persistence and the `scripts/predict_stage1.py` inference CLI are usable
-- [x] Stage 2 network training and rerun after the label expansion (setting D = hidden 64 / 80 epochs, `window=200`, σ=0.75; and all three seeds retrained after the boundary-head mask fix: report test w05 **0.651 ± 0.009**, deployment decode test **0.686 ± 0.006**, boundary MAE **1.65 days**, ±1-day **68.5%**; `docs/stage2_results.json`, `docs/boundary_fix_results.md`)
-- [x] Strictly causal normalization control (`zscore_mode=causal`, rolling 250 days) is done: test w05 **0.548** (−0.020), dev 0.539, train 0.673, written to `docs/stage1_results_causal.json`
-- [x] Stage 2 hyperparameter sweep (6 settings × 2 seeds, fixed `slice`) is done: best is hidden 64 + 80 epochs (D), test w05 **0.626**, w1 **0.576**, `docs/stage2_sweep.json` / `docs/stage2_sweep.md`; the official `slice_seed0` was rerun with D (old corpus: w05 **0.609**, w1 **0.574**) and the default model `artifacts/stage2_slice_seed0_params.npz` was updated; new corpus with the widened split: three seeds 0.623–0.657
+- [x] Stage 0 baseline (all-range / HMM / rule slope) measured and written to `docs/baseline_stage0.json` (new-corpus test micro F1 0.000 / 0.335 / 0.286)
+- [x] Stage 2 network training and rerun after label expansion (setting D = hidden 64 / 80 epochs, `window=200`, σ=0.75; and all three seeds retrained after the boundary-head mask bug fix: report test w05 **0.651 ± 0.009**, deployment decode test **0.686 ± 0.006**, boundary MAE **1.65 days**, ±1-day **68.5%**; `docs/stage2_results.json`, `docs/boundary_fix_results.md`)
+- [x] Stage 1 feature model (direction HGB + boundary HGB + DP decoding) measured and written to `docs/stage1_results.json`; rerun 2026-12-12 evening on v7 GT with causal features (test micro F1 **0.585**, dev 0.536, train 0.616; same-GT slice control 0.595 / 0.539 / 0.598, `docs/stage1_results_slice.json`); model persistence and the `scripts/predict_stage1.py` inference CLI are usable
+- [x] Strictly causal normalization control (`zscore_mode=causal`, rolling 250 days) is done: test w05 **0.548** (−0.020), dev 0.539, train 0.673, `docs/stage1_results_causal.json`
+- [x] Stage 2 hyperparameter sweep (6 settings × 2 seeds, fixed `slice`) is done: best is hidden 64 + 80 epochs (D), test w05 **0.626**, w1 **0.576**, `docs/stage2_sweep.json` / `docs/stage2_sweep.md`; the official `slice_seed0` was rerun with D (old corpus: w05 **0.609**, w1 **0.574**) and the default model `artifacts/stage2_slice_seed0_params.npz` was updated; new corpus + new split three seeds 0.623–0.657
 - [x] `[model].bnd_weight` sweep (six weights, re-evaluated at the deployed decode 0.15, seed1 confirmation) and the `train_loop` cfg-plumbing fix are done: 0.1 is best on test/train (test 0.663 vs 0.647 for 0.3), the default changed from 0.3 to 0.1, the default artifact is now the bnd 0.1 model, `docs/stage2_bnd_sweep.md`
-- [x] Interactive inference GUI (`tools/predict_gui.py` / `tools/predict_logic.py` / `predict_gui.bat`): fund code or CSV input, Stage 1/2 switch, live boundary-weight adjustment and re-decode, shaded price chart plus segment table; `Ctrl+Enter` runs inference and `--selftest` performs coordinate-level layout checks and fetches NAV on demand when local data is missing (`data/.cache`) (test_predict_logic 53 checks; the "3-seed average" checkbox enables ensemble inference)
+- [x] Interactive inference GUI (`tools/predict_gui.py` / `tools/predict_logic.py` / `predict_gui.bat`): code or CSV input, Stage 1/2 switch, live boundary-weight adjustment and re-decode, shaded price chart plus segment table; `Ctrl+Enter` runs inference, `--selftest` performs coordinate-level validation, and missing local data is fetched on demand (`data/.cache`) (test_predict_logic 70 checks; the "3-seed average" checkbox enables ensemble inference)
 - [x] Result export (GUI "Export result" / `Ctrl+E`, CLI `--export --out-dir`): segment CSV, daily CSV (optionally with probabilities), JSON and chart PNG; `tests/test_export.py` 42 checks
 - [x] Decode post-processing experiment (boundary re-alignment / long-segment splitting / adaptive weight) completed and **partly adopted**: after the head fix the boundary probabilities carry signal (AUC 0.84), so `refine_band=4` + `refine_score="raw"` are now part of the inference path (test MAE 2.22→1.73, ±1 49%→69.5%, F1 −0.015), and `merge_short_span=5` then lifts F1 0.651→0.686 with count ratio 1.14→0.90; `split` and adaptive were measured only on the broken head and were not re-measured, so they stay unadopted; `docs/postprocess_results.md`, `tests/test_postprocess.py` 44 checks
 - [x] Boundary-head upgrade experiment (σ soft labels / Tversky / local feats / offset aux) completed: **σ=0.75 is adopted as the config default**; Tversky / local feats / offset are ineffective; none of the four moved the boundary-error median (2.00 days); **the real root cause turned out to be a boundary-loss mask bug (all positives filtered)**, fixed head AUC 0.466→0.84; `docs/bnd_experiment.md`, `docs/boundary_fix_results.md`, `tests/test_train_arch.py` 29 checks
@@ -420,10 +586,18 @@ Installed in `machine_learning`: numpy 2.5.4, pandas 3.0.6, scipy 1.18.1, matplo
 - [x] Boundary-head mask bug fix (2026-12-09): `boundary_mask` replaces the `direction_mask` pair mask, `loss_and_grads(bnd_mask=...)`, `[decode]` gains `boundary_norm="percentile"` (q70/q95) and `refine_band=4`; after retraining the three seeds, ±1-day boundary hit rate **34%→69.5%**, MAE **2.00→1.73** (F1 0.676→0.651, count ratio 0.90→1.14), and `merge_short_span=5` lifts F1 to **0.686** with count ratio 0.90; `docs/boundary_fix_results.md`, `tests/test_decode.py` 27, `tests/test_train_data.py` 43, `tests/test_train_arch.py` 41
 - [x] Labeling completed (2026-12-08): all 39 `non_labelled` windows labeled; corpus 98 → **135 windows**, 54 → **58 instruments**, 2,151 → **3,003 segments**, boundary targets 2,032 → **2,835**; `[training].window` 250 → **200** (usable windows 118 → 134)
 - [x] Tail blind spot fixed: inference appends a slice aligned to the window tail, so the last ≤19 days are no longer decoded as uniform (test score moved from 0.566 to 0.568)
+- [x] Short-segment direction weighting (2026-12-11, `[model].short_boost_max_days=15` / `short_boost_weight=2.0`): the daily direction loss of 5–15 day labeled segments is multiplied by 2.0 (`train_data.short_segment_weight` → `dir_weight` → `loss_and_grads`, a pure multiplier like `class_weight`); after retraining the three seeds test F1 **0.601→0.626**, recall 0.485→**0.523**, boundary MAE 1.373→**1.247 days**, dev 0.685→0.684 (flat); official artifacts swapped, `docs/short_boost_results.json`, `tests/test_train_data.py` 43 and `tests/test_train_arch.py` 41 checks
+- [ ] **85 `source=model` segments** (candidate drafts) still need per-segment human confirmation before they count as ground truth
 - [ ] `docs/fund_analyzer_整合開發說明.md` needs syncing with the new multi-window filename contract
 - [ ] `data/.autosave/` still holds drafts with the pre-rename filenames (such as `000369.csv`), so Ctrl+D does not match the new windows
 - [ ] `annotate.py` (CLI) and `annotate_gui.py` duplicate some logic and could be consolidated later
-- [x] The git repo exists (first commit `3067c93 首次入庫：趨勢標注工具鏈與已標注資料`); there are still uncommitted changes (settings, config, deleted old CSVs, baseline files) — tidy them into a commit and consider adding a remote
+- [x] GT v7 cleanup (2026-12-12): merged 151 adjacent same-direction pairs, re-labeled 123 over-wide range segments, split 166 class-A leak segments; `scripts/gt_lint.py` full corpus 0 errors, 5,598 segments (`docs/gt_lint_v7.json`, `docs/gt_p1_audit.md`)
+- [x] Training provenance (2026-12-12): `scripts/build_train_manifest.py` + `trendseg/provenance.py`, npz meta includes `git_head` / dataset / config sha256; three seeds retrained on v7 GT (causal test 0.6328 / dev 0.6465; slice control 0.6421 / 0.6962; early stopping switched to dev loss, review #9)
+- [x] Causal normalization as default (review #11): `[training].zscore_mode="causal"`, inference loads the same-mode weights, causal 3-seed retraining done; slice weights kept as the optimistic-ceiling control
+- [x] Decode calibration and direction weighting (2026-12-13): `[decode]` gained `seg_prior_weight` / `prior_segments_per_100` (segment-count prior, 0 = off) + `scripts/sweep_decode.py` sweep; 3 seeds × 7 weights measured **w=0 is best** (positive weights cut fewer segments, negative weights over-segment, both worse), kept off. `[model].dir_weight_mode` changed from `boost` to **`segment`** (equal weight per segment): dev 0.5987→**0.6256**, test 0.5892→**0.6019**, recall 0.509→0.529, count ratio 0.858→0.905; official 3-seed weights retrained, official fitseg evaluation test **0.6471** / dev **0.6603** (fused 0.6561 / 0.6216). `docs/decode_calibration_2026-12-13.md`, `docs/stage2_results.json`, `docs/stage2_decode_sweep.json`, `tests/test_decode.py` 32 checks
+- [ ] Known GT limits: 759 leak segments (same-direction continuation inside strong reversals) and 3,370 short segments of 5–19 days are only warned about, not reviewed individually; treat as known ceiling, stop chasing segment by segment
+- [x] `docs/train_manifest.json` was rebuilt on 2026-12-14 after the GT rule fixes (train 5,727 / dev 320 / test 804 = 6,851); split lists match the current `data/labelled`
+- [x] The git repo exists and the working tree is clean (`git status` prints nothing; no remote configured yet)
 
 ## 10. License
 
