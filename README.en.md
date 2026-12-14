@@ -1,5 +1,7 @@
 **English** · [繁體中文](README.md)
 
+> **Note (2026-12-14):** the Chinese [README.md](README.md) is authoritative and has been updated through 2026-12-14 (stock/index coverage, asset split, GT rules, dir-only decode). This English translation is a snapshot from 2026-12-11; its data and model numbers are outdated.
+
 ---
 
 # trends_recogniser

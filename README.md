@@ -42,7 +42,7 @@ trendseg/                 純計算層（不碰 GUI，網路存取集中在 fetc
   baseline.py             Stage 0 對照與固定切分
   provenance.py           訓練指紋（git_head／dataset／config sha256）
 tools/
-  labeler.py              標注 GUI（tkinter + matplotlib），含 --list/--next/--source/--conflicts/--selftest
+  labeler.py              標注 GUI（tkinter + matplotlib），含 --list/--next/--source/--raw/--label-dir/--conflicts/--selftest
   labeler_logic.py        純函式層：切分/合併/移動/驗證、顏色與說明文字，可單元測試
   tooltip.py              工具列提示文字
   predict_logic.py        推論 GUI 的純邏輯：CSV 解析、模型推論、摘要（可單元測試）
@@ -55,21 +55,38 @@ annotate_cli.bat          舊 CLI 入口（= annotate.py）
 predict_gui.bat           推論 GUI 雙擊入口（= tools/predict_gui.py）
 scripts/
   fetch_nav.py            批次抓取淨值（--start/--end/--refresh/--full）
+  fetch_index.py          批次抓取指數（騰訊）
+  fetch_stock.py          個股日線抓取（A 股／港股／美股，--adjust/--record/--windows plan）
   fetch_windows.py        依清單批次抓多個窗口
   make_candidates.py      產生預標候選檔
+  plan_train_windows.py   規劃補標窗口
   run_baseline.py         Stage 0 baseline 量測（全 range／HMM／規則斜率）
   run_stage1.py           Stage 1 特徵模型量測（方向 HGB＋邊界 HGB＋DP）
   predict_stage1.py       用訓練好的 Stage 1 模型對未標注窗口推論
   run_stage2.py           Stage 2 神經網路實訓與評估（純 numpy CNN＋DP、多 seed）
   predict_stage2.py       用訓練好的 Stage 2 模型對未標注窗口推論
+  eval_ensemble.py        多 seed 機率平均的 ensemble 評估
   eval_fitseg.py          段級擬合切點／融合解碼的評估（test/dev 對照）
+  eval_error_analysis.py  誤差分析（帶號偏移、漏切反轉深度、標籤混淆、分資產）
+  feature_ext_report.py   特徵擴充實驗報告
+  sweep_decode.py         解碼參數掃描（段數先驗／邊界權重等）
+  deploy_compare.py       部署解碼設定比較（config 預設 vs dir_only）
+  report_by_asset.py      按資產類別（index/stock/fund）彙總結果
   build_train_manifest.py 重建訓練切分指紋 `docs/train_manifest.json`
   gt_lint.py              GT 全語料體檢（error／warn／leak）
+  gt_ceiling.py           盲標上限抽樣（sample／list／launch／score）
+  gt_conflicts.py         GT 可疑段清單與逐段複核
+  gt_rules_audit.py       GT 粒度規則稽核（R1–R6）
+  gt_rules_apply.py       GT 粒度規則自動修正（--apply／--restore）
+  gt_normalize.py         GT 內部結構正規化（依規則重切）
   gt_p1_audit.py          leak 分級＋分層抽樣（人工複核）
   gt_leak_plan.py         leak 拆段計畫／套用
   gt_flipflop_plan.py     相鄰同向段偵測（配 gt_apply_merges.py 套用）
+  gt_range_audit.py       range 段振幅體檢／repair 評估
+  gt_range_apply_b.py     套用 B 類 range 修正
   gt_range_wide_plan.py   range 過寬偵測（配 gt_range_relabel.py 重標）
-  gt_split_plan.py        超大振幅段拆段建議（僅建議）
+  gt_range_split_plan.py  超大振幅段拆段建議（僅建議）
+  stock_ceiling_threeway.py 股票盲標 10 窗三向比較（人工／模型／GT）
   validate_labels.py      驗證標注檔（給人看的中文結論）
   migrate_filenames.py    舊命名 → 新命名（一次性）
   trim_raw_window.py      把過寬的原始檔裁到指定區間（一次性工具）
@@ -83,7 +100,7 @@ data/
   .autosave/              標注草稿（Ctrl+D 載回）
   .tmp/backup_raw/        抓取覆寫前的備份
   .tmp/rename_backup/     改名前的備份
-tests/                    24 個測試檔，全部可獨立執行
+tests/                    30 個測試檔，全部可獨立執行
 docs/
   fund_analyzer_整合開發說明.md   可選的整合說明（獨立執行不需要；對方專案可選用本專案標注器）
 labeling_spec.md          標注規格（尺度、慣例、驗證規則、pilot 流程）
@@ -217,7 +234,7 @@ python -X utf8 scripts\gt_ceiling.py launch   :: 逐窗開 labeler 盲標（--so
 python -X utf8 scripts\gt_ceiling.py score    :: 算天花板 → docs\gt_ceiling_results.json
 ```
 
-原因：`docs/gt_p1_audit.md` 的 660 段漏切代表「語意級上限」存在，但沒有數字。
+原因：`gt_lint.py` 的 leak 候選（2026-12-14 實測 759 段；舊版 660 段見 `docs/gt_p1_audit.md`）代表「語意級上限」存在，但沒有數字。
 盲標一律寫到 `data/gt_ceiling/labels/`，**不會覆蓋 `data/labelled/` 的真 GT**，
 所以不需要備份/還原。協議與判讀方式見 `docs/gt_ceiling_protocol.md`。
 
@@ -272,8 +289,8 @@ python -X utf8 scripts\fetch_stock.py --list-record
 
 ### 5.1 兩條路線的共同前提
 
-- **輸入相同**：`build_dataset()` 產出 **2,715 個樣本 × 200 日 × 8 個特徵**（183 個可切出 200 日樣本的窗、84 檔；標注檔共 184 窗，`018147_20230317_20231205` 不足 200 日不進資料集）。8 個特徵全部只用當天以前的資訊：`log_nav_z`、`ret_z`、`ret5_z`、`std20`、`std60`、`ma20_gap`、`ma60_gap`、`dd60`。
-- **切分相同**：以「標的」為單位分組（不是按樣本），test 8 檔／25 窗／769 段、dev 4 檔／12 窗／306 段、train 72 檔／147 窗／4221 段。上面這組數字是 `[split].mode = "md5"`（預設、歷史可比）；改成 `"asset"` 會按 index／stock／fund 三池各自切，保證 test 與 dev 都有個股，個股才第一次有真正的測試覆蓋（`scripts/report_by_asset.py` 按類別彙總，`run_stage1/run_stage2 --split-mode asset` 可覆寫）。
+- **輸入相同**：`build_dataset()` 產出 **2,995 個樣本 × 200 日 × 8 個特徵**（205 個可切出 200 日樣本的窗、91 檔；標注檔共 206 窗，`018147_20230317_20231205` 不足 200 日不進資料集）。8 個特徵全部只用當天以前的資訊：`log_nav_z`、`ret_z`、`ret5_z`、`std20`、`std60`、`ma20_gap`、`ma60_gap`、`dd60`。
+- **切分相同**：以「標的」為單位分組（不是按樣本）。`[split].mode = "md5"`（預設、歷史可比）：test 8 檔／25 窗、dev 4 檔／12 窗、train 79 檔／168 窗（`docs/train_manifest.json` 段數基準 test 804／dev 320／train 5,727）。改成 `"asset"` 會按 index／stock／fund 三池各自切（test 10 檔／26 窗、dev 5 檔／11 窗、train 76 檔／168 窗），保證 test 與 dev 都有個股，個股才第一次有真正的測試覆蓋（`scripts/report_by_asset.py` 按類別彙總，`run_stage1/run_stage2 --split-mode asset` 可覆寫）。上面數字皆為 2026-12-14 GT 規則修正後語料。
 - **輸出相同**：兩個模型都輸出「逐日方向機率（3 類）＋逐日邊界機率（1 條 edge）」，交給同一支 `decode_segments()` 動態規劃解碼（`[decode]`：percentile q70/q95、`boundary_weight=0.0`（2026-12-14 起 dir_only）、`refine_band=4`、`merge_short_span=2`、`seg_prior_weight=0.0`）。
 - 因此兩者分數的差距反映的是**模型本身**，不是解碼或後處理不同。
 
@@ -290,7 +307,7 @@ python -X utf8 scripts\fetch_stock.py --list-record
 
 **訓練情況**：單次訓練約 **2 分鐘**，模型 **1.78 MB**，方向頭約 6.4 萬個「日列」樣本。重跑：`python -X utf8 scripts\run_stage1.py --i-know-this-trains`（預設寫出 `artifacts/stage1_model.pkl` 與 `docs/stage1_results.json`；特徵標準化跟 `[training].zscore_mode` 走，現行預設 causal，與 Stage 2 一致）。
 
-**目前表現**（2026-12-12 晚在 v7 GT 重跑；容差 ±5 日；causal 特徵，與預設一致）：
+**v7 GT 基準表現**（2026-12-12 晚在 v7 GT 重跑；容差 ±5 日；causal 特徵，與預設一致；2026-12-14 規則修正後的新 GT 尚未重跑 Stage 1）：
 
 | 設定 | test F1 | P | R | 方向一致率 | 段數比 |
 |---|---|---|---|---|---|
@@ -327,7 +344,7 @@ X (B,200,8)
 
 **訓練情況**：Adam（`lr=1e-3`、`weight_decay=1e-4`、bias correction）、batch 16、最多 80 epochs、`patience=8` 早停（監控 dev loss）。**一個種子一輪約 9–15 分鐘**（CPU、183 窗語料實測 640–876 秒，隨機器負載變動）；重跑 `python -X utf8 scripts\run_stage2.py --mode causal --seed 0 --hidden 64 --epochs 80`。權重存 `artifacts/stage2_<mode>_seed{0,1,2}_params.npz`（各約 165–169 KB）；`<mode>` 由 `config.toml` 的 `[training].zscore_mode` 決定，推論端（GUI／`predict_stage2.py`／`predict_logic.infer`）自動載入同模式的權重檔，`slice` 版本保留作對照。
 
-**目前表現**（官方部署解碼、容差 ±5 日、3 種子機率平均、v7 GT 語料 190 檔／25 test 窗；早停看 dev loss、選參不碰 test；**預設 `zscore_mode="causal"`**、**預設 `dir_weight_mode="segment"`（2026-12-13）**）：test F1 **0.6471**（P 0.7282／R 0.5823、段數比 0.909、方向一致率 0.729）；dev F1 **0.6603**。重跑 `python -X utf8 scripts\eval_fitseg.py` 可直接重現。
+**v7 GT 基準表現**（2026-12-13，官方部署解碼；容差 ±5 日、3 種子機率平均、v7 GT 語料 190 檔／25 test 窗；早停看 dev loss、選參不碰 test；**預設 `zscore_mode="causal"`**、**預設 `dir_weight_mode="segment"`（2026-12-13）**）：test F1 **0.6471**（P 0.7282／R 0.5823、段數比 0.909、方向一致率 0.729）；dev F1 **0.6603**。重跑 `python -X utf8 scripts\eval_fitseg.py` 可直接重現（v7 GT）。2026-12-14 規則修正後新 GT、部署解碼改 dir_only 的結果見 §7.8–§7.9。
 
 對照組：`slice` 標準化（每片含未來 250 日的 mean/std，離線回顧才成立）test 0.6421／dev 0.6962——那是**含未來資訊的樂觀上限**，不是可部署數字（此列是 boost 版舊權重，尚未用 segment 重訓）。`[fitseg]` 融合解碼（選用、預設關閉）causal test 0.6561／dev 0.6216，GUI 強窗仍會被切碎，見 §6.1 與 `docs/gt_p1_audit.md`。
 
@@ -356,7 +373,7 @@ X (B,200,8)
 
 **代價**：訓練 ×3；推論時特徵只算一次、模型部分 ×3（566 交易日實測 0.07 → 0.14 秒）。用法：GUI「3 種子平均（較準，慢約 2 倍）」勾選框、`scripts/predict_stage2.py --ensemble`、程式 `predict_logic.infer(..., ensemble=True)`。
 
-### 5.5 目前表現總表（2026-12-13，v7 GT 語料、`dir_weight_mode="segment"` 重訓，預設 causal）
+### 5.5 v7 GT 基準表現總表（2026-12-13 快照；2026-12-14 新 GT／dir_only 見 §7.8–7.9）
 
 | 模型 | test F1 | P | R | 段數比 | 備註 |
 |---|---|---|---|---|---|
@@ -368,6 +385,8 @@ X (B,200,8)
 | Stage 2 `slice` 對照（含未來資訊，boost 舊權重） | 0.6421 | 0.7674 | 0.5520 | 0.867 | dev 0.6962；離線回顧的樂觀上限 |
 
 \* Stage 0 分數量測於 135 窗舊語料，只作下限參考。段數比 <1 表示比人工切得少（保守）、>1 表示過切。
+
+> 本表是 v7 GT、`md5` 切分的歷史基準。2026-12-14 規則修正後（206 窗、6,851 段）以 `asset` 切分、舊部署權重 + `dir_only` 解碼：test micro F1 **0.6804**／dev **0.6520**（test 26 窗；未部署新權重；詳見 `docs/deploy_dir_only_compare.md`）。
 
 **已驗證無效的槓桿**（2026-12-12，詳見 `docs/error_analysis.md` 附錄）：融合解碼（強窗受害）、
 方向類別權重（test −0.017）、邊界 Tversky（recall 被 q70 正規化抵銷）、輸入特徵擴充
@@ -386,90 +405,87 @@ test 的 FN 有 83% 對應 <5% 反轉（GT 粒度細，不是漏掉大轉折）�
 
 介面、`config.toml` 各鍵、逐日標籤與資料集契約見 [`docs/ml_training_architecture.md`](docs/ml_training_architecture.md)。
 
-## 6. 資料現況（2026-12-12，GT v7）
+## 6. 資料現況（2026-12-14，GT 規則修正後）
 
 實際數量（可自行重跑）：
 
 ```bat
-C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 -c "import glob,csv,os; [print(d, len(glob.glob(d+'/*.csv'))) for d in ('data/non_labelled','data/labelled','data/candidates','data/in_progress','data/retired_raw')]"
+C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 -c "import glob; [print(d, len(glob.glob(d+'/*.csv'))) for d in ('data/non_labelled','data/labelled','data/candidates','data/in_progress','data/retired_raw')]"
 ```
 
 ```
-data/non_labelled 193
-data/labelled 184
+data/non_labelled 177
+data/labelled 206
 data/candidates 52
 data/in_progress 0
-data/retired_raw 186
+data/retired_raw 208
 ```
 
-- 標注窗口：**184 個標注檔／183 個可用窗**（同一標的的窗口**互不重疊**；多數標的有 2–6 個窗口）
-- 涵蓋標的：**84 檔**（17 個指數＋67 檔基金；切分時一律當獨立標的）
-- 總段數：**5,598**（GT v7：翻轉段合併 151 處、range 重標 123 段、A 級 leak 拆段 166 段後）
-- 切分邊界目標：test **769**（25 窗；test＝3 指數＋5 基金）、dev 4 檔（12 窗／306 段）、train 72 檔（147 窗）
-- 窗長：164–733 交易日（中位 **527** ≈ 2.1 年）；每窗 5–38 段
-- 待標注：`non_labelled` **193** 檔（2026-12-12 實測）
-- 預標候選：`candidates` **52 檔**（含已標注窗口的舊草稿，保留備查，不再新增）
-- 歸檔原始淨值：`retired_raw` **186** 檔
-- 歷史決策（2026-12-06）：`012553_20210721_20261204` 超出淨值範圍的 9 段曾以「不參與訓練/評估、不刪原檔」處理；該檔後來整份移出 `labelled`（現存 `data/.tmp/removed_labelled/`，`candidates` 另有版本），所以現行語料不含它。
-- 資料決策（2026-12-08）：**指數與基金全部混用**，不切兩套模型；切分時指數與基金一樣當獨立標的，只用 `fund` 欄分組。
+- 標注窗口：**206 個標注檔／205 個可用窗**（同一標的的窗口**互不重疊**；多數標的 2–9 個窗口）
+- 涵蓋標的：**91 檔**（17 個指數＋23 個個股／ETF＋51 檔基金；切分時一律當獨立標的）
+- 總段數：**6,851**（2026-12-14 GT 粒度規則自動修正：套用 227 條 auto findings、迭代 3 輪至 auto=0；套用前 6,625 段）
+- 切分（`docs/train_manifest.json`，2026-12-14 重建）：`md5` train 79 檔／168 窗、dev 4 檔／12 窗、test 8 檔／25 窗（段數基準 train 5,727／dev 320／test 804）；`asset` train 76 檔／168 窗、dev 5 檔／11 窗、test 10 檔／26 窗
+- 窗長：164–756 交易日（中位 **512** ≈ 2.0 年）；每窗 5–99 段
+- 待標注：`non_labelled` **177** 檔；預標候選 `candidates` **52** 檔（含已標注窗口的舊草稿，保留備查，不再新增）；歸檔原始淨值 `retired_raw` **208** 檔；個股抓取記錄 `data/stock_record.csv` **32** 筆
+- 歷史決策（2026-12-06／12-08）：`012553_20210721_20261204` 整份移出 `labelled`（`data/.tmp/removed_labelled/`）；指數、基金、個股全部混用同一套模型，切分時一律當獨立標的，只用 `fund` 欄分組。
 
-**取樣結果**（`build_dataset()`，`window=200`）：**2,715 個樣本、84 檔、183 窗**、truncated 0；只有 `018147_20230317_20231205`（164 交易日）不足一窗被跳過。
+**取樣結果**（`build_dataset()`，`window=200`）：**2,995 個樣本、91 檔、205 窗**、truncated 0；只有 `018147_20230317_20231205`（164 交易日）不足一窗被跳過。
 
-段數最集中的是 `SH000001`（226 段，約 7.5%），其次 `161725`（5 窗、123 段，約 4.1%）。段多只是因為波動大、分段細，不代表更重要——切分與計分都不應該讓它們主導。
+段數最集中的是 `QQQ`（237 段，約 3.5%）、`SH000001`（234 段，約 3.4%）、`TSLA`（211 段）——段多只是因為波動大、分段細，不代表更重要；切分與計分都不應該讓它們主導。
 
-**GT 品質現況**（`scripts/gt_lint.py` → `docs/gt_lint_v7.json`）：0 error、183 檔有 warn；
-warn 分布 `short_advice` 2,592（5–19 日短段，僅提示）、`too_many` 125（單窗 >38 段）、
-`flip_flop` 2、`segment_long` 1。**已知限制：660 段 leak**（A 級 69 段已拆）——人工 GT
-在強反轉內允許同向延續，這部分模型學不到，是 test recall 上限的主要來源。
+**GT 品質現況**（`scripts/gt_lint.py`，2026-12-14 實測）：0 error、205 檔有 warn；warn 共 **3,544**（`short_advice` 3,370、`too_many` 164、`range_wide` 7、`flip_flop` 2、`segment_long` 1）；**leak 759 段**（強反轉內同向延續，模型學不到，是 recall 上限的主要來源之一）。`scripts/gt_rules_audit.py` 規則稽核剩 **258 條需人工**（R4 251／R3 7／R5 1／R6 2），自動可修 0。
 
 **GT 維護工具**（全部用同一支 `validate()` 當唯一真相）：
 
 | 工具 | 用途 |
 |---|---|
 | `scripts/gt_lint.py` | 全語料體檢（error／warn／leak），輸出 JSON |
-| `scripts/gt_conflicts.py` | 可疑段清單：端點方向矛盾（實測 0 段）或段內越界（可調門檻），可逐段開標注器複核（見 `docs/gt_conflicts.md`） |
+| `scripts/gt_ceiling.py` | 盲標上限抽樣與評分（`sample`／`list`／`launch`／`score`） |
+| `scripts/gt_conflicts.py` | 可疑段清單：端點方向矛盾或段內越界，可逐段開標注器複核（見 `docs/gt_conflicts.md`） |
 | `scripts/gt_p1_audit.py` | leak 分級 A/B/C＋分層抽樣 CSV（人工複核用） |
 | `scripts/gt_leak_plan.py` | 產生／套用「段內反轉」拆段計畫（`.leakbak` 備份） |
 | `scripts/gt_flipflop_plan.py` + `gt_apply_merges.py` | 偵測並合併相鄰同向段 |
+| `scripts/gt_range_audit.py` / `gt_range_repair_eval.py` / `gt_range_apply_b.py` | range 振幅體檢、修復評估、套用 B 類修正 |
 | `scripts/gt_range_wide_plan.py` / `gt_range_relabel.py` | range 過寬段重標 up/down |
-| `scripts/gt_split_plan.py` | 「超大振幅 up/down」拆段的建議（僅建議，未自動套用） |
+| `scripts/gt_range_split_plan.py` | 「超大振幅 up/down」拆段的建議（僅建議，未自動套用） |
 | `scripts/gt_rules_audit.py` + `scripts/gt_rules_apply.py` | GT 粒度規則稽核（R1–R6）與自動修正（`--apply` 備份後寫回、`--restore` 還原；2026-12-14 套用 227 條 auto、迭代到 0 auto，見 `docs/gt_rules_apply.md`） |
 | `scripts/build_train_manifest.py` | 重建 `docs/train_manifest.json`（訓練切分指紋） |
 
 所有批次修改都留 `<檔名>.csv.<kind>bak`（已進 `.gitignore`），回滾＝把 `.bak` 複製回去。
 2026-12-14 規則自動修正的備份在 `data/.tmp/gt_rules_backup_<UTC>/`（`--restore` 還原）。
 
-**股票補標計畫**：`docs/stock_label_plan.md`（批次 A 12 個現成 train 窗口、批次 C 盲標上限 10 窗、
-重訓與驗收門檻）。批次 C 的 10 窗已標完並完成三向比較：`docs/stock_ceiling_results.md`
-（同窗天花板 0.772@5、模型 0.624@5、模型段數比 0.67）。
+**股票補標計畫**：`docs/stock_label_plan.md`（批次 A 現成 train 窗口、批次 C 盲標上限 10 窗、重訓與驗收門檻）。個股目前已補到 **48 窗／23 檔**；盲標 10 窗三向比較見 `docs/stock_ceiling_results.md`（同窗天花板 0.7738@5；模型在部署 dir_only 下 0.6967@5、段數比 0.981，見 `docs/deploy_dir_only_compare.md`）。
 
-**已知資料品質問題**：全語料 `source=model` 共 **35 段**（候選草稿直接沿用、未逐段確認）；
-GT v7 已清掉相鄰同向段與 range 過寬，但**未逐段重看 2,592 個短段**（`short_advice` 只提示）。
+**已知資料品質問題**：全語料 `source=model` 共 **85 段**（候選草稿直接沿用、未逐段確認）；`short_advice` 3,370 個短段（5–19 日）只提示、未逐段重看。
 
 ## 7. 下一步（依序）
 
-1. **GT 清理已完成（2026-12-12，v7）**：相鄰同向段合併 151 處、range 過寬重標 123 段、A 級
-   leak 拆 166 段；`gt_lint` 0 error、flip_flop 0、range_wide 0，段數 5,598。工具見 §6。
+1. **GT 清理已完成**：v7 清理（2026-12-12）合併相鄰同向段 151 處、range 過寬重標 123 段、
+   A 級 leak 拆 166 段；2026-12-14 粒度規則修正（第 8 項）後 206 窗／6,851 段、0 error、
+   205 檔有 warn（見 §6）。工具見 §6。
 2. **可重現重訓已完成**：`scripts/build_train_manifest.py` 固定切分指紋，`trendseg/provenance.py`
    把 `git_head`／dataset／config sha256 寫進每個 npz 的 meta；3 種子在 v7 GT 上重訓，
    causal test **0.6471**／dev **0.6603**（2026-12-13 起改用 `dir_weight_mode="segment"`；
-   slice 對照 0.6421／0.6962 仍是 boost 舊權重、含未來資訊；`docs/stage2_results.json`）。
+   slice 對照 0.6421／0.6962 仍是 boost 舊權重、含未來資訊；`docs/stage2_results.json`；上述為 v7 GT 快照，最新新 GT 見第 8、9 項）。
 3. **模型槓桿已掃完並封頂**：融合、方向權重、Tversky、特徵擴充、段級監督全部驗證為負
    （§5.5、`docs/error_analysis.md`）。要再提升只能改標註流程（段級標註／多標註者），不是調參。
-4. **GT 剩餘已知限制**：660 段 leak（A 級 69 已拆）。強反轉內的同向延續人工 GT 容許、模型
-   學不到，這是 recall 上限（約 0.54–0.65）的主要來源；建議當成「已知」，不再逐段追。
+4. **GT 剩餘已知限制**：規則修正後仍有 759 段 leak，另有 258 條規則 findings 需人工
+   （R4 251／R3 7／R5 1／R6 2）。強反轉內的同向延續人工 GT 容許、模型
+   學不到，這是 recall 上限的主要來源；建議當成「已知」，不再逐段追。
 5. **選用功能**：`[fitseg] enabled=true` 的段級擬合融合在 test 聚合 +0.03，但 GUI 強窗會被
    切碎（002910 F1 0.930→0.594）；若要用，先做門檻式（只在 CNN 段數明顯偏少的窗啟用）。
 6. **產品面（未做）**：`fund_analyzer` 整合（`docs/fund_analyzer_整合開發說明.md` 需同步多窗口
    檔名契約）。這是目前對外價值最直接的一步。
 7. **資產分池評估（已完成）**：新增 `[split].mode="asset"`（index／stock／fund
    三池各自切分）與 `scripts/report_by_asset.py`，讓個股第一次有 test 覆蓋；
-   標注補到 190 窗（stock 32 窗／19 檔）後，stock 配額最終定為 `(4,2)`
-   （test 10 檔／dev 5 檔），3 seed test 結果 index F1 **0.609**（3 窗）、
-   stock **0.597**（4 窗，含美股 `AMZN`）、fund 0.520（3 窗），逐檔股票
-   0.565–0.622 全在指數區間內，見 `docs/asset_split_eval.md`。
-   對照實驗 `--train-asset stock`（只用個股訓練、同一 test）stock F1 0.600 vs
-   統一 0.597（種子變異內），index 卻掉到 0.545——**結論維持統一模型**。
+   標注補到 206 窗（stock 48 窗／23 檔）後，stock 配額定為 `(4,2)`
+   （test 10 檔／26 窗；fund 11、index 10、stock 5）。新 GT、舊權重下
+   維持部署解碼（boundary_weight=0.05）：test micro fund **0.619**／index **0.755**／stock **0.710**；
+   改 dir_only：fund 0.643／index 0.741／stock 0.690，見 `docs/deploy_dir_only_compare.md`；
+   配額由來與逐檔表見 `docs/asset_split_eval.md`。
+   對照實驗 `--train-asset stock`（只用個股訓練、同一 test；190 窗時期）
+   stock F1 0.600 vs 統一 0.597（種子變異內），index 卻掉到 0.545——
+   **結論維持統一模型**。
 8. **GT 規則自動修正已套用（2026-12-14）**：`scripts/gt_rules_apply.py` 套用 227 條 auto
    findings（186 split→24 relabel→15 merge，迭代至 0 auto），語料 206 窗／6,851 段、
    驗證 0 error；剩 258 條需人工（R4 251／R3 7／R5 1／R6 2）。規則修正後重訓 3 seeds
@@ -521,31 +537,37 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 | 測試檔 | check 數 | 結果 |
 |---|---|---|
 | `tests/test_core.py` | 42 | PASS |
-| `tests/test_dataio_dirs.py` | 149 | PASS |
+| `tests/test_dataio_dirs.py` | 162 | PASS |
 | `tests/test_fetch.py` | 166 | ALL PASS（網路端點測試預設 SKIP） |
 | `tests/test_fetch_index.py` | 86 | ALL PASS |
 | `tests/test_fetch_stock.py` | 37 | ALL PASS |
 | `tests/test_fetch_us.py` | 98 | ALL PASS |
-| `tests/test_annotate.py` | 126 | ALL PASS |
-| `tests/test_annotate_gui.py` | 327 | PASS |
-| `tests/test_labeler.py` | 72 | ALL PASS |
-| `tests/test_train_data.py` | 44 | ALL PASS |
+| `tests/test_annotate.py` | 154 | ALL PASS |
+| `tests/test_annotate_gui.py` | 330 | PASS |
+| `tests/test_labeler.py` | 78 | ALL PASS |
+| `tests/test_train_data.py` | 46 | ALL PASS |
 | `tests/test_train_arch.py` | 41 | ALL PASS |
-| `tests/test_decode.py` | 27 | ALL PASS |
+| `tests/test_decode.py` | 32 | ALL PASS |
 | `tests/test_eval.py` | 23 | ALL PASS |
 | `tests/test_baseline.py` | 40 | ALL PASS |
 | `tests/test_stage1.py` | 98 | ALL PASS |
 | `tests/test_stage2.py` | 36 | ALL PASS |
 | `tests/test_stage2_predict.py` | 30 | ALL PASS |
-| `tests/test_predict_logic.py` | 59 | ALL PASS |
+| `tests/test_predict_logic.py` | 70 | ALL PASS |
 | `tests/test_export.py` | 42 | ALL PASS |
 | `tests/test_postprocess.py` | 44 | ALL PASS |
 | `tests/test_stockfetch.py` | 94 | ALL PASS |
 | `tests/test_fitseg.py` | 10 | ALL PASS |
 | `tests/test_provenance.py` | 5 | ALL PASS |
 | `tests/test_plan_train_windows.py` | 142 | ALL PASS |
+| `tests/test_assets.py` | 45 | PASS |
+| `tests/test_conflicts.py` | 42 | OK |
+| `tests/test_navsource.py` | 47 | PASS |
+| `tests/test_validate_labels.py` | 16 | PASS |
+| `tests/test_gt_rules.py` | 33 | PASS |
+| `tests/test_gt_rules_apply.py` | 24 | ALL PASS |
 
-（一鍵全跑：`run_tests.bat`；共 **24 套**，2026-12-12 實測全部 exit 0。）
+（一鍵全跑：`run_tests.bat`；共 **30 套**，2026-12-14 實測全部 exit 0。）
 
 已安裝（`machine_learning`）：numpy 2.5.4、pandas 3.0.6、scipy 1.18.1、matplotlib 3.11.1、scikit-learn 1.9.1、akshare 1.20.74、tkinter 8.6、torch 2.15.0+cpu、tensorflow 2.21.0。
 直接依賴見 `requirements.txt`（numpy／pandas／matplotlib；Python ≥ 3.11，因 `tomllib`）。
@@ -570,16 +592,16 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 - [x] 標注補齊（2026-12-08）：`non_labelled` 39 窗全部標完，語料 98→**135 窗**、54→**58 檔**、2,151→**3,003 段**、邊界目標 2,032→**2,835**；`[training].window` 250→**200**（可用窗 118→134）
 - [x] 尾端盲區修正：推論補一片貼齊窗口尾端的切片，最後 ≤19 天不再被當成均勻分布（test 分數由 0.566 微升到 0.568）
 - [x] 短段方向加權（2026-12-11，`[model].short_boost_max_days=15`／`short_boost_weight=2.0`）：5–15 日標注段的每日方向 loss ×2.0（`train_data.short_segment_weight` → `dir_weight` → `loss_and_grads`，與 `class_weight` 同型的純倍率）；3 種子重訓後 test F1 **0.601→0.626**、召回 0.485→**0.523**、邊界 MAE 1.373→**1.247 日**、dev 0.685→0.684（持平）；官方 artifacts 換版，`docs/short_boost_results.json`、`tests/test_train_data.py` 43、`tests/test_train_arch.py` 41 checks
-- [ ] `source=model` 共 **35 段**（候選草稿）尚未逐段人工確認，才能當真值
+- [ ] `source=model` 共 **85 段**（候選草稿）尚未逐段人工確認，才能當真值
 - [ ] `docs/fund_analyzer_整合開發說明.md` 需同步新的多窗口檔名契約
 - [ ] `data/.autosave/` 內仍有改名前留下的舊檔名草稿（如 `000369.csv`），Ctrl+D 會對不上新窗口
 - [ ] `annotate.py`（CLI）與 `annotate_gui.py` 有部分重複邏輯，之後可收斂
 - [x] GT v7 清理（2026-12-12）：合併相鄰同向段 151 處、range 過寬重標 123 段、A 級 leak 拆 166 段；`scripts/gt_lint.py` 全語料 0 error、段數 5,598（`docs/gt_lint_v7.json`、`docs/gt_p1_audit.md`）
 - [x] 訓練 provenance（2026-12-12）：`scripts/build_train_manifest.py`＋`trendseg/provenance.py`，npz meta 含 `git_head`／dataset／config sha256；3 種子依 v7 GT 重訓（causal test 0.6328／dev 0.6465；slice 對照 0.6421／0.6962；早停改看 dev loss，review #9）
 - [x] 因果標準化成預設（review #11）：`[training].zscore_mode="causal"`、推論端載同模式權重、causal 3 種子重訓完成；slice 權重保留為樂觀上限對照
-- [x] 解碼校正與方向權重（2026-12-13）：`[decode]` 新增 `seg_prior_weight`／`prior_segments_per_100`（段數先驗，0＝關閉）＋`scripts/sweep_decode.py` 掃描；3 種子 × 7 權重實測 **w=0 最好**（正權重更少切、負權重過切都變差），維持關閉。`[model].dir_weight_mode` 由 `boost` 改為 **`segment`**（每段等權）：dev 0.5987→**0.6256**、test 0.5892→**0.6019**、召回 0.509→0.529、段數比 0.858→0.905；官方 3 種子權重已重訓，fitseg 官方評測 test **0.6471**／dev **0.6603**（fused 0.6561／0.6216）。`docs/decode_calibration_2026-12-13.md`、`docs/stage2_results.json`、`docs/stage2_decode_sweep.json`、`tests/test_decode.py` 31 checks
-- [ ] GT 已知限制：660 段 leak（強反轉內同向延續）與 2,592 個 5–19 日短段只提示未逐段重看；當作已知上限，不再逐段追
-- [ ] `docs/train_manifest.json` 的段數（train 4,221／dev 306／test 769＝5,296）是 v7 清理前的快照；切分（fund 名單）仍正確，但 `dataset_sha256` 若要與現行 `data/labelled` 對齊需重跑 `build_train_manifest.py` 並重訓
+- [x] 解碼校正與方向權重（2026-12-13）：`[decode]` 新增 `seg_prior_weight`／`prior_segments_per_100`（段數先驗，0＝關閉）＋`scripts/sweep_decode.py` 掃描；3 種子 × 7 權重實測 **w=0 最好**（正權重更少切、負權重過切都變差），維持關閉。`[model].dir_weight_mode` 由 `boost` 改為 **`segment`**（每段等權）：dev 0.5987→**0.6256**、test 0.5892→**0.6019**、召回 0.509→0.529、段數比 0.858→0.905；官方 3 種子權重已重訓，fitseg 官方評測 test **0.6471**／dev **0.6603**（fused 0.6561／0.6216）。`docs/decode_calibration_2026-12-13.md`、`docs/stage2_results.json`、`docs/stage2_decode_sweep.json`、`tests/test_decode.py` 32 checks
+- [ ] GT 已知限制：759 段 leak（強反轉內同向延續）與 3,370 個 5–19 日短段只提示未逐段重看；當作已知上限，不再逐段追
+- [x] `docs/train_manifest.json` 已於 2026-12-14 GT 規則修正後重建（train 5,727／dev 320／test 804＝6,851）；切分名單與現行 `data/labelled` 一致
 - [x] git repo 已建立且工作區乾淨（`git status` 無輸出；remote 仍未設）
 
 ## 10. 授權（License）
