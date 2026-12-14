@@ -32,7 +32,8 @@ def _load_or_scan(
 ) -> dict:
     if not rescan and out.exists():
         payload = C.load_conflicts(out)
-        if payload.get("mode", "conflict") == mode:
+        cached = abs(float(payload.get("min_overshoot", 0.0)) - float(min_overshoot)) < 1e-9
+        if payload.get("mode", "conflict") == mode and cached:
             return payload
     payload = C.scan_conflicts(mode=mode, min_overshoot=min_overshoot)
     C.save_conflicts(payload, out)
