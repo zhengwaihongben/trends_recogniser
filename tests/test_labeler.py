@@ -1363,6 +1363,26 @@ def _() -> None:
     assert "F1" in G.HINT and "Ctrl+S" in G.HINT and "Ctrl+E" in G.HINT, G.HINT
 
 
+@check("labeler：main() 要把 --source 傳給 load_entry（否則 blank 被 auto 蓋掉）")
+def _() -> None:
+    import ast
+    from pathlib import Path
+
+    tree = ast.parse(Path("tools/labeler.py").read_text(encoding="utf-8"))
+    main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
+    calls = [
+        n for n in ast.walk(main)
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and n.func.attr == "load_entry"
+    ]
+    assert calls, "main 要呼叫 app.load_entry"
+    kw = {k.arg: k.value for k in calls[0].keywords}
+    assert kw.get("source") is not None, "load_entry 呼叫缺少 source=..."
+    src = kw["source"]
+    assert isinstance(src, ast.Attribute) and src.attr == "source", ast.dump(src)
+
+
 @check("labeler：標籤中文對照與滑鼠容差常數")
 def _() -> None:
     from tools import labeler as G

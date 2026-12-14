@@ -4132,7 +4132,7 @@ def main(argv: list[str] | None = None) -> int:
         cfg=cfg,
         conflict_note=_conflict_banner(args, cfg),
     )
-    app.load_entry(entry)
+    app.load_entry(entry, source=args.source)
     root.mainloop()
     return 0
 
