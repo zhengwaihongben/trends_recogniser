@@ -33,3 +33,12 @@ data/gt_ceiling/
 tmpfq3me0bb/
 tmpo3fg8wp8/
 *.csv.leakbak
+
+# 股票模型：原始／快取／中間產物不入庫（標注與 split_v1.json 入庫）
+data/stock/non_labelled/
+data/stock/candidates/
+data/stock/retired_raw/
+data/stock/in_progress/
+data/stock/.cache/
+data/stock/.tmp/
+data/stock/.autosave/

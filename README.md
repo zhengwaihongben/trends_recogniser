@@ -40,6 +40,13 @@ trendseg/                 純計算層（不碰 GUI，網路存取集中在 fetc
   fitseg.py               段級線性擬合切點（選用；`[fitseg]` 預設關閉）
   eval.py                 邊界／方向指標（±tol、micro/macro）
   baseline.py             Stage 0 對照與固定切分
+  stock_common.py         股票模型共用：config.stock、視窗載入、manifest entries、feature_names 推導
+  stock_split.py          股票專用 symbol-disjoint split（A／US 分層、凍結 v1）
+  stock_eval.py           股票評估：dense 預測、hybrid 評估、per-market／per-tol 彙總
+  segment_features.py     段級形狀特徵（shape_v1，路徑重採樣＋報酬/斜率/波動/回撤）
+  segment_dataset.py      段樣本資料集（正樣本＋mixed 負樣本＋長度/符號分組）
+  segment_model.py        HistGBDT 段分類器、溫度校準、儲存/載入與 ensemble
+  segment_decode.py       混合 DP 分段解碼（候選切點＋分類器分數＋邊界項＋refine＋merge_short）
   provenance.py           訓練指紋（git_head／dataset／config sha256）
 tools/
   labeler.py              標注 GUI（tkinter + matplotlib），含 --list/--next/--source/--raw/--label-dir/--conflicts/--selftest
@@ -87,10 +94,21 @@ scripts/
   gt_range_wide_plan.py   range 過寬偵測（配 gt_range_relabel.py 重標）
   gt_range_split_plan.py  超大振幅段拆段建議（僅建議）
   stock_ceiling_threeway.py 股票盲標 10 窗三向比較（人工／模型／GT）
+  build_stock_manifest.py 建立股票 split v1＋manifest（`data/stock/split_v1.json`）
+  sync_stock_data.py      統一 data/labelled → data/stock/ 同步（股票專用隔離資料）
+  build_segment_dataset.py 建立段樣本資料集快取
+  train_stock_dense.py    股票-only dense CNN＋邊界頭訓練（3 seeds）
+  train_stock_segment.py  股票段分類器訓練（3 seeds）
+  eval_stock_model.py     股票模型 dev/test 評估（hybrid vs dense baseline）
+  predict_stock.py        股票模型 CLI 推論（--code/--start/--end 或 --csv）
   validate_labels.py      驗證標注檔（給人看的中文結論）
   migrate_filenames.py    舊命名 → 新命名（一次性）
   trim_raw_window.py      把過寬的原始檔裁到指定區間（一次性工具）
 
+config.stock.toml         股票專用模型設定（TRENDSEG_CONFIG=config.stock.toml；[data] 全部指 data/stock/）
+annotate_stock.bat        股票專用標注入口（隔離 data/stock/labelled）
+data/stock/               股票專用資料目錄（labelled/non_labelled/candidates/in_progress/retired_raw/.cache/.tmp、split_v1.json）
+artifacts/stock/          股票專用模型成品（dense_seed*_params.npz、segment_clf_seed*.pkl/json）
 data/
   non_labelled/           待標注的原始淨值（<代碼>_<起YYYYMMDD>_<迄YYYYMMDD>.csv）
   labelled/               已完成的標注（同命名，一個窗口一個檔）
@@ -100,7 +118,7 @@ data/
   .autosave/              標注草稿（Ctrl+D 載回）
   .tmp/backup_raw/        抓取覆寫前的備份
   .tmp/rename_backup/     改名前的備份
-tests/                    30 個測試檔，全部可獨立執行
+tests/                    37 個測試檔，全部可獨立執行（含股票模型 stock_*/segment_*）
 docs/
   fund_analyzer_整合開發說明.md   可選的整合說明（獨立執行不需要；對方專案可選用本專案標注器）
 labeling_spec.md          標注規格（尺度、慣例、驗證規則、pilot 流程）
@@ -404,6 +422,18 @@ test 的 FN 有 83% 對應 <5% 反轉（GT 粒度細，不是漏掉大轉折）�
 **一句話總結**：GBDT 是快、可解釋、但會過切的下限對照；膨脹卷積網路把 test F1 由 0.58 推到 0.62–0.64；3 個種子平均的價值不在拉高 F1，而在把邊界位置與 dev 表現變穩。
 
 介面、`config.toml` 各鍵、逐日標籤與資料集契約見 [`docs/ml_training_architecture.md`](docs/ml_training_architecture.md)。
+
+### 5.6 個股專用模型（方案 A，2026-12-20）
+
+獨立於統一模型：資料、設定（`config.stock.toml`）、模型成品（`artifacts/stock/`）、split（`data/stock/split_v1.json`）全部隔離。資料 93 窗／36 檔（A 18／US 18）、6,408 段，validate 0 error。
+
+| 模型（3 seeds 集合） | dev F1@5 | test F1@5 | test 方向一致 | test 段數比 | test MAE |
+|---|---:|---:|---:|---:|---:|
+| dense baseline（股票-only CNN，dir_only） | 0.7305 | **0.7759** | 0.7700 | 1.065 | 1.318 |
+| 方案 A hybrid（段級 HistGBDT＋邊界頭＋混合 DP） | **0.7324** | **0.7249** | 0.7270 | 0.841 | 1.188 |
+
+- dev 幾乎打平（+0.002）；test hybrid 比 dense baseline 低 0.051，**未達**計劃門檻（≥ baseline+0.02）；hybrid 的 MAE 較好但方向一致率較差。未在 test 調參。詳見 [`docs/stock_model_results.md`](docs/stock_model_results.md)。
+- 段分類器（HistGBDT）dev 準確率 0.690、macro-F1 0.691、mixed AUC 0.800（溫度校準 T=1.532）；推論入口 `scripts/predict_stock.py`（CLI，尚無股票版 GUI）。
 
 ## 6. 資料現況（2026-12-14，GT 規則修正後）
 

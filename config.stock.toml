@@ -1,0 +1,175 @@
+# 股票專用模型的設定檔（以 TRENDSEG_CONFIG=config.stock.toml 使用）
+# 由 config.toml 複製；修改 config.toml 的模型/訓練參數後要同步這裡。
+# [data] 目錄全部指向 data/stock/，與統一模型語料隔離。
+
+# trends_recogniser 設定檔
+# 這個檔案是唯一的參數來源；程式不得硬編碼這些值。
+
+[data]
+nav_output_dir = 'C:\Users\user\Desktop\Finance\codes\alipay_funds\fund_analyzer\output'
+# 資料目錄約定（相對路徑一律以專案根目錄解析；改這裡就能換資料來源）
+raw_dir = 'data/stock/non_labelled'  # 股票專用：原始個股走勢
+label_dir = 'data/stock/labelled'    # 股票專用：人手標注（7 欄 gold）
+candidate_dir = 'data/stock/candidates'  # 股票專用：預標候選
+in_progress_dir = 'data/stock/in_progress'
+retired_dir = 'data/stock/retired_raw'
+
+[split]
+# train/dev/test 的切分方式。
+#   "md5"   既有行為：index/非index 兩池各自 md5 排序取前 N；個股會被丟進非指數池
+#           而全部落進 train（docs/stage1_results.json 的 test 只有 600028 一檔個股）。
+#   "asset" 資產分池：index / stock / fund 三池各自切，保證 test、dev 都含個股。
+# 只影響「切分」；模型、解碼、資料集內容都不變。切換後重跑 build_train_manifest
+# 與 run_stage1/run_stage2 即可得到分池指標（scripts/report_by_asset.py 彙總）。
+mode = "md5"
+
+[assets]
+# A 股 6 位數代碼無法從形狀分辨個股與場外基金（600519 是貴州茅台、000001 是
+# 華夏成長），這裡明列「個股」。其餘 6 位數一律視為基金；指數靠 SH/SZ/BJ 前綴、
+# 海外 ticker 靠字母形狀自動判定（見 trendseg/assets.py）。
+stocks = ["002415", "002910", "600028", "600030", "600036", "600276", "600309", "600519", "600585", "600887", "600900", "601088", "601166", "601318", "601398", "601857", "601888", "601899", "601988"]
+
+[scale.main]
+min_len = 5           # up/down 硬下限（交易日數）：< 此值 → error。2026-12-09 由 10 下修到 5，讓 5–9 日的明顯短趨勢可以標注與解碼（既有語料沒有這種段，實際效果要補標後才看得到）
+warn_len = 20         # up/down 建議長度：min_len <= n < warn_len → 只給提示，不擋存檔
+
+[scale.sub]
+min_len = 5           # 次段最短交易日數（週尺度）
+warn_len = 20         # 次段建議長度（同上；range 一律不看長度）
+
+[labeling]
+range_tol_log = 0.05        # |log(NAV_end/NAV_start)| <= 此值 視為 range（僅警告）
+boundary_tolerance_days = 5 # 評估時邊界容差
+ignore_band_days = 1        # 訓練時邊界兩側忽略帶（2026-12-11 由 3 降為 1：min_len=5 後 5-6 日段在 band=3 下完全沒有方向監督）
+max_segments_per_year = 12  # 超過視為定義漂移（警告）
+min_move_log = 0.02         # 唯一的「有方向」移動門檻（log 空間）：方向判定、pivot、split/leak 一律共用，不再各自硬編碼 2%/5%
+min_len = 5                 # 段最短交易日數；必須與 [scale.main].min_len 一致（由 validate_labels 交叉檢查）
+
+[prelabel]
+hmm_states = 3
+hmm_iters = 200
+pelt_penalty = 6.0          # 以 log-return 方差歸一化的懲罰係數
+rule_windows = [20, 60]     # 斜率檢定視窗
+rule_slope_t = 2.0          # 斜率 t 值門檻
+merge_gap_days = 5          # 相鄰候選切點合併距離
+
+[training]
+window = 200                # 訓練視窗（交易日）；200 讓「約 200–245 個交易日的 1 年期窗口」也能切出樣本
+stride = 20
+zscore_mode = "causal"      # 切片標準化模式："causal"（逐列因果，僅看當日與之前；review #11 後的預設）/"slice"（每片自身 mean/std，含未來，離線指標偏樂觀）
+causal_lookback = 250       # 僅 zscore_mode="causal" 時生效：每列回看的交易日數（>= 訓練視窗即等同 expanding）
+
+# ---------------------------------------------------------------------------
+# 模型 / 訓練 / 解碼（第三階段：模型骨架）
+# 注意：目前只建立架構，尚未真的訓練；train.py 需要 TRENDSEG_ALLOW_TRAIN=1 才會跑。
+# ---------------------------------------------------------------------------
+[model]
+hidden = 64
+dilations = [1, 2, 4]       # 三層卷積的膨脹率（感受野）；1,1,1 只有 13 日、1,2,4 約 29 日
+multiscale_span = 0          # 0 = 關閉；>=2 = 以該天數做粗解析度支路（block-mean 池化→2 層粗卷積→最近鄰上採樣加回 hidden）
+class_weight = [1.0, 1.0, 1.0]
+short_boost_max_days = 15    # 段長 <= 此交易日數（兩端含）的標注段，方向 loss 逐日加倍；0 = 關閉
+short_boost_weight = 2.0     # 中短段每日方向 loss 的倍率（class_weight 之外的純倍率）；<=1.0 = 關閉
+dir_weight_mode = "segment"  # "boost"（短段加權）/"segment"（段級監督：每段總權重相同，段內每日 1/L）
+                            # 2026-12-13 三種子實測（boundary_weight=0.5、seg_prior=0）：dev 0.5987→0.6256、
+                            # test 0.5892→0.6019、段數比 0.862→0.917，故改預設；boost 仍可用 --dir-weight-mode 覆寫
+bnd_weight = 0.1             # 2026-12-09 掃描（六權重、decode 0.15）：0.1 在 test/train 最好（test 0.663 vs 0.3 的 0.647；seed1 亦 0.691 vs 0.672），見 docs/stage2_bnd_sweep.md
+dropout = 0.0                # 目前未實作（純 numpy 模型沒有 dropout）；保留為未來旋鈕
+# --- 邊界頭的四項可選升級（**預設值＝現行行為**；全部關閉時與舊模型逐位相同）---
+bnd_target_sigma = 0.75      # >0：金標邊界換成高斯軟標籤，σ 以 edge 索引為單位；0.75 在 dev/test 跨種子最佳（+0.0129），2026-12-09 設為預設
+bnd_loss = "bce"             # "bce"（預設）/"tversky"；tversky = 1 - TP/(TP + α·FP + β·FN)
+tversky_alpha = 0.3          # 只給 bnd_loss="tversky" 用（FP 權重）
+tversky_beta = 0.7           # 只給 bnd_loss="tversky" 用（FN 權重；β>α 壓「該切沒切」）
+bnd_local_feats = false      # true：邊界頭輸入多接 X[t+1]-X[t] 與 X[t]-X[t-1]（bnd_w 由 2H 變 2H+2F）
+offset_aux_weight = 0.0      # >0：輔助「到下一個邊界的有號距離」回歸頭（只幫表徵，不改解碼）
+offset_max = 10              # 輔助頭的距離上限（天）；超過範圍的 edge 以 mask 排除
+
+[train]
+epochs = 80
+lr = 0.001
+batch_size = 16
+weight_decay = 0.0001
+patience = 8
+seed = 0
+
+[decode]
+switch_penalty = 0.0
+seg_prior_weight = 0.0       # 段數先驗權重（2026-12-13 新增）：每換一段扣 w*log((T+1)/μ)，μ = prior_segments_per_100*T/100。0＝關閉（與舊行為逐位相同）；1≈Poisson 段密度後驗。診斷：test 段數比 pred/gold 約 0.85（偏少段、stock recall 只有 0.50），這個旋鈕把「每段成本」從常數改成隨窗長與目標密度縮放
+prior_segments_per_100 = 4.33 # 段數先驗的目標密度（段/100 交易日），取自 train gold：2,236 段 / 51,631 交易日 = 4.331（2026-12-09）
+range_stay_bonus = 0.0       # range 每多待一天的加分；decode.py 已讀取，保留為未來旋鈕（預設 0.0 = 關閉）
+boundary_weight = 0.0        # 2026-12-14 改 dir_only（選 B：保留部署權重、只改解碼）。weight=0 完全忽略 boundary_probs（含 refine）。同新 GT、asset 切分：dev 0.6264→0.6520、test 0.6835→0.6804、stock 盲標 10 窗 F1@5 0.6573→0.6967；代價 index test 0.755→0.710。舊值 0.05 見 docs/deploy_dir_only_compare.md（2026-12-09 掃描：low=70/0.05/band=4 在 test/dev 最好）；GUI 仍可手動調權重，細分模式強制 ≥0.08
+boundary_norm = "percentile" # "none"（原始機率，舊行為）/"percentile"（逐窗 q_low~q_high 線性映射到 0~1）；修好邊界頭後機率排序可信但絕對值偏小，需要這層才讓 boundary_weight 真正影響切點
+boundary_norm_low = 70       # 逐窗分位數下限（低於此 → 0）；70 比 60 更乾淨（少切一點、誤差更小）
+boundary_norm_high = 95      # 逐窗分位數上限（高於此 → 1）；70/95 讓只有最突出的 5% edge 吃滿分，避免過切
+boundary_norm_min_span = 0.001 # q_high - q_low 小於此 → 視為無可信峰值，邊界項全關（防雜訊放大）
+refine_band = 4              # 解碼後把每個內部切點移到 ±N 交易日內 boundary 機率最大的位置（0＝關閉）；搭配下一行的 raw 分數：3 種子平均 band=4 在 test 配對 MAE 1.726、±1 0.695、F1 0.651；band=6 的 dev MAE 再低 0.018 但 test MAE 較差（1.764），故選 4
+refine_score = "raw"         # refine 用哪個分數找峰值："norm"（正規化後的 percentile，舊行為）/"raw"（原始機率）。診斷（3 種子平均、band=4）：test 配對 MAE 1.841→1.726、±1 0.659→0.695、F1 0.653→0.651；dev MAE 1.741→1.589、±1 0.652→0.697。DP 段結構不受此鍵影響
+merge_short_span = 2        # 段結構後處理：交易日數 < 此值的段併入較長的鄰段（0＝關閉）。2026-12-11 粒度掃描（band1 權重、部署鏈 bw 0.05/band 4、3 種子平均，test 28 窗/dev 9 窗）：merge 0→F1 0.5984（段數比 0.83、1–5 日碎片多）、2→0.6120、3→0.6074、5→0.6058（舊值）；dev 0.6445/0.6649/0.6667/0.6579。2 讓段數比 0.639→0.669、短段召回 0.417→0.428 且 F1 最高，3 的 MAE 略好（1.380 vs 1.422）但整體 F1 較低，故取 2
+
+# --- trendseg/postprocess.py 的參數（**全部註解掉＝不生效**，等 ablation 結論再決定）---
+# 這些鍵目前沒有任何既有程式會讀（decode.py 不看），只有 postprocess.py 與
+# scripts/tune_postprocess.py 會用；取消註解才等於採用後處理預設。
+# --- trendseg/fitseg.py 的參數（A 方案：以線性擬合殘差當段成本）---
+# enabled=false（預設）：推論鏈走 decode_segments，GUI/批次輸出不變。
+# enabled=true 會把 CNN 切點與擬合切點融合（test 聚合 F1 0.6387→0.6711），
+# 但 2026-12-12 GUI 回歸顯示「CNN 已很準的窗口會被切碎」：dev 0.6897→0.6333、
+# 002910 0.930→0.594（金標 22 段被切成 44 段）。故只保留為可選旋鈕，預設關。
+[fitseg]
+enabled = false
+min_len = 5        # up/down 段最短交易日數
+penalty = 0.0005   # 每多一段的懲罰（dev 掃描選：0.0005 在 test 最佳）
+min_move = 0.02    # 段內總位移門檻（log 空間 ≈2%）
+fuse_min_gap = 2   # 與 CNN 切點相差 <= 此值視為同一點
+# 實測：train gold 2,236 段 / 51,631 交易日 = 4.331 段/100 日（2026-12-09）。
+# refine_band = 3             # refine_boundaries：切點在 ±N 交易日內找 boundary 峰值
+# split_min_span = 60         # split_long_segments：段長 > 此值才考慮補切
+# split_prob_quantile = 0.90  # split_long_segments：切點機率需 ≥ 該窗此分位數
+# prior_segments_per_100 = 4.33  # adaptive_boundary_weight 的目標段密度（段/100 交易日）
+
+# ---------------------------------------------------------------------------
+# 股票專用模型（方案 A：段級形狀分類器 + 邊界頭 + 混合 DP）
+# ---------------------------------------------------------------------------
+[stock_split]
+mode = "symbol"
+seed = 20261218
+ratios = [0.70, 0.15, 0.15]   # train/dev/test（按 A 股、美股各自符號數分層）
+stratify_by = "market"        # A 股純數字、美股字母
+freeze_file = "data/stock/split_v1.json"
+
+[segment_model]
+n_path_points = 32            # 區間路徑等距重採樣點數
+model = "hist_gbdt"           # 初版 HistGradientBoostingClassifier（sklearn）
+feature_version = "shape_v1"
+include_subintervals = true   # 段內子區間增強（覆蓋 50–100% 段長）
+subintervals_per_segment = 2
+negative_ratio = 1.0          # mixed 負樣本數 = ratio × 正樣本數
+calibration = "temperature"   # dev 標注樣本上擬合溫度
+min_len = 5                   # 必須等於 [scale.main].min_len
+max_iter = 250
+learning_rate = 0.06
+max_leaf_nodes = 31
+min_samples_leaf = 20
+l2_regularization = 1.0
+length_prior_sigma_days = 4.0 # 段長 prior 的高斯平滑頻寬（日）
+
+[stock_decode]
+# 2026-12-20 dev（13 窗）調參：tune2/tune3 + merge_short 探測；test 未參與選參。
+boundary_weight = 1.0         # λ_b：dev 掃描最佳（-4/1.0 0.7324 vs -5/0.5 0.7320，差距在雜訊內）
+boundary_norm = "percentile"  # none / percentile
+boundary_norm_low = 70
+boundary_norm_high = 95
+boundary_norm_min_span = 0.001
+class_score_scale = "length"  # class_score_scale：段分類器 log p × 段長（none = 舊行為）
+length_prior_weight = 0.0     # α：段長 prior 權重；dev 掃描 0 最佳（>0 會坍成少段）
+segment_penalty = -4.0        # β_seg：每段固定扣分（dev 掃描與 -5 並列最佳，取 -4）
+segment_prior_weight = 0.0    # 段數先驗（dev 掃）
+prior_segments_per_100 = 9.52 # 股票 train 段密度（split v1：4,421 段 / 46,451 交易日）
+direction_weight = 0.5        # λ_dir：dense 方向頭平均 log 機率權重（dev 0.5 最佳）
+refine_band = 4               # ±band refine（交易日）
+refine_score = "raw"          # raw / norm
+max_segment_len = 0           # 0 = 不限
+range_min_len = 1
+merge_short_span = 2          # 解碼後把 <2 日的段併入較長鄰段（dev：F1@5 0.7116→0.7320、段數比 1.29→0.94）
+candidate_top_k = 100         # 候選切點：邊界機率前 K 名 edge
+candidate_local_max = true    # 候選切點：local maxima
+candidate_quantile = 0.80     # 候選切點：>= 此分位數的 edge

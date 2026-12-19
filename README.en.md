@@ -40,6 +40,13 @@ trendseg/                 pure computation layer (no GUI; network access confine
   fitseg.py               segment-level linear-fit cuts (optional; `[fitseg]` off by default)
   eval.py                 boundary/direction metrics (±tol, micro/macro)
   baseline.py             Stage 0 control and fixed splits
+stock_common.py         stock model shared helpers: config.stock, window loading, manifest entries
+stock_split.py          stock-only symbol-disjoint split (A/US stratified, frozen v1)
+stock_eval.py           stock evaluation: dense predictions, hybrid evaluation, per-market/tol aggregation
+segment_features.py     segment shape features (shape_v1: resampled path + return/slope/vol/drawdown)
+segment_dataset.py      segment sample dataset (positives + mixed negatives + length/symbol groups)
+segment_model.py        HistGBDT segment classifier, temperature calibration, save/load, ensemble
+segment_decode.py       hybrid DP segment decoding (candidates + classifier scores + boundary + refine + merge)
   provenance.py           training fingerprint (git_head / dataset / config sha256)
 tools/
   labeler.py              labeling GUI (tkinter + matplotlib), with --list/--next/--source/--raw/--label-dir/--conflicts/--selftest
@@ -100,7 +107,7 @@ data/
   .autosave/              labeling drafts (reloaded with Ctrl+D)
   .tmp/backup_raw/        backups taken before re-fetching overwrites a file
   .tmp/rename_backup/     backups taken before renaming
-tests/                    30 test files, each runnable independently
+tests/                    37 test files, each runnable independently (incl. stock/segment tests)
 docs/
   fund_analyzer_整合開發說明.md   optional integration note (not needed to run this project)
 labeling_spec.md          labeling spec (scales, conventions, validation rules, pilot flow)
@@ -403,6 +410,18 @@ so the main bottleneck is range determination, not cut placement. Details in [`d
 **One-line summary**: GBDT is the fast, interpretable floor that over-segments; the dilated CNN lifts test F1 from 0.58 to 0.62–0.64; averaging three seeds is not about the F1 headline but about stabilising boundary position and dev performance.
 
 Interface, every `config.toml` key, and the per-day label / dataset contracts are in [`docs/ml_training_architecture.md`](docs/ml_training_architecture.md).
+
+### 5.6 Stock-only model (Option A, 2026-12-20)
+
+Separate from the unified model: data, config (`config.stock.toml`), artifacts (`artifacts/stock/`) and split (`data/stock/split_v1.json`) are fully isolated. Data: 93 windows / 36 symbols (A 18 / US 18), 6,408 segments, validate 0 error.
+
+| Model (3-seed ensemble) | dev F1@5 | test F1@5 | test direction | test count ratio | test MAE |
+|---|---:|---:|---:|---:|---:|
+| dense baseline (stock-only CNN, dir_only) | 0.7305 | **0.7759** | 0.7700 | 1.065 | 1.318 |
+| Option A hybrid (segment HistGBDT + boundary head + hybrid DP) | **0.7324** | **0.7249** | 0.7270 | 0.841 | 1.188 |
+
+- Dev is essentially a tie (+0.002); on test the hybrid is 0.051 below the dense baseline and **misses** the plan threshold (>= baseline + 0.02). The hybrid has better MAE but worse direction agreement. Test was not used for tuning. See [`docs/stock_model_results.md`](docs/stock_model_results.md).
+- Segment classifier (HistGBDT): dev accuracy 0.690, macro-F1 0.691, mixed AUC 0.800 (temperature T=1.532); CLI entry `scripts/predict_stock.py` (no stock-specific GUI yet).
 
 ## 6. Data Inventory (2026-12-14, after GT rule fixes)
 

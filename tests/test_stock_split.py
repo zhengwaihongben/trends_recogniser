@@ -1,0 +1,167 @@
+"""tests/test_stock_split.py — 股票 split/manifest 自檢（純 assert）。"""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+from datetime import date
+from pathlib import Path
+from types import SimpleNamespace
+
+import pandas as pd
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from trendseg import dataio as D  # noqa: E402
+from trendseg import stock_split as SS  # noqa: E402
+
+CHECKS = 0
+
+
+def check(cond: bool, msg: str) -> None:
+    global CHECKS
+    CHECKS += 1
+    assert bool(cond), msg
+
+
+def main() -> int:
+    check(SS.market_of("600519") == "A", "A 股純數字")
+    check(SS.market_of("000001") == "A", "A 股 000001")
+    check(SS.market_of("AAPL") == "US", "美股字母")
+    check(SS.market_of(" TSLA ") == "US", "strip 後判 US")
+
+    # _allocate
+    check(SS._allocate(10, [0.7, 0.15, 0.15]) == (2, 2), "n=10 → dev2 test2")
+    check(SS._allocate(4, [0.7, 0.15, 0.15]) == (1, 1), "n=4 → dev1 test1 train2")
+    check(SS._allocate(3, [0.7, 0.15, 0.15]) == (1, 1), "n=3 → dev1 test1 train1")
+    check(SS._allocate(2, [0.7, 0.15, 0.15]) == (0, 0), "n=2 → 全 train")
+    check(SS._allocate(20, [0.7, 0.15, 0.15]) == (3, 3), "n=20 → dev3 test3")
+
+    cfg = {"stock_split": {"seed": 20261218, "ratios": [0.70, 0.15, 0.15], "stratify_by": "market"}}
+    syms = [f"{600000 + i}" for i in range(20)] + [f"TST{i:02d}" for i in range(20)]
+    sp = SS.make_split(syms, cfg)
+    check(set(sp["train"]) | set(sp["dev"]) | set(sp["test"]) == set(syms), "所有 symbol 都被分配")
+    check(not (set(sp["train"]) & set(sp["dev"])), "train/dev 不重疊")
+    check(not (set(sp["train"]) & set(sp["test"])), "train/test 不重疊")
+    check(not (set(sp["dev"]) & set(sp["test"])), "dev/test 不重疊")
+    check(len(sp["test"]) == 6, "20+20 symbol → test 6 檔（每市場 3）")
+    check(len(sp["dev"]) == 6, "dev 6 檔")
+    check(sp["seed"] == 20261218 and sp["ratios"] == [0.7, 0.15, 0.15], "seed/ratios 紀錄")
+    check(set(sp["markets"]) == {"A", "US"}, "市場分層 A/US")
+    for m in ("A", "US"):
+        check(len(sp["markets"][m]["test"]) >= 1, f"{m} 至少 1 test")
+        check(len(sp["markets"][m]["dev"]) >= 1, f"{m} 至少 1 dev")
+    sp2 = SS.make_split(syms, cfg)
+    check(sp == sp2, "同 seed 決定性一致")
+    sp3 = SS.make_split(syms, cfg, seed=1)
+    check(sp3["by_symbol"] != sp["by_symbol"], "不同 seed 不同切分")
+    # A 股 symbol 不可能跑到 US 之外；字母 ticker 都在 US
+    for s in sp["test"]:
+        exp = "A" if s.isdigit() else "US"
+        check(sp["markets"][exp]["test"] and s in sp["markets"][exp]["test"], "test symbol 標在正確市場")
+    # 非法設定
+    for bad in (
+        {"stock_split": {"ratios": [0.5, 0.5]}},
+        {"stock_split": {"ratios": [0.0, 0.0, 0.0]}},
+        {"stock_split": {"stratify_by": "sector"}},
+    ):
+        raised = False
+        try:
+            SS.make_split(syms, bad)
+        except ValueError:
+            raised = True
+        check(raised, f"非法設定 raise ValueError: {bad}")
+
+    # manifest：mock 檔目錄
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        lab = tmp / "labelled"
+        lab.mkdir()
+        raw_dir = tmp / "raw"
+        raw_dir.mkdir()
+        entries = []
+        for i, sym in enumerate(sorted(syms)):
+            s = date(2020, 1, 2 + i % 5)
+            e = date(2020, 3, 2 + i % 5)
+            p = lab / f"{sym}_{s:%Y%m%d}_{e:%Y%m%d}.csv"
+            p.write_text("fund,start_date,end_date,label,scale,source,note\n", encoding="utf-8")
+            entries.append(SimpleNamespace(fund=sym, start=s, end=e, path=p, days=40))
+
+        orig_le = D.list_label_entries
+        orig_ln = D.load_window_nav
+        orig_ll = SS.load_labels
+        try:
+            D.list_label_entries = lambda cfg_: list(entries)
+            D.load_window_nav = lambda fund, s, e, cfg=None: pd.DataFrame(
+                {"nav": [1.0] * 40}
+            )
+            SS.load_labels = lambda path: pd.DataFrame(
+                [
+                    {"label": "up", "scale": "main", "start_date": date(2020, 1, 2), "end_date": date(2020, 1, 20)},
+                    {"label": "down", "scale": "main", "start_date": date(2020, 1, 21), "end_date": date(2020, 2, 20)},
+                ]
+            )
+            mcfg = {
+                "data": {"raw_dir": str(raw_dir), "label_dir": str(lab)},
+                "stock_split": {
+                    "seed": 20261218, "ratios": [0.70, 0.15, 0.15], "stratify_by": "market",
+                    "freeze_file": str(tmp / "split_v1.json"),
+                },
+            }
+            doc = SS.build_manifest(mcfg, force=True)
+            check(len(doc["windows"]) == len(syms), "manifest windows 數")
+            check(set(doc["by_symbol"]) == set(syms), "by_symbol 覆蓋所有 symbol")
+            check(doc["version"] == SS.MANIFEST_VERSION, "version")
+            check(all(r["segments"] == 2 and r["trading_days"] == 40 for r in doc["windows"]), "rows 統計")
+            check(all(doc["by_symbol"][r["symbol"]] == r["split"] for r in doc["windows"]), "row split 一致")
+            check(all(r["sha256"] and len(r["sha256"]) == 64 for r in doc["windows"]), "sha256 紀錄")
+            check(len({r["key"] for r in doc["windows"]}) == len(syms), "key 唯一")
+            # write / load
+            p = SS.write_manifest(doc, tmp / "split_v1.json")
+            check(p.exists(), "write_manifest 寫檔")
+            loaded = SS.load_manifest(tmp / "split_v1.json", mcfg)
+            check(loaded["by_symbol"] == doc["by_symbol"], "load_manifest 一致")
+            # 再讀不 force：沿用凍結 by_symbol
+            doc_again = SS.build_manifest(mcfg)
+            check(doc_again["by_symbol"] == doc["by_symbol"], "不 force 沿用凍結 split")
+            # 新符號不在凍結 by_symbol → 拒絕
+            new_path = lab / "NEWSYM_20200102_20200302.csv"
+            new_path.write_text("fund,start_date,end_date,label,scale,source,note\n", encoding="utf-8")
+            new_entry = SimpleNamespace(
+                fund="NEWSYM", start=date(2020, 1, 2), end=date(2020, 3, 2),
+                path=new_path, days=40,
+            )
+            entries.append(new_entry)
+            raised = False
+            try:
+                SS.build_manifest(mcfg)
+            except ValueError:
+                raised = True
+            check(raised, "凍結後新增符號 → 拒絕（需 --force 版本）")
+            entries.pop()
+            # force 重算：新符號併入
+            entries.append(new_entry)
+            doc_new = SS.build_manifest(mcfg, force=True)
+            check(doc_new["by_symbol"]["NEWSYM"] in ("train", "dev", "test"), "force 重算含新符號")
+            check(doc_new.get("stratify_by") == "market", "stratify_by 紀錄")
+            check(set(doc_new["markets"]) == {"A", "US"}, "markets 區塊")
+            for m, block in doc_new["markets"].items():
+                check(block["n_symbols"] == len(block.get("train", [])) + len(block.get("dev", [])) + len(block.get("test", [])), "markets n_symbols 一致")
+        finally:
+            D.list_label_entries = orig_le
+            D.load_window_nav = orig_ln
+            SS.load_labels = orig_ll
+
+    # manifest_path()
+    check(str(SS.manifest_path({"stock_split": {"freeze_file": "data/stock/split_v1.json"}})).endswith("split_v1.json"), "manifest_path 由 config")
+    check(SS.manifest_path({"stock_split": {"freeze_file": str(Path(td) / "x.json")}}) == Path(td) / "x.json", "manifest_path 絕對路徑")
+    check(SS.manifest_path(None, path=Path("foo.json")).name == "foo.json", "manifest_path 顯式 path")
+
+    print(f"PASS: {CHECKS} checks")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
