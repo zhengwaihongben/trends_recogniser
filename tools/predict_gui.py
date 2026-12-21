@@ -132,19 +132,27 @@ def _style_axes(ax) -> None:
     ax.set_axisbelow(True)
 
 
-def _render_result_axes(ax, result: dict) -> None:
+def _render_result_axes(ax, result: dict, price_mode: str = "log") -> None:
     """把一次推論結果畫到任意 Axes（畫面用的、匯出用的都走這裡）。
 
     這是**純繪圖**：只碰傳進來的 `ax`，不碰 Tk canvas 或任何全域 figure，
     所以可以安全地在背景執行緒的離屏 Figure 上重畫同一份內容。
+    ``price_mode`` 為 ``"log"`` 時畫 ``log_nav``，為 ``"nav"`` 時畫原始 NAV。
     """
+    if price_mode not in ("log", "nav"):
+        raise ValueError(f"未知的價格顯示模式：{price_mode!r}")
     ax.clear()
     ax.set_axis_on()
     _style_axes(ax)
     nav = result["nav_df"]
     index = pd.DatetimeIndex(nav.index)
     segments = result["segments"]
-    y = np.asarray(nav["log_nav"], dtype=float)
+    if price_mode == "nav":
+        y = np.asarray(nav["nav"], dtype=float)
+        ylabel = "NAV"
+    else:
+        y = np.asarray(nav["log_nav"], dtype=float)
+        ylabel = "log(NAV)"
 
     half_day = pd.Timedelta(hours=12)
     for start, end, label in segments:
@@ -176,7 +184,11 @@ def _render_result_axes(ax, result: dict) -> None:
         zorder=3,
         solid_capstyle="round",
     )
-    ax.set_ylabel("log(NAV)", color="#6F685E", fontsize=8.5, labelpad=6)
+    # ax.clear() 之後 matplotlib 仍可能沿用切換前的 y 檢視範圍（例如由 NAV
+    # 切到 log(NAV) 時停留在 0–300），必須明確重算資料範圍再自動縮放。
+    ax.relim()
+    ax.autoscale_view(scalex=True, scaley=True)
+    ax.set_ylabel(ylabel, color="#6F685E", fontsize=8.5, labelpad=6)
     ax.margins(x=0.008)
     locator = mdates.AutoDateLocator(minticks=3, maxticks=8)
     ax.xaxis.set_major_locator(locator)
@@ -1066,6 +1078,8 @@ class PredictApp:
         )
 
     def _make_variables(self) -> None:
+        self._price_mode = "log"
+        self.price_mode_var = tk.StringVar(value="價格：log(NAV) ⇄")
         self.source_var = tk.StringVar(value=SOURCE_FUND)
         self.fetch_var = tk.BooleanVar(value=True)
         self.ensemble_var = tk.BooleanVar(value=False)
@@ -1753,6 +1767,24 @@ class PredictApp:
             fg="#989187",
             font=(self.ui_font, 8),
         ).pack(side="right")
+        self.price_button = tk.Button(
+            chart_header,
+            textvariable=self.price_mode_var,
+            command=self._toggle_price_mode,
+            bg=PANEL,
+            fg=NAVY,
+            activebackground=PANEL_SOFT,
+            activeforeground=NAVY,
+            relief="flat",
+            bd=0,
+            highlightthickness=1,
+            highlightbackground="#D8D0C1",
+            cursor="hand2",
+            font=(self.ui_font, 8),
+            padx=7,
+            pady=2,
+        )
+        self.price_button.pack(side="right", padx=(0, 10))
 
         self.figure = Figure(figsize=(7.3, 3.4), dpi=100, facecolor=PANEL)
         self.ax = self.figure.add_axes((0.096, 0.18, 0.884, 0.76))
@@ -1908,19 +1940,32 @@ class PredictApp:
         self.canvas.draw_idle()
 
     def _draw_result(self, result: dict) -> None:
-        _render_result_axes(self.ax, result)
+        _render_result_axes(self.ax, result, price_mode=self._price_mode)
         self.canvas.draw_idle()
+
+    def _toggle_price_mode(self) -> None:
+        """在對數價格 log(NAV) 與原始 NAV 之間切換，並重畫目前結果。"""
+        if self._price_mode == "nav":
+            self._price_mode = "log"
+            self.price_mode_var.set("價格：log(NAV) ⇄")
+        else:
+            self._price_mode = "nav"
+            self.price_mode_var.set("價格：NAV ⇄")
+        if self._current_result is not None:
+            self._draw_result(self._current_result)
+        else:
+            self._draw_empty_chart()
 
     def _snapshot_figure(self, result: dict) -> Figure:
         """匯出用的離屏 Figure：在 UI 執行緒把同一份內容畫好，之後交給 worker。
 
         背景執行緒**不會**碰畫面上的 `self.figure`（TkAgg 的 canvas 屬於 UI
         執行緒）；這張 Figure 沒有任何 canvas，worker 的 `savefig()` 只動到
-        自己手上的資料。
+        自己手上的資料。匯出圖表沿用目前畫面選的價格模式。
         """
         figure = Figure(figsize=(7.3, 3.4), dpi=100, facecolor=PANEL)
         ax = figure.add_axes((0.096, 0.18, 0.884, 0.76))
-        _render_result_axes(ax, result)
+        _render_result_axes(ax, result, price_mode=self._price_mode)
         return figure
 
     # ------------------------------------------------------------------ #

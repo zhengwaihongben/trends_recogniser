@@ -54,8 +54,15 @@ def main() -> int:
     check(sd.get("boundary_weight") is not None and sd.get("candidate_top_k") is not None, "stock_decode 關鍵參數")
     check(sd.get("class_score_scale", "none") in ("none", "length"), "stock_decode class_score_scale")
     check("segment_model" in cfg, "[segment_model] 存在")
+    cwm = cfg.get("segment_model", {}).get("class_weight_mult")
+    check(isinstance(cwm, (list, tuple)) and len(cwm) == 4 and all(float(v) > 0 for v in cwm),
+          "segment_model class_weight_mult 為 4 個正數")
+    check(isinstance(sd.get("class_bias_up"), (int, float))
+          and isinstance(sd.get("class_bias_down"), (int, float))
+          and isinstance(sd.get("class_bias_range"), (int, float)), "stock_decode class_bias 欄位")
     check(cfg.get("assets", {}).get("stocks") and "600519" in cfg["assets"]["stocks"], "股票清單含 600519")
-    check(SS.manifest_path(cfg).name == "split_v1.json", "split manifest 路徑")
+    check(SS.manifest_path(cfg).name == Path(cfg["stock_split"]["freeze_file"]).name
+          and SS.manifest_path(cfg).exists(), "split manifest 路徑（config freeze_file）")
     check(SC.load_stock_config(REPO_ROOT / "config.stock.toml") == cfg, "明確路徑讀設定一致")
 
     # gt_positions / segments_from_positions roundtrip

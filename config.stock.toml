@@ -27,7 +27,7 @@ mode = "md5"
 # A 股 6 位數代碼無法從形狀分辨個股與場外基金（600519 是貴州茅台、000001 是
 # 華夏成長），這裡明列「個股」。其餘 6 位數一律視為基金；指數靠 SH/SZ/BJ 前綴、
 # 海外 ticker 靠字母形狀自動判定（見 trendseg/assets.py）。
-stocks = ["002415", "002910", "600028", "600030", "600036", "600276", "600309", "600519", "600585", "600887", "600900", "601088", "601166", "601318", "601398", "601857", "601888", "601899", "601988"]
+stocks = ["000063", "000651", "000858", "002415", "002910", "300750", "600019", "600028", "600030", "600031", "600036", "600276", "600309", "600519", "600585", "600887", "600900", "601088", "601166", "601318", "601398", "601857", "601888", "601899", "601988"]
 
 [scale.main]
 min_len = 5           # up/down 硬下限（交易日數）：< 此值 → error。2026-12-09 由 10 下修到 5，讓 5–9 日的明顯短趨勢可以標注與解碼（既有語料沒有這種段，實際效果要補標後才看得到）
@@ -67,7 +67,7 @@ causal_lookback = 250       # 僅 zscore_mode="causal" 時生效：每列回看�
 hidden = 64
 dilations = [1, 2, 4]       # 三層卷積的膨脹率（感受野）；1,1,1 只有 13 日、1,2,4 約 29 日
 multiscale_span = 0          # 0 = 關閉；>=2 = 以該天數做粗解析度支路（block-mean 池化→2 層粗卷積→最近鄰上採樣加回 hidden）
-class_weight = [1.0, 1.0, 1.0]
+class_weight = [1.0, 1.0, 1.2]   # v3 dev 選定：range 段權重 1.2（另外 1.4/1.5 較差）
 short_boost_max_days = 15    # 段長 <= 此交易日數（兩端含）的標注段，方向 loss 逐日加倍；0 = 關閉
 short_boost_weight = 2.0     # 中短段每日方向 loss 的倍率（class_weight 之外的純倍率）；<=1.0 = 關閉
 dir_weight_mode = "segment"  # "boost"（短段加權）/"segment"（段級監督：每段總權重相同，段內每日 1/L）
@@ -83,6 +83,10 @@ tversky_beta = 0.7           # 只給 bnd_loss="tversky" 用（FN 權重；β>α
 bnd_local_feats = false      # true：邊界頭輸入多接 X[t+1]-X[t] 與 X[t]-X[t-1]（bnd_w 由 2H 變 2H+2F）
 offset_aux_weight = 0.0      # >0：輔助「到下一個邊界的有號距離」回歸頭（只幫表徵，不改解碼）
 offset_max = 10              # 輔助頭的距離上限（天）；超過範圍的 edge 以 mask 排除
+
+[features]
+# 股票模型 v3 新增特徵（由 trendseg.train_data 計算；其餘模型沿用 config.toml [features] 前綴）
+names = ["log_nav_z", "ret_z", "ret5_z", "std20", "std60", "ma20_gap", "ma60_gap", "dd60", "dist_hi20", "dist_lo20", "amp20", "dd120"]
 
 [train]
 epochs = 80
@@ -134,7 +138,9 @@ mode = "symbol"
 seed = 20261218
 ratios = [0.70, 0.15, 0.15]   # train/dev/test（按 A 股、美股各自符號數分層）
 stratify_by = "market"        # A 股純數字、美股字母
-freeze_file = "data/stock/split_v1.json"
+version = "stock_split_v3"    # 新增 12 檔／補標後新版本（沿用 v2 的 36 檔 symbol 分組）
+base_file = "data/stock/split_v2.json"  # 新版沿用此凍結 by_symbol；不覆寫舊檔
+freeze_file = "data/stock/split_v3.json"
 
 [segment_model]
 n_path_points = 32            # 區間路徑等距重採樣點數
@@ -143,33 +149,40 @@ feature_version = "shape_v1"
 include_subintervals = true   # 段內子區間增強（覆蓋 50–100% 段長）
 subintervals_per_segment = 2
 negative_ratio = 1.0          # mixed 負樣本數 = ratio × 正樣本數
+class_weight_mult = [1.0, 1.0, 1.6, 1.0]  # 類別平衡權重再乘上 up/down/range/mixed 倍率（v2 dev 選 1.6）
 calibration = "temperature"   # dev 標注樣本上擬合溫度
 min_len = 5                   # 必須等於 [scale.main].min_len
-max_iter = 250
-learning_rate = 0.06
+max_iter = 450               # v2 HP 搜尋（dev hybrid）：450 較 250 提升（hpA_deep）
+learning_rate = 0.045
 max_leaf_nodes = 31
-min_samples_leaf = 20
-l2_regularization = 1.0
+min_samples_leaf = 25
+l2_regularization = 2.0
 length_prior_sigma_days = 4.0 # 段長 prior 的高斯平滑頻寬（日）
 
 [stock_decode]
-# 2026-12-20 dev（13 窗）調參：tune2/tune3 + merge_short 探測；test 未參與選參。
-boundary_weight = 1.0         # λ_b：dev 掃描最佳（-4/1.0 0.7324 vs -5/0.5 0.7320，差距在雜訊內）
+# 2026-12-21 split v3 dev（24 窗）調參：ext12 特徵 + zigzag 候選 0.04 + extrema 5 + topk 75；
+# 最終 dev F1@5 0.7713（單 seed0；3-seed ensemble 較差，不採用）。
+boundary_weight = 4.0         # λ_b：dev 掃描最佳（v3 dev F1@5 0.7713）
 boundary_norm = "percentile"  # none / percentile
 boundary_norm_low = 70
 boundary_norm_high = 95
 boundary_norm_min_span = 0.001
 class_score_scale = "length"  # class_score_scale：段分類器 log p × 段長（none = 舊行為）
 length_prior_weight = 0.0     # α：段長 prior 權重；dev 掃描 0 最佳（>0 會坍成少段）
-segment_penalty = -4.0        # β_seg：每段固定扣分（dev 掃描與 -5 並列最佳，取 -4）
+segment_penalty = -7.0        # β_seg：v3 dev 掃描最佳（與 direction_weight 7 搭配）
 segment_prior_weight = 0.0    # 段數先驗（dev 掃）
-prior_segments_per_100 = 9.52 # 股票 train 段密度（split v1：4,421 段 / 46,451 交易日）
-direction_weight = 0.5        # λ_dir：dense 方向頭平均 log 機率權重（dev 0.5 最佳）
-refine_band = 4               # ±band refine（交易日）
+prior_segments_per_100 = 9.67 # 股票 train 段密度（split v3：5,751 段 / 59,483 交易日）
+direction_weight = 7.0        # λ_dir：dense 方向頭平均 log 機率權重（v3 dev 7 最佳）
+refine_band = 0               # ±band refine（交易日）；v2 dev 0 最佳（關閉 refine）
 refine_score = "raw"          # raw / norm
 max_segment_len = 0           # 0 = 不限
 range_min_len = 1
-merge_short_span = 2          # 解碼後把 <2 日的段併入較長鄰段（dev：F1@5 0.7116→0.7320、段數比 1.29→0.94）
-candidate_top_k = 100         # 候選切點：邊界機率前 K 名 edge
+merge_short_span = 2          # 解碼後把 <2 日的段併入較長鄰段（v3 dev 2 日最佳）
+candidate_top_k = 75          # 候選切點：邊界機率前 K 名 edge（v3 dev 選 75）
 candidate_local_max = true    # 候選切點：local maxima
-candidate_quantile = 0.80     # 候選切點：>= 此分位數的 edge
+candidate_quantile = 0.85     # 候選切點：>= 此分位數的 edge
+candidate_zigzag_threshold = 0.04  # 候選切點：zigzag 反轉門檻（0=關閉；v3 dev 選 0.04）
+candidate_extrema_window = 5       # 候選切點：局部高低點半窗（0=關閉；v3 dev 選 5）
+class_bias_up = 0.0           # 解碼時每類別分數偏置（class_score_scale=length 時再乘段長）；v2 dev 選值
+class_bias_down = -0.3
+class_bias_range = 0.4

@@ -1,0 +1,3436 @@
+{
+  "split": "dev",
+  "config": "config.stock.toml",
+  "manifest": "split_v2.json",
+  "dense_params": [
+    "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\artifacts\\stock\\dense_seed0_params.npz",
+    "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\artifacts\\stock\\dense_seed1_params.npz",
+    "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\artifacts\\stock\\dense_seed2_params.npz"
+  ],
+  "segment_clf": [
+    "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\artifacts\\stock\\segment_clf_seed0.pkl",
+    "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\artifacts\\stock\\segment_clf_seed1.pkl",
+    "C:\\Users\\user\\Desktop\\Finance\\codes\\trends_recogniser\\artifacts\\stock\\segment_clf_seed2.pkl"
+  ],
+  "overrides": null,
+  "tolerances": [
+    0,
+    1,
+    2,
+    5
+  ],
+  "n_windows": 15,
+  "summary": {
+    "n_windows": 15,
+    "tp_t0": 263,
+    "fp_t0": 719,
+    "fn_t0": 719,
+    "micro_precision_t0": 0.26782077393075354,
+    "micro_recall_t0": 0.26782077393075354,
+    "micro_f1_t0": 0.26782077393075354,
+    "macro_f1_t0": 0.2682146403036969,
+    "median_f1_t0": 0.26666666666666666,
+    "tp_t1": 550,
+    "fp_t1": 432,
+    "fn_t1": 432,
+    "micro_precision_t1": 0.560081466395112,
+    "micro_recall_t1": 0.560081466395112,
+    "micro_f1_t1": 0.560081466395112,
+    "macro_f1_t1": 0.560272877430738,
+    "median_f1_t1": 0.5669291338582677,
+    "tp_t2": 689,
+    "fp_t2": 293,
+    "fn_t2": 293,
+    "micro_precision_t2": 0.7016293279022403,
+    "micro_recall_t2": 0.7016293279022403,
+    "micro_f1_t2": 0.7016293279022403,
+    "macro_f1_t2": 0.7010988929714199,
+    "median_f1_t2": 0.7086614173228346,
+    "tp_t5": 759,
+    "fp_t5": 223,
+    "fn_t5": 223,
+    "micro_precision_t5": 0.7729124236252546,
+    "micro_recall_t5": 0.7729124236252546,
+    "micro_f1_t5": 0.7729124236252546,
+    "macro_f1_t5": 0.7716142752259605,
+    "median_f1_t5": 0.7777777777777778,
+    "direction_rate_mean": 0.7493442134893539,
+    "direction_rate_median": 0.7572992700729927,
+    "count_ratio_mean": 1.0142091462050546,
+    "count_ratio_median": 1.0,
+    "boundary_mae_mean": 1.0755031359765923,
+    "boundary_mae_median": 1.0535714285714286,
+    "n_pred_segments": 997,
+    "n_gold_segments": 998
+  },
+  "by_market": {
+    "A": {
+      "n_windows": 7,
+      "tp_t0": 128,
+      "fp_t0": 295,
+      "fn_t0": 328,
+      "micro_precision_t0": 0.30260047281323876,
+      "micro_recall_t0": 0.2807017543859649,
+      "micro_f1_t0": 0.2912400455062571,
+      "macro_f1_t0": 0.2890612547461462,
+      "median_f1_t0": 0.2857142857142857,
+      "tp_t1": 252,
+      "fp_t1": 171,
+      "fn_t1": 204,
+      "micro_precision_t1": 0.5957446808510638,
+      "micro_recall_t1": 0.5526315789473685,
+      "micro_f1_t1": 0.5733788395904437,
+      "macro_f1_t1": 0.5729719459232946,
+      "median_f1_t1": 0.5692307692307692,
+      "tp_t2": 305,
+      "fp_t2": 118,
+      "fn_t2": 151,
+      "micro_precision_t2": 0.7210401891252955,
+      "micro_recall_t2": 0.668859649122807,
+      "micro_f1_t2": 0.6939704209328783,
+      "macro_f1_t2": 0.6938882571944285,
+      "median_f1_t2": 0.6666666666666666,
+      "tp_t5": 334,
+      "fp_t5": 89,
+      "fn_t5": 122,
+      "micro_precision_t5": 0.789598108747045,
+      "micro_recall_t5": 0.7324561403508771,
+      "micro_f1_t5": 0.7599544937428896,
+      "macro_f1_t5": 0.7594706054416297,
+      "median_f1_t5": 0.7678571428571429,
+      "direction_rate_mean": 0.743169534482884,
+      "direction_rate_median": 0.7572992700729927,
+      "count_ratio_mean": 0.9384635706159274,
+      "count_ratio_median": 0.9210526315789473,
+      "boundary_mae_mean": 1.0078836826486504,
+      "boundary_mae_median": 0.9534883720930233,
+      "n_pred_segments": 430,
+      "n_gold_segments": 464
+    },
+    "US": {
+      "n_windows": 8,
+      "tp_t0": 135,
+      "fp_t0": 424,
+      "fn_t0": 391,
+      "micro_precision_t0": 0.24150268336314848,
+      "micro_recall_t0": 0.25665399239543724,
+      "micro_f1_t0": 0.2488479262672811,
+      "macro_f1_t0": 0.2499738526665537,
+      "median_f1_t0": 0.2489353464963221,
+      "tp_t1": 298,
+      "fp_t1": 261,
+      "fn_t1": 228,
+      "micro_precision_t1": 0.5330948121645797,
+      "micro_recall_t1": 0.5665399239543726,
+      "micro_f1_t1": 0.5493087557603686,
+      "macro_f1_t1": 0.549161192499751,
+      "median_f1_t1": 0.5631848466494136,
+      "tp_t2": 384,
+      "fp_t2": 175,
+      "fn_t2": 142,
+      "micro_precision_t2": 0.6869409660107334,
+      "micro_recall_t2": 0.7300380228136882,
+      "micro_f1_t2": 0.7078341013824885,
+      "macro_f1_t2": 0.7074081992762877,
+      "median_f1_t2": 0.7179670722977809,
+      "tp_t5": 425,
+      "fp_t5": 134,
+      "fn_t5": 101,
+      "micro_precision_t5": 0.7602862254025045,
+      "micro_recall_t5": 0.8079847908745247,
+      "micro_f1_t5": 0.783410138248848,
+      "macro_f1_t5": 0.7822399862872497,
+      "median_f1_t5": 0.7874902874902875,
+      "direction_rate_mean": 0.7547470576200153,
+      "direction_rate_median": 0.7560810810810811,
+      "count_ratio_mean": 1.0804865248455409,
+      "count_ratio_median": 1.0211267605633803,
+      "boundary_mae_mean": 1.1346701576385416,
+      "boundary_mae_median": 1.1372549019607843,
+      "n_pred_segments": 567,
+      "n_gold_segments": 534
+    }
+  },
+  "by_fund": {
+    "002415": {
+      "n_windows": 2,
+      "tp_t0": 34,
+      "fp_t0": 84,
+      "fn_t0": 90,
+      "micro_precision_t0": 0.288135593220339,
+      "micro_recall_t0": 0.27419354838709675,
+      "micro_f1_t0": 0.2809917355371901,
+      "macro_f1_t0": 0.2813186813186813,
+      "median_f1_t0": 0.2813186813186813,
+      "tp_t1": 70,
+      "fp_t1": 48,
+      "fn_t1": 54,
+      "micro_precision_t1": 0.5932203389830508,
+      "micro_recall_t1": 0.5645161290322581,
+      "micro_f1_t1": 0.5785123966942148,
+      "macro_f1_t1": 0.5792582417582417,
+      "median_f1_t1": 0.5792582417582417,
+      "tp_t2": 85,
+      "fp_t2": 33,
+      "fn_t2": 39,
+      "micro_precision_t2": 0.7203389830508474,
+      "micro_recall_t2": 0.6854838709677419,
+      "micro_f1_t2": 0.7024793388429752,
+      "macro_f1_t2": 0.7070054945054945,
+      "median_f1_t2": 0.7070054945054945,
+      "tp_t5": 88,
+      "fp_t5": 30,
+      "fn_t5": 36,
+      "micro_precision_t5": 0.7457627118644068,
+      "micro_recall_t5": 0.7096774193548387,
+      "micro_f1_t5": 0.7272727272727273,
+      "macro_f1_t5": 0.7300824175824177,
+      "median_f1_t5": 0.7300824175824177,
+      "direction_rate_mean": 0.7621474528468183,
+      "direction_rate_median": 0.7621474528468183,
+      "count_ratio_mean": 0.9659411011523688,
+      "count_ratio_median": 0.9659411011523688,
+      "boundary_mae_mean": 0.8746770025839793,
+      "boundary_mae_median": 0.8746770025839793,
+      "n_pred_segments": 120,
+      "n_gold_segments": 126
+    },
+    "600309": {
+      "n_windows": 3,
+      "tp_t0": 62,
+      "fp_t0": 125,
+      "fn_t0": 133,
+      "micro_precision_t0": 0.3315508021390374,
+      "micro_recall_t0": 0.31794871794871793,
+      "micro_f1_t0": 0.32460732984293195,
+      "macro_f1_t0": 0.31890946064174414,
+      "median_f1_t0": 0.3333333333333333,
+      "tp_t1": 110,
+      "fp_t1": 77,
+      "fn_t1": 85,
+      "micro_precision_t1": 0.5882352941176471,
+      "micro_recall_t1": 0.5641025641025641,
+      "micro_f1_t1": 0.5759162303664922,
+      "macro_f1_t1": 0.5745824564722203,
+      "median_f1_t1": 0.5555555555555556,
+      "tp_t2": 138,
+      "fp_t2": 49,
+      "fn_t2": 57,
+      "micro_precision_t2": 0.7379679144385026,
+      "micro_recall_t2": 0.7076923076923077,
+      "micro_f1_t2": 0.7225130890052356,
+      "macro_f1_t2": 0.718941382327209,
+      "median_f1_t2": 0.7401574803149606,
+      "tp_t5": 156,
+      "fp_t5": 31,
+      "fn_t5": 39,
+      "micro_precision_t5": 0.8342245989304813,
+      "micro_recall_t5": 0.8,
+      "micro_f1_t5": 0.8167539267015707,
+      "macro_f1_t5": 0.8150079213071338,
+      "median_f1_t5": 0.8188976377952756,
+      "direction_rate_mean": 0.7586215861875726,
+      "direction_rate_median": 0.7572992700729927,
+      "count_ratio_mean": 0.9624542640022516,
+      "count_ratio_median": 0.9210526315789473,
+      "boundary_mae_mean": 1.1032634032634034,
+      "boundary_mae_median": 1.1,
+      "n_pred_segments": 190,
+      "n_gold_segments": 199
+    },
+    "601899": {
+      "n_windows": 2,
+      "tp_t0": 32,
+      "fp_t0": 86,
+      "fn_t0": 105,
+      "micro_precision_t0": 0.2711864406779661,
+      "micro_recall_t0": 0.23357664233576642,
+      "micro_f1_t0": 0.25098039215686274,
+      "macro_f1_t0": 0.2520315193302142,
+      "median_f1_t0": 0.2520315193302142,
+      "tp_t1": 72,
+      "fp_t1": 46,
+      "fn_t1": 65,
+      "micro_precision_t1": 0.6101694915254238,
+      "micro_recall_t1": 0.5255474452554745,
+      "micro_f1_t1": 0.5647058823529412,
+      "macro_f1_t1": 0.5642698842649594,
+      "median_f1_t1": 0.5642698842649594,
+      "tp_t2": 82,
+      "fp_t2": 36,
+      "fn_t2": 55,
+      "micro_precision_t2": 0.6949152542372882,
+      "micro_recall_t2": 0.5985401459854015,
+      "micro_f1_t2": 0.6431372549019608,
+      "macro_f1_t2": 0.6431913321841911,
+      "median_f1_t2": 0.6431913321841911,
+      "tp_t5": 90,
+      "fp_t5": 28,
+      "fn_t5": 47,
+      "micro_precision_t5": 0.7627118644067796,
+      "micro_recall_t5": 0.656934306569343,
+      "micro_f1_t5": 0.7058823529411765,
+      "macro_f1_t5": 0.7055528195025855,
+      "median_f1_t5": 0.7055528195025855,
+      "direction_rate_mean": 0.7010135385619171,
+      "direction_rate_median": 0.7010135385619171,
+      "count_ratio_mean": 0.875,
+      "count_ratio_median": 0.875,
+      "boundary_mae_mean": 0.9980207817911926,
+      "boundary_mae_median": 0.9980207817911926,
+      "n_pred_segments": 120,
+      "n_gold_segments": 139
+    },
+    "CRM": {
+      "n_windows": 3,
+      "tp_t0": 47,
+      "fp_t0": 174,
+      "fn_t0": 156,
+      "micro_precision_t0": 0.21266968325791855,
+      "micro_recall_t0": 0.2315270935960591,
+      "micro_f1_t0": 0.22169811320754718,
+      "macro_f1_t0": 0.2234034361234114,
+      "median_f1_t0": 0.22377622377622378,
+      "tp_t1": 119,
+      "fp_t1": 102,
+      "fn_t1": 84,
+      "micro_precision_t1": 0.5384615384615384,
+      "micro_recall_t1": 0.5862068965517241,
+      "micro_f1_t1": 0.5613207547169812,
+      "macro_f1_t1": 0.5618360919379751,
+      "median_f1_t1": 0.5594405594405595,
+      "tp_t2": 159,
+      "fp_t2": 62,
+      "fn_t2": 44,
+      "micro_precision_t2": 0.7194570135746606,
+      "micro_recall_t2": 0.7832512315270936,
+      "micro_f1_t2": 0.75,
+      "macro_f1_t2": 0.7503313468117421,
+      "median_f1_t2": 0.759493670886076,
+      "tp_t5": 174,
+      "fp_t5": 47,
+      "fn_t5": 29,
+      "micro_precision_t5": 0.7873303167420814,
+      "micro_recall_t5": 0.8571428571428571,
+      "micro_f1_t5": 0.8207547169811321,
+      "macro_f1_t5": 0.820638042620136,
+      "median_f1_t5": 0.8292682926829268,
+      "direction_rate_mean": 0.8086937312938982,
+      "direction_rate_median": 0.8125,
+      "count_ratio_mean": 1.1049935979513446,
+      "count_ratio_median": 1.0422535211267605,
+      "boundary_mae_mean": 1.1814741845701597,
+      "boundary_mae_median": 1.1754385964912282,
+      "n_pred_segments": 224,
+      "n_gold_segments": 206
+    },
+    "TSLA": {
+      "n_windows": 3,
+      "tp_t0": 49,
+      "fp_t0": 139,
+      "fn_t0": 158,
+      "micro_precision_t0": 0.26063829787234044,
+      "micro_recall_t0": 0.23671497584541062,
+      "micro_f1_t0": 0.2481012658227848,
+      "macro_f1_t0": 0.24901361014083767,
+      "median_f1_t0": 0.26666666666666666,
+      "tp_t1": 101,
+      "fp_t1": 87,
+      "fn_t1": 106,
+      "micro_precision_t1": 0.5372340425531915,
+      "micro_recall_t1": 0.48792270531400966,
+      "micro_f1_t1": 0.5113924050632911,
+      "macro_f1_t1": 0.5121175642518369,
+      "median_f1_t1": 0.5333333333333333,
+      "tp_t2": 132,
+      "fp_t2": 56,
+      "fn_t2": 75,
+      "micro_precision_t2": 0.7021276595744681,
+      "micro_recall_t2": 0.6376811594202898,
+      "micro_f1_t2": 0.6683544303797468,
+      "macro_f1_t2": 0.6688947507292582,
+      "median_f1_t2": 0.6814814814814815,
+      "tp_t5": 146,
+      "fp_t5": 42,
+      "fn_t5": 61,
+      "micro_precision_t5": 0.776595744680851,
+      "micro_recall_t5": 0.7053140096618358,
+      "micro_f1_t5": 0.739240506329114,
+      "macro_f1_t5": 0.7394093282199373,
+      "median_f1_t5": 0.7555555555555555,
+      "direction_rate_mean": 0.6974431848870396,
+      "direction_rate_median": 0.7383512544802867,
+      "count_ratio_mean": 0.909733893557423,
+      "count_ratio_median": 0.8970588235294118,
+      "boundary_mae_mean": 1.1529863718537061,
+      "boundary_mae_median": 1.1176470588235294,
+      "n_pred_segments": 191,
+      "n_gold_segments": 210
+    },
+    "UNH": {
+      "n_windows": 2,
+      "tp_t0": 39,
+      "fp_t0": 111,
+      "fn_t0": 77,
+      "micro_precision_t0": 0.26,
+      "micro_recall_t0": 0.33620689655172414,
+      "micro_f1_t0": 0.2932330827067669,
+      "macro_f1_t0": 0.29126984126984123,
+      "median_f1_t0": 0.29126984126984123,
+      "tp_t1": 78,
+      "fp_t1": 72,
+      "fn_t1": 38,
+      "micro_precision_t1": 0.52,
+      "micro_recall_t1": 0.6724137931034483,
+      "micro_f1_t1": 0.5864661654135338,
+      "macro_f1_t1": 0.5857142857142856,
+      "median_f1_t1": 0.5857142857142856,
+      "tp_t2": 93,
+      "fp_t2": 57,
+      "fn_t2": 23,
+      "micro_precision_t2": 0.62,
+      "micro_recall_t2": 0.8017241379310345,
+      "micro_f1_t2": 0.6992481203007519,
+      "macro_f1_t2": 0.7007936507936507,
+      "median_f1_t2": 0.7007936507936507,
+      "tp_t5": 105,
+      "fp_t5": 45,
+      "fn_t5": 11,
+      "micro_precision_t5": 0.7,
+      "micro_recall_t5": 0.9051724137931034,
+      "micro_f1_t5": 0.7894736842105263,
+      "macro_f1_t5": 0.788888888888889,
+      "median_f1_t5": 0.788888888888889,
+      "direction_rate_mean": 0.7597828562086542,
+      "direction_rate_median": 0.7597828562086542,
+      "count_ratio_mean": 1.299854862119013,
+      "count_ratio_median": 1.299854862119013,
+      "boundary_mae_mean": 1.0369897959183674,
+      "boundary_mae_median": 1.0369897959183674,
+      "n_pred_segments": 152,
+      "n_gold_segments": 118
+    }
+  },
+  "rows": [
+    {
+      "n_days": 624,
+      "n_pred_segments": 59,
+      "n_gold_segments": 55,
+      "count_ratio": 1.0727272727272728,
+      "direction_rate": 0.7763440860215054,
+      "direction_total": 465,
+      "boundary_mae": 0.8604651162790697,
+      "n_pred_boundaries": 58,
+      "n_gold_boundaries": 54,
+      "tols": {
+        "0": {
+          "tp": 16,
+          "fp": 42,
+          "fn": 38,
+          "precision": 0.27586206896551724,
+          "recall": 0.2962962962962963,
+          "f1": 0.2857142857142857
+        },
+        "1": {
+          "tp": 33,
+          "fp": 25,
+          "fn": 21,
+          "precision": 0.5689655172413793,
+          "recall": 0.6111111111111112,
+          "f1": 0.5892857142857143
+        },
+        "2": {
+          "tp": 43,
+          "fp": 15,
+          "fn": 11,
+          "precision": 0.7413793103448276,
+          "recall": 0.7962962962962963,
+          "f1": 0.7678571428571429
+        },
+        "5": {
+          "tp": 43,
+          "fp": 15,
+          "fn": 11,
+          "precision": 0.7413793103448276,
+          "recall": 0.7962962962962963,
+          "f1": 0.7678571428571429
+        }
+      },
+      "fund": "002415",
+      "market": "A",
+      "window": "002415_20100528_20121231"
+    },
+    {
+      "n_days": 689,
+      "n_pred_segments": 61,
+      "n_gold_segments": 71,
+      "count_ratio": 0.8591549295774648,
+      "direction_rate": 0.7479508196721312,
+      "direction_total": 488,
+      "boundary_mae": 0.8888888888888888,
+      "n_pred_boundaries": 60,
+      "n_gold_boundaries": 70,
+      "tols": {
+        "0": {
+          "tp": 18,
+          "fp": 42,
+          "fn": 52,
+          "precision": 0.3,
+          "recall": 0.2571428571428571,
+          "f1": 0.27692307692307694
+        },
+        "1": {
+          "tp": 37,
+          "fp": 23,
+          "fn": 33,
+          "precision": 0.6166666666666667,
+          "recall": 0.5285714285714286,
+          "f1": 0.5692307692307692
+        },
+        "2": {
+          "tp": 42,
+          "fp": 18,
+          "fn": 28,
+          "precision": 0.7,
+          "recall": 0.6,
+          "f1": 0.6461538461538462
+        },
+        "5": {
+          "tp": 45,
+          "fp": 15,
+          "fn": 25,
+          "precision": 0.75,
+          "recall": 0.6428571428571429,
+          "f1": 0.6923076923076923
+        }
+      },
+      "fund": "002415",
+      "market": "A",
+      "window": "002415_20150105_20171229"
+    },
+    {
+      "n_days": 705,
+      "n_pred_segments": 58,
+      "n_gold_segments": 55,
+      "count_ratio": 1.0545454545454545,
+      "direction_rate": 0.7572992700729927,
+      "direction_total": 548,
+      "boundary_mae": 1.3636363636363635,
+      "n_pred_boundaries": 57,
+      "n_gold_boundaries": 54,
+      "tols": {
+        "0": {
+          "tp": 11,
+          "fp": 46,
+          "fn": 43,
+          "precision": 0.19298245614035087,
+          "recall": 0.2037037037037037,
+          "f1": 0.1981981981981982
+        },
+        "1": {
+          "tp": 29,
+          "fp": 28,
+          "fn": 25,
+          "precision": 0.5087719298245614,
+          "recall": 0.5370370370370371,
+          "f1": 0.5225225225225225
+        },
+        "2": {
+          "tp": 37,
+          "fp": 20,
+          "fn": 17,
+          "precision": 0.6491228070175439,
+          "recall": 0.6851851851851852,
+          "f1": 0.6666666666666666
+        },
+        "5": {
+          "tp": 44,
+          "fp": 13,
+          "fn": 10,
+          "precision": 0.7719298245614035,
+          "recall": 0.8148148148148148,
+          "f1": 0.7927927927927928
+        }
+      },
+      "fund": "600309",
+      "market": "A",
+      "window": "600309_20150105_20171204"
+    },
+    {
+      "n_days": 728,
+      "n_pred_segments": 70,
+      "n_gold_segments": 76,
+      "count_ratio": 0.9210526315789473,
+      "direction_rate": 0.7103718199608611,
+      "direction_total": 511,
+      "boundary_mae": 1.1,
+      "n_pred_boundaries": 69,
+      "n_gold_boundaries": 75,
+      "tols": {
+        "0": {
+          "tp": 24,
+          "fp": 45,
+          "fn": 51,
+          "precision": 0.34782608695652173,
+          "recall": 0.32,
+          "f1": 0.3333333333333333
+        },
+        "1": {
+          "tp": 40,
+          "fp": 29,
+          "fn": 35,
+          "precision": 0.5797101449275363,
+          "recall": 0.5333333333333333,
+          "f1": 0.5555555555555556
+        },
+        "2": {
+          "tp": 54,
+          "fp": 15,
+          "fn": 21,
+          "precision": 0.782608695652174,
+          "recall": 0.72,
+          "f1": 0.75
+        },
+        "5": {
+          "tp": 60,
+          "fp": 9,
+          "fn": 15,
+          "precision": 0.8695652173913043,
+          "recall": 0.8,
+          "f1": 0.8333333333333334
+        }
+      },
+      "fund": "600309",
+      "market": "A",
+      "window": "600309_20200102_20221230"
+    },
+    {
+      "n_days": 727,
+      "n_pred_segments": 62,
+      "n_gold_segments": 68,
+      "count_ratio": 0.9117647058823529,
+      "direction_rate": 0.8081936685288641,
+      "direction_total": 537,
+      "boundary_mae": 0.8461538461538461,
+      "n_pred_boundaries": 61,
+      "n_gold_boundaries": 67,
+      "tols": {
+        "0": {
+          "tp": 27,
+          "fp": 34,
+          "fn": 39,
+          "precision": 0.4426229508196721,
+          "recall": 0.4090909090909091,
+          "f1": 0.4251968503937008
+        },
+        "1": {
+          "tp": 41,
+          "fp": 20,
+          "fn": 25,
+          "precision": 0.6721311475409836,
+          "recall": 0.6212121212121212,
+          "f1": 0.6456692913385826
+        },
+        "2": {
+          "tp": 47,
+          "fp": 14,
+          "fn": 19,
+          "precision": 0.7704918032786885,
+          "recall": 0.7121212121212122,
+          "f1": 0.7401574803149606
+        },
+        "5": {
+          "tp": 52,
+          "fp": 9,
+          "fn": 14,
+          "precision": 0.8524590163934426,
+          "recall": 0.7878787878787878,
+          "f1": 0.8188976377952756
+        }
+      },
+      "fund": "600309",
+      "market": "A",
+      "window": "600309_20230103_20251231"
+    },
+    {
+      "n_days": 720,
+      "n_pred_segments": 57,
+      "n_gold_segments": 76,
+      "count_ratio": 0.75,
+      "direction_rate": 0.7598425196850394,
+      "direction_total": 508,
+      "boundary_mae": 1.0425531914893618,
+      "n_pred_boundaries": 56,
+      "n_gold_boundaries": 75,
+      "tols": {
+        "0": {
+          "tp": 14,
+          "fp": 42,
+          "fn": 61,
+          "precision": 0.25,
+          "recall": 0.18666666666666668,
+          "f1": 0.21374045801526717
+        },
+        "1": {
+          "tp": 38,
+          "fp": 18,
+          "fn": 37,
+          "precision": 0.6785714285714286,
+          "recall": 0.5066666666666667,
+          "f1": 0.5801526717557252
+        },
+        "2": {
+          "tp": 42,
+          "fp": 14,
+          "fn": 33,
+          "precision": 0.75,
+          "recall": 0.56,
+          "f1": 0.6412213740458015
+        },
+        "5": {
+          "tp": 47,
+          "fp": 9,
+          "fn": 28,
+          "precision": 0.8392857142857143,
+          "recall": 0.6266666666666667,
+          "f1": 0.7175572519083969
+        }
+      },
+      "fund": "601899",
+      "market": "A",
+      "window": "601899_20100104_20121231"
+    },
+    {
+      "n_days": 706,
+      "n_pred_segments": 63,
+      "n_gold_segments": 63,
+      "count_ratio": 1.0,
+      "direction_rate": 0.6421845574387948,
+      "direction_total": 531,
+      "boundary_mae": 0.9534883720930233,
+      "n_pred_boundaries": 62,
+      "n_gold_boundaries": 62,
+      "tols": {
+        "0": {
+          "tp": 18,
+          "fp": 44,
+          "fn": 44,
+          "precision": 0.2903225806451613,
+          "recall": 0.2903225806451613,
+          "f1": 0.2903225806451613
+        },
+        "1": {
+          "tp": 34,
+          "fp": 28,
+          "fn": 28,
+          "precision": 0.5483870967741935,
+          "recall": 0.5483870967741935,
+          "f1": 0.5483870967741935
+        },
+        "2": {
+          "tp": 40,
+          "fp": 22,
+          "fn": 22,
+          "precision": 0.6451612903225806,
+          "recall": 0.6451612903225806,
+          "f1": 0.6451612903225806
+        },
+        "5": {
+          "tp": 43,
+          "fp": 19,
+          "fn": 19,
+          "precision": 0.6935483870967742,
+          "recall": 0.6935483870967742,
+          "f1": 0.6935483870967742
+        }
+      },
+      "fund": "601899",
+      "market": "A",
+      "window": "601899_20150105_20171229"
+    },
+    {
+      "n_days": 754,
+      "n_pred_segments": 74,
+      "n_gold_segments": 71,
+      "count_ratio": 1.0422535211267605,
+      "direction_rate": 0.7621621621621621,
+      "direction_total": 555,
+      "boundary_mae": 1.1754385964912282,
+      "n_pred_boundaries": 73,
+      "n_gold_boundaries": 70,
+      "tols": {
+        "0": {
+          "tp": 16,
+          "fp": 57,
+          "fn": 54,
+          "precision": 0.2191780821917808,
+          "recall": 0.22857142857142856,
+          "f1": 0.22377622377622378
+        },
+        "1": {
+          "tp": 40,
+          "fp": 33,
+          "fn": 30,
+          "precision": 0.547945205479452,
+          "recall": 0.5714285714285714,
+          "f1": 0.5594405594405595
+        },
+        "2": {
+          "tp": 52,
+          "fp": 21,
+          "fn": 18,
+          "precision": 0.7123287671232876,
+          "recall": 0.7428571428571429,
+          "f1": 0.7272727272727273
+        },
+        "5": {
+          "tp": 57,
+          "fp": 16,
+          "fn": 13,
+          "precision": 0.7808219178082192,
+          "recall": 0.8142857142857143,
+          "f1": 0.7972027972027972
+        }
+      },
+      "fund": "CRM",
+      "market": "US",
+      "window": "CRM_20100104_20121231"
+    },
+    {
+      "n_days": 755,
+      "n_pred_segments": 70,
+      "n_gold_segments": 55,
+      "count_ratio": 1.2727272727272727,
+      "direction_rate": 0.8514190317195326,
+      "direction_total": 599,
+      "boundary_mae": 1.1568627450980393,
+      "n_pred_boundaries": 69,
+      "n_gold_boundaries": 54,
+      "tols": {
+        "0": {
+          "tp": 15,
+          "fp": 54,
+          "fn": 39,
+          "precision": 0.21739130434782608,
+          "recall": 0.2777777777777778,
+          "f1": 0.24390243902439024
+        },
+        "1": {
+          "tp": 35,
+          "fp": 34,
+          "fn": 19,
+          "precision": 0.5072463768115942,
+          "recall": 0.6481481481481481,
+          "f1": 0.5691056910569106
+        },
+        "2": {
+          "tp": 47,
+          "fp": 22,
+          "fn": 7,
+          "precision": 0.6811594202898551,
+          "recall": 0.8703703703703703,
+          "f1": 0.7642276422764228
+        },
+        "5": {
+          "tp": 51,
+          "fp": 18,
+          "fn": 3,
+          "precision": 0.7391304347826086,
+          "recall": 0.9444444444444444,
+          "f1": 0.8292682926829268
+        }
+      },
+      "fund": "CRM",
+      "market": "US",
+      "window": "CRM_20150102_20171229"
+    },
+    {
+      "n_days": 756,
+      "n_pred_segments": 80,
+      "n_gold_segments": 80,
+      "count_ratio": 1.0,
+      "direction_rate": 0.8125,
+      "direction_total": 528,
+      "boundary_mae": 1.2121212121212122,
+      "n_pred_boundaries": 79,
+      "n_gold_boundaries": 79,
+      "tols": {
+        "0": {
+          "tp": 16,
+          "fp": 63,
+          "fn": 63,
+          "precision": 0.20253164556962025,
+          "recall": 0.20253164556962025,
+          "f1": 0.20253164556962025
+        },
+        "1": {
+          "tp": 44,
+          "fp": 35,
+          "fn": 35,
+          "precision": 0.5569620253164557,
+          "recall": 0.5569620253164557,
+          "f1": 0.5569620253164557
+        },
+        "2": {
+          "tp": 60,
+          "fp": 19,
+          "fn": 19,
+          "precision": 0.759493670886076,
+          "recall": 0.759493670886076,
+          "f1": 0.759493670886076
+        },
+        "5": {
+          "tp": 66,
+          "fp": 13,
+          "fn": 13,
+          "precision": 0.8354430379746836,
+          "recall": 0.8354430379746836,
+          "f1": 0.8354430379746836
+        }
+      },
+      "fund": "CRM",
+      "market": "US",
+      "window": "CRM_20200102_20221230"
+    },
+    {
+      "n_days": 632,
+      "n_pred_segments": 61,
+      "n_gold_segments": 68,
+      "count_ratio": 0.8970588235294118,
+      "direction_rate": 0.75,
+      "direction_total": 440,
+      "boundary_mae": 0.9583333333333334,
+      "n_pred_boundaries": 60,
+      "n_gold_boundaries": 67,
+      "tols": {
+        "0": {
+          "tp": 20,
+          "fp": 40,
+          "fn": 47,
+          "precision": 0.3333333333333333,
+          "recall": 0.29850746268656714,
+          "f1": 0.31496062992125984
+        },
+        "1": {
+          "tp": 36,
+          "fp": 24,
+          "fn": 31,
+          "precision": 0.6,
+          "recall": 0.5373134328358209,
+          "f1": 0.5669291338582677
+        },
+        "2": {
+          "tp": 45,
+          "fp": 15,
+          "fn": 22,
+          "precision": 0.75,
+          "recall": 0.6716417910447762,
+          "f1": 0.7086614173228346
+        },
+        "5": {
+          "tp": 48,
+          "fp": 12,
+          "fn": 19,
+          "precision": 0.8,
+          "recall": 0.7164179104477612,
+          "f1": 0.7559055118110236
+        }
+      },
+      "fund": "TSLA",
+      "market": "US",
+      "window": "TSLA_20100629_20121231"
+    },
+    {
+      "n_days": 755,
+      "n_pred_segments": 67,
+      "n_gold_segments": 70,
+      "count_ratio": 0.9571428571428572,
+      "direction_rate": 0.7383512544802867,
+      "direction_total": 558,
+      "boundary_mae": 1.1176470588235294,
+      "n_pred_boundaries": 66,
+      "n_gold_boundaries": 69,
+      "tols": {
+        "0": {
+          "tp": 18,
+          "fp": 48,
+          "fn": 51,
+          "precision": 0.2727272727272727,
+          "recall": 0.2608695652173913,
+          "f1": 0.26666666666666666
+        },
+        "1": {
+          "tp": 36,
+          "fp": 30,
+          "fn": 33,
+          "precision": 0.5454545454545454,
+          "recall": 0.5217391304347826,
+          "f1": 0.5333333333333333
+        },
+        "2": {
+          "tp": 46,
+          "fp": 20,
+          "fn": 23,
+          "precision": 0.696969696969697,
+          "recall": 0.6666666666666666,
+          "f1": 0.6814814814814815
+        },
+        "5": {
+          "tp": 51,
+          "fp": 15,
+          "fn": 18,
+          "precision": 0.7727272727272727,
+          "recall": 0.7391304347826086,
+          "f1": 0.7555555555555555
+        }
+      },
+      "fund": "TSLA",
+      "market": "US",
+      "window": "TSLA_20150102_20171229"
+    },
+    {
+      "n_days": 756,
+      "n_pred_segments": 63,
+      "n_gold_segments": 72,
+      "count_ratio": 0.875,
+      "direction_rate": 0.6039783001808319,
+      "direction_total": 553,
+      "boundary_mae": 1.3829787234042554,
+      "n_pred_boundaries": 62,
+      "n_gold_boundaries": 71,
+      "tols": {
+        "0": {
+          "tp": 11,
+          "fp": 51,
+          "fn": 60,
+          "precision": 0.1774193548387097,
+          "recall": 0.15492957746478872,
+          "f1": 0.16541353383458646
+        },
+        "1": {
+          "tp": 29,
+          "fp": 33,
+          "fn": 42,
+          "precision": 0.46774193548387094,
+          "recall": 0.4084507042253521,
+          "f1": 0.43609022556390975
+        },
+        "2": {
+          "tp": 41,
+          "fp": 21,
+          "fn": 30,
+          "precision": 0.6612903225806451,
+          "recall": 0.5774647887323944,
+          "f1": 0.6165413533834586
+        },
+        "5": {
+          "tp": 47,
+          "fp": 15,
+          "fn": 24,
+          "precision": 0.7580645161290323,
+          "recall": 0.6619718309859155,
+          "f1": 0.706766917293233
+        }
+      },
+      "fund": "TSLA",
+      "market": "US",
+      "window": "TSLA_20200102_20221230"
+    },
+    {
+      "n_days": 754,
+      "n_pred_segments": 77,
+      "n_gold_segments": 65,
+      "count_ratio": 1.1846153846153846,
+      "direction_rate": 0.7205623901581723,
+      "direction_total": 569,
+      "boundary_mae": 1.0535714285714286,
+      "n_pred_boundaries": 76,
+      "n_gold_boundaries": 64,
+      "tols": {
+        "0": {
+          "tp": 23,
+          "fp": 53,
+          "fn": 41,
+          "precision": 0.3026315789473684,
+          "recall": 0.359375,
+          "f1": 0.32857142857142857
+        },
+        "1": {
+          "tp": 42,
+          "fp": 34,
+          "fn": 22,
+          "precision": 0.5526315789473685,
+          "recall": 0.65625,
+          "f1": 0.6
+        },
+        "2": {
+          "tp": 47,
+          "fp": 29,
+          "fn": 17,
+          "precision": 0.618421052631579,
+          "recall": 0.734375,
+          "f1": 0.6714285714285714
+        },
+        "5": {
+          "tp": 56,
+          "fp": 20,
+          "fn": 8,
+          "precision": 0.7368421052631579,
+          "recall": 0.875,
+          "f1": 0.8
+        }
+      },
+      "fund": "UNH",
+      "market": "US",
+      "window": "UNH_20100104_20121231"
+    },
+    {
+      "n_days": 755,
+      "n_pred_segments": 75,
+      "n_gold_segments": 53,
+      "count_ratio": 1.4150943396226414,
+      "direction_rate": 0.7990033222591362,
+      "direction_total": 602,
+      "boundary_mae": 1.0204081632653061,
+      "n_pred_boundaries": 74,
+      "n_gold_boundaries": 52,
+      "tols": {
+        "0": {
+          "tp": 16,
+          "fp": 58,
+          "fn": 36,
+          "precision": 0.21621621621621623,
+          "recall": 0.3076923076923077,
+          "f1": 0.25396825396825395
+        },
+        "1": {
+          "tp": 36,
+          "fp": 38,
+          "fn": 16,
+          "precision": 0.4864864864864865,
+          "recall": 0.6923076923076923,
+          "f1": 0.5714285714285714
+        },
+        "2": {
+          "tp": 46,
+          "fp": 28,
+          "fn": 6,
+          "precision": 0.6216216216216216,
+          "recall": 0.8846153846153846,
+          "f1": 0.7301587301587301
+        },
+        "5": {
+          "tp": 49,
+          "fp": 25,
+          "fn": 3,
+          "precision": 0.6621621621621622,
+          "recall": 0.9423076923076923,
+          "f1": 0.7777777777777778
+        }
+      },
+      "fund": "UNH",
+      "market": "US",
+      "window": "UNH_20150102_20171229"
+    }
+  ],
+  "dense_summary": {
+    "dir_only": {
+      "n_windows": 15,
+      "tp_t0": 198,
+      "fp_t0": 900,
+      "fn_t0": 784,
+      "micro_precision_t0": 0.18032786885245902,
+      "micro_recall_t0": 0.20162932790224034,
+      "micro_f1_t0": 0.19038461538461537,
+      "macro_f1_t0": 0.1904964173505711,
+      "median_f1_t0": 0.19402985074626866,
+      "tp_t1": 514,
+      "fp_t1": 584,
+      "fn_t1": 468,
+      "micro_precision_t1": 0.4681238615664845,
+      "micro_recall_t1": 0.5234215885947047,
+      "micro_f1_t1": 0.49423076923076925,
+      "macro_f1_t1": 0.49406342282266297,
+      "median_f1_t1": 0.47761194029850745,
+      "tp_t2": 698,
+      "fp_t2": 400,
+      "fn_t2": 284,
+      "micro_precision_t2": 0.6357012750455373,
+      "micro_recall_t2": 0.7107942973523421,
+      "micro_f1_t2": 0.6711538461538461,
+      "macro_f1_t2": 0.6692573773960064,
+      "median_f1_t2": 0.6805555555555556,
+      "tp_t5": 783,
+      "fp_t5": 315,
+      "fn_t5": 199,
+      "micro_precision_t5": 0.7131147540983607,
+      "micro_recall_t5": 0.7973523421588594,
+      "micro_f1_t5": 0.7528846153846154,
+      "macro_f1_t5": 0.7504740131184666,
+      "median_f1_t5": 0.746268656716418,
+      "direction_rate_mean": 0.7448914019936316,
+      "direction_rate_median": 0.7473118279569892,
+      "count_ratio_mean": 1.1337929127113617,
+      "count_ratio_median": 1.0793650793650793,
+      "boundary_mae_mean": 1.2625277425102253,
+      "boundary_mae_median": 1.2678571428571428,
+      "n_pred_segments": 1113,
+      "n_gold_segments": 998
+    },
+    "dir_boundary_w1": {
+      "n_windows": 15,
+      "tp_t0": 211,
+      "fp_t0": 465,
+      "fn_t0": 771,
+      "micro_precision_t0": 0.3121301775147929,
+      "micro_recall_t0": 0.21486761710794297,
+      "micro_f1_t0": 0.2545235223160434,
+      "macro_f1_t0": 0.25383916150177604,
+      "median_f1_t0": 0.25,
+      "tp_t1": 444,
+      "fp_t1": 232,
+      "fn_t1": 538,
+      "micro_precision_t1": 0.6568047337278107,
+      "micro_recall_t1": 0.45213849287169044,
+      "micro_f1_t1": 0.5355850422195416,
+      "macro_f1_t1": 0.538465704300317,
+      "median_f1_t1": 0.5384615384615384,
+      "tp_t2": 513,
+      "fp_t2": 163,
+      "fn_t2": 469,
+      "micro_precision_t2": 0.7588757396449705,
+      "micro_recall_t2": 0.5224032586558045,
+      "micro_f1_t2": 0.6188178528347407,
+      "macro_f1_t2": 0.6219268488381792,
+      "median_f1_t2": 0.6178861788617886,
+      "tp_t5": 559,
+      "fp_t5": 117,
+      "fn_t5": 423,
+      "micro_precision_t5": 0.8269230769230769,
+      "micro_recall_t5": 0.5692464358452138,
+      "micro_f1_t5": 0.6743063932448733,
+      "macro_f1_t5": 0.6768355666623976,
+      "median_f1_t5": 0.6554621848739496,
+      "direction_rate_mean": 0.7072403996047363,
+      "direction_rate_median": 0.7028688524590164,
+      "count_ratio_mean": 0.7021151962938086,
+      "count_ratio_median": 0.6714285714285714,
+      "boundary_mae_mean": 0.961220956266452,
+      "boundary_mae_median": 0.9666666666666667,
+      "n_pred_segments": 691,
+      "n_gold_segments": 998
+    },
+    "dir_boundary_w05": {
+      "n_windows": 15,
+      "tp_t0": 215,
+      "fp_t0": 515,
+      "fn_t0": 767,
+      "micro_precision_t0": 0.2945205479452055,
+      "micro_recall_t0": 0.2189409368635438,
+      "micro_f1_t0": 0.25116822429906543,
+      "macro_f1_t0": 0.2508009370757583,
+      "median_f1_t0": 0.2564102564102564,
+      "tp_t1": 474,
+      "fp_t1": 256,
+      "fn_t1": 508,
+      "micro_precision_t1": 0.6493150684931507,
+      "micro_recall_t1": 0.48268839103869654,
+      "micro_f1_t1": 0.5537383177570093,
+      "macro_f1_t1": 0.556583999957751,
+      "median_f1_t1": 0.5436893203883495,
+      "tp_t2": 548,
+      "fp_t2": 182,
+      "fn_t2": 434,
+      "micro_precision_t2": 0.7506849315068493,
+      "micro_recall_t2": 0.5580448065173116,
+      "micro_f1_t2": 0.6401869158878505,
+      "macro_f1_t2": 0.6423877110172067,
+      "median_f1_t2": 0.62,
+      "tp_t5": 601,
+      "fp_t5": 129,
+      "fn_t5": 381,
+      "micro_precision_t5": 0.8232876712328767,
+      "micro_recall_t5": 0.6120162932790224,
+      "micro_f1_t5": 0.7021028037383178,
+      "macro_f1_t5": 0.7035402601637076,
+      "median_f1_t5": 0.6929133858267716,
+      "direction_rate_mean": 0.7244205194081644,
+      "direction_rate_median": 0.7258064516129032,
+      "count_ratio_mean": 0.7569251012496739,
+      "count_ratio_median": 0.7272727272727273,
+      "boundary_mae_mean": 0.9977989396220476,
+      "boundary_mae_median": 0.9767441860465116,
+      "n_pred_segments": 745,
+      "n_gold_segments": 998
+    }
+  },
+  "dense_rows": {
+    "dir_only": [
+      {
+        "n_days": 624,
+        "n_pred_segments": 68,
+        "n_gold_segments": 55,
+        "count_ratio": 1.2363636363636363,
+        "direction_rate": 0.7720430107526882,
+        "direction_total": 465,
+        "boundary_mae": 0.9772727272727273,
+        "n_pred_boundaries": 67,
+        "n_gold_boundaries": 54,
+        "tols": {
+          "0": {
+            "tp": 14,
+            "fp": 53,
+            "fn": 40,
+            "precision": 0.208955223880597,
+            "recall": 0.25925925925925924,
+            "f1": 0.23140495867768596
+          },
+          "1": {
+            "tp": 33,
+            "fp": 34,
+            "fn": 21,
+            "precision": 0.4925373134328358,
+            "recall": 0.6111111111111112,
+            "f1": 0.5454545454545454
+          },
+          "2": {
+            "tp": 42,
+            "fp": 25,
+            "fn": 12,
+            "precision": 0.6268656716417911,
+            "recall": 0.7777777777777778,
+            "f1": 0.6942148760330579
+          },
+          "5": {
+            "tp": 44,
+            "fp": 23,
+            "fn": 10,
+            "precision": 0.6567164179104478,
+            "recall": 0.8148148148148148,
+            "f1": 0.7272727272727273
+          }
+        },
+        "fund": "002415",
+        "market": "A",
+        "window": "002415_20100528_20121231"
+      },
+      {
+        "n_days": 689,
+        "n_pred_segments": 74,
+        "n_gold_segments": 71,
+        "count_ratio": 1.0422535211267605,
+        "direction_rate": 0.7397540983606558,
+        "direction_total": 488,
+        "boundary_mae": 1.0188679245283019,
+        "n_pred_boundaries": 73,
+        "n_gold_boundaries": 70,
+        "tols": {
+          "0": {
+            "tp": 18,
+            "fp": 55,
+            "fn": 52,
+            "precision": 0.2465753424657534,
+            "recall": 0.2571428571428571,
+            "f1": 0.2517482517482518
+          },
+          "1": {
+            "tp": 40,
+            "fp": 33,
+            "fn": 30,
+            "precision": 0.547945205479452,
+            "recall": 0.5714285714285714,
+            "f1": 0.5594405594405595
+          },
+          "2": {
+            "tp": 49,
+            "fp": 24,
+            "fn": 21,
+            "precision": 0.6712328767123288,
+            "recall": 0.7,
+            "f1": 0.6853146853146853
+          },
+          "5": {
+            "tp": 53,
+            "fp": 20,
+            "fn": 17,
+            "precision": 0.726027397260274,
+            "recall": 0.7571428571428571,
+            "f1": 0.7412587412587412
+          }
+        },
+        "fund": "002415",
+        "market": "A",
+        "window": "002415_20150105_20171229"
+      },
+      {
+        "n_days": 705,
+        "n_pred_segments": 68,
+        "n_gold_segments": 55,
+        "count_ratio": 1.2363636363636363,
+        "direction_rate": 0.7299270072992701,
+        "direction_total": 548,
+        "boundary_mae": 1.6744186046511629,
+        "n_pred_boundaries": 67,
+        "n_gold_boundaries": 54,
+        "tols": {
+          "0": {
+            "tp": 8,
+            "fp": 59,
+            "fn": 46,
+            "precision": 0.11940298507462686,
+            "recall": 0.14814814814814814,
+            "f1": 0.1322314049586777
+          },
+          "1": {
+            "tp": 24,
+            "fp": 43,
+            "fn": 30,
+            "precision": 0.3582089552238806,
+            "recall": 0.4444444444444444,
+            "f1": 0.39669421487603307
+          },
+          "2": {
+            "tp": 35,
+            "fp": 32,
+            "fn": 19,
+            "precision": 0.5223880597014925,
+            "recall": 0.6481481481481481,
+            "f1": 0.5785123966942148
+          },
+          "5": {
+            "tp": 43,
+            "fp": 24,
+            "fn": 11,
+            "precision": 0.6417910447761194,
+            "recall": 0.7962962962962963,
+            "f1": 0.7107438016528925
+          }
+        },
+        "fund": "600309",
+        "market": "A",
+        "window": "600309_20150105_20171204"
+      },
+      {
+        "n_days": 728,
+        "n_pred_segments": 77,
+        "n_gold_segments": 76,
+        "count_ratio": 1.013157894736842,
+        "direction_rate": 0.7221135029354208,
+        "direction_total": 511,
+        "boundary_mae": 1.2950819672131149,
+        "n_pred_boundaries": 76,
+        "n_gold_boundaries": 75,
+        "tols": {
+          "0": {
+            "tp": 18,
+            "fp": 58,
+            "fn": 57,
+            "precision": 0.23684210526315788,
+            "recall": 0.24,
+            "f1": 0.23841059602649006
+          },
+          "1": {
+            "tp": 36,
+            "fp": 40,
+            "fn": 39,
+            "precision": 0.47368421052631576,
+            "recall": 0.48,
+            "f1": 0.4768211920529801
+          },
+          "2": {
+            "tp": 54,
+            "fp": 22,
+            "fn": 21,
+            "precision": 0.7105263157894737,
+            "recall": 0.72,
+            "f1": 0.7152317880794702
+          },
+          "5": {
+            "tp": 61,
+            "fp": 15,
+            "fn": 14,
+            "precision": 0.8026315789473685,
+            "recall": 0.8133333333333334,
+            "f1": 0.8079470198675497
+          }
+        },
+        "fund": "600309",
+        "market": "A",
+        "window": "600309_20200102_20221230"
+      },
+      {
+        "n_days": 727,
+        "n_pred_segments": 71,
+        "n_gold_segments": 68,
+        "count_ratio": 1.0441176470588236,
+        "direction_rate": 0.8026070763500931,
+        "direction_total": 537,
+        "boundary_mae": 1.0566037735849056,
+        "n_pred_boundaries": 70,
+        "n_gold_boundaries": 67,
+        "tols": {
+          "0": {
+            "tp": 18,
+            "fp": 52,
+            "fn": 48,
+            "precision": 0.2571428571428571,
+            "recall": 0.2727272727272727,
+            "f1": 0.2647058823529412
+          },
+          "1": {
+            "tp": 39,
+            "fp": 31,
+            "fn": 27,
+            "precision": 0.5571428571428572,
+            "recall": 0.5909090909090909,
+            "f1": 0.5735294117647058
+          },
+          "2": {
+            "tp": 48,
+            "fp": 22,
+            "fn": 18,
+            "precision": 0.6857142857142857,
+            "recall": 0.7272727272727273,
+            "f1": 0.7058823529411765
+          },
+          "5": {
+            "tp": 52,
+            "fp": 18,
+            "fn": 14,
+            "precision": 0.7428571428571429,
+            "recall": 0.7878787878787878,
+            "f1": 0.7647058823529411
+          }
+        },
+        "fund": "600309",
+        "market": "A",
+        "window": "600309_20230103_20251231"
+      },
+      {
+        "n_days": 720,
+        "n_pred_segments": 65,
+        "n_gold_segments": 76,
+        "count_ratio": 0.8552631578947368,
+        "direction_rate": 0.7854330708661418,
+        "direction_total": 508,
+        "boundary_mae": 1.36,
+        "n_pred_boundaries": 64,
+        "n_gold_boundaries": 75,
+        "tols": {
+          "0": {
+            "tp": 13,
+            "fp": 51,
+            "fn": 62,
+            "precision": 0.203125,
+            "recall": 0.17333333333333334,
+            "f1": 0.18705035971223022
+          },
+          "1": {
+            "tp": 32,
+            "fp": 32,
+            "fn": 43,
+            "precision": 0.5,
+            "recall": 0.4266666666666667,
+            "f1": 0.460431654676259
+          },
+          "2": {
+            "tp": 41,
+            "fp": 23,
+            "fn": 34,
+            "precision": 0.640625,
+            "recall": 0.5466666666666666,
+            "f1": 0.5899280575539568
+          },
+          "5": {
+            "tp": 50,
+            "fp": 14,
+            "fn": 25,
+            "precision": 0.78125,
+            "recall": 0.6666666666666666,
+            "f1": 0.7194244604316546
+          }
+        },
+        "fund": "601899",
+        "market": "A",
+        "window": "601899_20100104_20121231"
+      },
+      {
+        "n_days": 706,
+        "n_pred_segments": 68,
+        "n_gold_segments": 63,
+        "count_ratio": 1.0793650793650793,
+        "direction_rate": 0.6572504708097928,
+        "direction_total": 531,
+        "boundary_mae": 1.0888888888888888,
+        "n_pred_boundaries": 67,
+        "n_gold_boundaries": 62,
+        "tols": {
+          "0": {
+            "tp": 13,
+            "fp": 54,
+            "fn": 49,
+            "precision": 0.19402985074626866,
+            "recall": 0.20967741935483872,
+            "f1": 0.20155038759689922
+          },
+          "1": {
+            "tp": 33,
+            "fp": 34,
+            "fn": 29,
+            "precision": 0.4925373134328358,
+            "recall": 0.532258064516129,
+            "f1": 0.5116279069767442
+          },
+          "2": {
+            "tp": 41,
+            "fp": 26,
+            "fn": 21,
+            "precision": 0.6119402985074627,
+            "recall": 0.6612903225806451,
+            "f1": 0.6356589147286822
+          },
+          "5": {
+            "tp": 45,
+            "fp": 22,
+            "fn": 17,
+            "precision": 0.6716417910447762,
+            "recall": 0.7258064516129032,
+            "f1": 0.6976744186046512
+          }
+        },
+        "fund": "601899",
+        "market": "A",
+        "window": "601899_20150105_20171229"
+      },
+      {
+        "n_days": 754,
+        "n_pred_segments": 80,
+        "n_gold_segments": 71,
+        "count_ratio": 1.1267605633802817,
+        "direction_rate": 0.7747747747747747,
+        "direction_total": 555,
+        "boundary_mae": 1.3448275862068966,
+        "n_pred_boundaries": 79,
+        "n_gold_boundaries": 70,
+        "tols": {
+          "0": {
+            "tp": 13,
+            "fp": 66,
+            "fn": 57,
+            "precision": 0.16455696202531644,
+            "recall": 0.18571428571428572,
+            "f1": 0.174496644295302
+          },
+          "1": {
+            "tp": 35,
+            "fp": 44,
+            "fn": 35,
+            "precision": 0.4430379746835443,
+            "recall": 0.5,
+            "f1": 0.4697986577181208
+          },
+          "2": {
+            "tp": 52,
+            "fp": 27,
+            "fn": 18,
+            "precision": 0.6582278481012658,
+            "recall": 0.7428571428571429,
+            "f1": 0.697986577181208
+          },
+          "5": {
+            "tp": 58,
+            "fp": 21,
+            "fn": 12,
+            "precision": 0.7341772151898734,
+            "recall": 0.8285714285714286,
+            "f1": 0.7785234899328859
+          }
+        },
+        "fund": "CRM",
+        "market": "US",
+        "window": "CRM_20100104_20121231"
+      },
+      {
+        "n_days": 755,
+        "n_pred_segments": 77,
+        "n_gold_segments": 55,
+        "count_ratio": 1.4,
+        "direction_rate": 0.8230383973288815,
+        "direction_total": 599,
+        "boundary_mae": 1.34,
+        "n_pred_boundaries": 76,
+        "n_gold_boundaries": 54,
+        "tols": {
+          "0": {
+            "tp": 11,
+            "fp": 65,
+            "fn": 43,
+            "precision": 0.14473684210526316,
+            "recall": 0.2037037037037037,
+            "f1": 0.16923076923076924
+          },
+          "1": {
+            "tp": 30,
+            "fp": 46,
+            "fn": 24,
+            "precision": 0.39473684210526316,
+            "recall": 0.5555555555555556,
+            "f1": 0.46153846153846156
+          },
+          "2": {
+            "tp": 45,
+            "fp": 31,
+            "fn": 9,
+            "precision": 0.5921052631578947,
+            "recall": 0.8333333333333334,
+            "f1": 0.6923076923076923
+          },
+          "5": {
+            "tp": 50,
+            "fp": 26,
+            "fn": 4,
+            "precision": 0.6578947368421053,
+            "recall": 0.9259259259259259,
+            "f1": 0.7692307692307693
+          }
+        },
+        "fund": "CRM",
+        "market": "US",
+        "window": "CRM_20150102_20171229"
+      },
+      {
+        "n_days": 756,
+        "n_pred_segments": 84,
+        "n_gold_segments": 80,
+        "count_ratio": 1.05,
+        "direction_rate": 0.8125,
+        "direction_total": 528,
+        "boundary_mae": 1.4927536231884058,
+        "n_pred_boundaries": 83,
+        "n_gold_boundaries": 79,
+        "tols": {
+          "0": {
+            "tp": 10,
+            "fp": 73,
+            "fn": 69,
+            "precision": 0.12048192771084337,
+            "recall": 0.12658227848101267,
+            "f1": 0.12345679012345678
+          },
+          "1": {
+            "tp": 38,
+            "fp": 45,
+            "fn": 41,
+            "precision": 0.4578313253012048,
+            "recall": 0.4810126582278481,
+            "f1": 0.4691358024691358
+          },
+          "2": {
+            "tp": 61,
+            "fp": 22,
+            "fn": 18,
+            "precision": 0.7349397590361446,
+            "recall": 0.7721518987341772,
+            "f1": 0.7530864197530864
+          },
+          "5": {
+            "tp": 69,
+            "fp": 14,
+            "fn": 10,
+            "precision": 0.8313253012048193,
+            "recall": 0.8734177215189873,
+            "f1": 0.8518518518518519
+          }
+        },
+        "fund": "CRM",
+        "market": "US",
+        "window": "CRM_20200102_20221230"
+      },
+      {
+        "n_days": 632,
+        "n_pred_segments": 68,
+        "n_gold_segments": 68,
+        "count_ratio": 1.0,
+        "direction_rate": 0.7159090909090909,
+        "direction_total": 440,
+        "boundary_mae": 1.26,
+        "n_pred_boundaries": 67,
+        "n_gold_boundaries": 67,
+        "tols": {
+          "0": {
+            "tp": 13,
+            "fp": 54,
+            "fn": 54,
+            "precision": 0.19402985074626866,
+            "recall": 0.19402985074626866,
+            "f1": 0.19402985074626866
+          },
+          "1": {
+            "tp": 32,
+            "fp": 35,
+            "fn": 35,
+            "precision": 0.47761194029850745,
+            "recall": 0.47761194029850745,
+            "f1": 0.47761194029850745
+          },
+          "2": {
+            "tp": 45,
+            "fp": 22,
+            "fn": 22,
+            "precision": 0.6716417910447762,
+            "recall": 0.6716417910447762,
+            "f1": 0.6716417910447762
+          },
+          "5": {
+            "tp": 50,
+            "fp": 17,
+            "fn": 17,
+            "precision": 0.746268656716418,
+            "recall": 0.746268656716418,
+            "f1": 0.746268656716418
+          }
+        },
+        "fund": "TSLA",
+        "market": "US",
+        "window": "TSLA_20100629_20121231"
+      },
+      {
+        "n_days": 755,
+        "n_pred_segments": 76,
+        "n_gold_segments": 70,
+        "count_ratio": 1.0857142857142856,
+        "direction_rate": 0.7473118279569892,
+        "direction_total": 558,
+        "boundary_mae": 1.2678571428571428,
+        "n_pred_boundaries": 75,
+        "n_gold_boundaries": 69,
+        "tols": {
+          "0": {
+            "tp": 16,
+            "fp": 59,
+            "fn": 53,
+            "precision": 0.21333333333333335,
+            "recall": 0.2318840579710145,
+            "f1": 0.2222222222222222
+          },
+          "1": {
+            "tp": 36,
+            "fp": 39,
+            "fn": 33,
+            "precision": 0.48,
+            "recall": 0.5217391304347826,
+            "f1": 0.5
+          },
+          "2": {
+            "tp": 49,
+            "fp": 26,
+            "fn": 20,
+            "precision": 0.6533333333333333,
+            "recall": 0.7101449275362319,
+            "f1": 0.6805555555555556
+          },
+          "5": {
+            "tp": 56,
+            "fp": 19,
+            "fn": 13,
+            "precision": 0.7466666666666667,
+            "recall": 0.8115942028985508,
+            "f1": 0.7777777777777778
+          }
+        },
+        "fund": "TSLA",
+        "market": "US",
+        "window": "TSLA_20150102_20171229"
+      },
+      {
+        "n_days": 756,
+        "n_pred_segments": 70,
+        "n_gold_segments": 72,
+        "count_ratio": 0.9722222222222222,
+        "direction_rate": 0.5895117540687161,
+        "direction_total": 553,
+        "boundary_mae": 1.3404255319148937,
+        "n_pred_boundaries": 69,
+        "n_gold_boundaries": 71,
+        "tols": {
+          "0": {
+            "tp": 9,
+            "fp": 60,
+            "fn": 62,
+            "precision": 0.13043478260869565,
+            "recall": 0.1267605633802817,
+            "f1": 0.12857142857142856
+          },
+          "1": {
+            "tp": 32,
+            "fp": 37,
+            "fn": 39,
+            "precision": 0.463768115942029,
+            "recall": 0.4507042253521127,
+            "f1": 0.45714285714285713
+          },
+          "2": {
+            "tp": 42,
+            "fp": 27,
+            "fn": 29,
+            "precision": 0.6086956521739131,
+            "recall": 0.5915492957746479,
+            "f1": 0.6
+          },
+          "5": {
+            "tp": 47,
+            "fp": 22,
+            "fn": 24,
+            "precision": 0.6811594202898551,
+            "recall": 0.6619718309859155,
+            "f1": 0.6714285714285714
+          }
+        },
+        "fund": "TSLA",
+        "market": "US",
+        "window": "TSLA_20200102_20221230"
+      },
+      {
+        "n_days": 754,
+        "n_pred_segments": 82,
+        "n_gold_segments": 65,
+        "count_ratio": 1.2615384615384615,
+        "direction_rate": 0.718804920913884,
+        "direction_total": 569,
+        "boundary_mae": 1.1964285714285714,
+        "n_pred_boundaries": 81,
+        "n_gold_boundaries": 64,
+        "tols": {
+          "0": {
+            "tp": 16,
+            "fp": 65,
+            "fn": 48,
+            "precision": 0.19753086419753085,
+            "recall": 0.25,
+            "f1": 0.2206896551724138
+          },
+          "1": {
+            "tp": 40,
+            "fp": 41,
+            "fn": 24,
+            "precision": 0.49382716049382713,
+            "recall": 0.625,
+            "f1": 0.5517241379310345
+          },
+          "2": {
+            "tp": 48,
+            "fp": 33,
+            "fn": 16,
+            "precision": 0.5925925925925926,
+            "recall": 0.75,
+            "f1": 0.6620689655172414
+          },
+          "5": {
+            "tp": 56,
+            "fp": 25,
+            "fn": 8,
+            "precision": 0.691358024691358,
+            "recall": 0.875,
+            "f1": 0.7724137931034483
+          }
+        },
+        "fund": "UNH",
+        "market": "US",
+        "window": "UNH_20100104_20121231"
+      },
+      {
+        "n_days": 755,
+        "n_pred_segments": 85,
+        "n_gold_segments": 53,
+        "count_ratio": 1.6037735849056605,
+        "direction_rate": 0.782392026578073,
+        "direction_total": 602,
+        "boundary_mae": 1.2244897959183674,
+        "n_pred_boundaries": 84,
+        "n_gold_boundaries": 52,
+        "tols": {
+          "0": {
+            "tp": 8,
+            "fp": 76,
+            "fn": 44,
+            "precision": 0.09523809523809523,
+            "recall": 0.15384615384615385,
+            "f1": 0.11764705882352941
+          },
+          "1": {
+            "tp": 34,
+            "fp": 50,
+            "fn": 18,
+            "precision": 0.40476190476190477,
+            "recall": 0.6538461538461539,
+            "f1": 0.5
+          },
+          "2": {
+            "tp": 46,
+            "fp": 38,
+            "fn": 6,
+            "precision": 0.5476190476190477,
+            "recall": 0.8846153846153846,
+            "f1": 0.6764705882352942
+          },
+          "5": {
+            "tp": 49,
+            "fp": 35,
+            "fn": 3,
+            "precision": 0.5833333333333334,
+            "recall": 0.9423076923076923,
+            "f1": 0.7205882352941176
+          }
+        },
+        "fund": "UNH",
+        "market": "US",
+        "window": "UNH_20150102_20171229"
+      }
+    ],
+    "dir_boundary_w1": [
+      {
+        "n_days": 624,
+        "n_pred_segments": 36,
+        "n_gold_segments": 55,
+        "count_ratio": 0.6545454545454545,
+        "direction_rate": 0.8021505376344086,
+        "direction_total": 465,
+        "boundary_mae": 0.9090909090909091,
+        "n_pred_boundaries": 35,
+        "n_gold_boundaries": 54,
+        "tols": {
+          "0": {
+            "tp": 10,
+            "fp": 25,
+            "fn": 44,
+            "precision": 0.2857142857142857,
+            "recall": 0.18518518518518517,
+            "f1": 0.2247191011235955
+          },
+          "1": {
+            "tp": 26,
+            "fp": 9,
+            "fn": 28,
+            "precision": 0.7428571428571429,
+            "recall": 0.48148148148148145,
+            "f1": 0.5842696629213483
+          },
+          "2": {
+            "tp": 33,
+            "fp": 2,
+            "fn": 21,
+            "precision": 0.9428571428571428,
+            "recall": 0.6111111111111112,
+            "f1": 0.7415730337078652
+          },
+          "5": {
+            "tp": 33,
+            "fp": 2,
+            "fn": 21,
+            "precision": 0.9428571428571428,
+            "recall": 0.6111111111111112,
+            "f1": 0.7415730337078652
+          }
+        },
+        "fund": "002415",
+        "market": "A",
+        "window": "002415_20100528_20121231"
+      },
+      {
+        "n_days": 689,
+        "n_pred_segments": 36,
+        "n_gold_segments": 71,
+        "count_ratio": 0.5070422535211268,
+        "direction_rate": 0.7028688524590164,
+        "direction_total": 488,
+        "boundary_mae": 0.9666666666666667,
+        "n_pred_boundaries": 35,
+        "n_gold_boundaries": 70,
+        "tols": {
+          "0": {
+            "tp": 7,
+            "fp": 28,
+            "fn": 63,
+            "precision": 0.2,
+            "recall": 0.1,
+            "f1": 0.13333333333333333
+          },
+          "1": {
+            "tp": 25,
+            "fp": 10,
+            "fn": 45,
+            "precision": 0.7142857142857143,
+            "recall": 0.35714285714285715,
+            "f1": 0.47619047619047616
+          },
+          "2": {
+            "tp": 29,
+            "fp": 6,
+            "fn": 41,
+            "precision": 0.8285714285714286,
+            "recall": 0.4142857142857143,
+            "f1": 0.5523809523809524
+          },
+          "5": {
+            "tp": 30,
+            "fp": 5,
+            "fn": 40,
+            "precision": 0.8571428571428571,
+            "recall": 0.42857142857142855,
+            "f1": 0.5714285714285714
+          }
+        },
+        "fund": "002415",
+        "market": "A",
+        "window": "002415_20150105_20171229"
+      },
+      {
+        "n_days": 705,
+        "n_pred_segments": 42,
+        "n_gold_segments": 55,
+        "count_ratio": 0.7636363636363637,
+        "direction_rate": 0.7153284671532847,
+        "direction_total": 548,
+        "boundary_mae": 1.0294117647058822,
+        "n_pred_boundaries": 41,
+        "n_gold_boundaries": 54,
+        "tols": {
+          "0": {
+            "tp": 11,
+            "fp": 30,
+            "fn": 43,
+            "precision": 0.2682926829268293,
+            "recall": 0.2037037037037037,
+            "f1": 0.23157894736842105
+          },
+          "1": {
+            "tp": 26,
+            "fp": 15,
+            "fn": 28,
+            "precision": 0.6341463414634146,
+            "recall": 0.48148148148148145,
+            "f1": 0.5473684210526316
+          },
+          "2": {
+            "tp": 30,
+            "fp": 11,
+            "fn": 24,
+            "precision": 0.7317073170731707,
+            "recall": 0.5555555555555556,
+            "f1": 0.631578947368421
+          },
+          "5": {
+            "tp": 34,
+            "fp": 7,
+            "fn": 20,
+            "precision": 0.8292682926829268,
+            "recall": 0.6296296296296297,
+            "f1": 0.7157894736842105
+          }
+        },
+        "fund": "600309",
+        "market": "A",
+        "window": "600309_20150105_20171204"
+      },
+      {
+        "n_days": 728,
+        "n_pred_segments": 49,
+        "n_gold_segments": 76,
+        "count_ratio": 0.6447368421052632,
+        "direction_rate": 0.6164383561643836,
+        "direction_total": 511,
+        "boundary_mae": 0.85,
+        "n_pred_boundaries": 48,
+        "n_gold_boundaries": 75,
+        "tols": {
+          "0": {
+            "tp": 18,
+            "fp": 30,
+            "fn": 57,
+            "precision": 0.375,
+            "recall": 0.24,
+            "f1": 0.2926829268292683
+          },
+          "1": {
+            "tp": 33,
+            "fp": 15,
+            "fn": 42,
+            "precision": 0.6875,
+            "recall": 0.44,
+            "f1": 0.5365853658536586
+          },
+          "2": {
+            "tp": 38,
+            "fp": 10,
+            "fn": 37,
+            "precision": 0.7916666666666666,
+            "recall": 0.5066666666666667,
+            "f1": 0.6178861788617886
+          },
+          "5": {
+            "tp": 40,
+            "fp": 8,
+            "fn": 35,
+            "precision": 0.8333333333333334,
+            "recall": 0.5333333333333333,
+            "f1": 0.6504065040650406
+          }
+        },
+        "fund": "600309",
+        "market": "A",
+        "window": "600309_20200102_20221230"
+      },
+      {
+        "n_days": 727,
+        "n_pred_segments": 49,
+        "n_gold_segments": 68,
+        "count_ratio": 0.7205882352941176,
+        "direction_rate": 0.7988826815642458,
+        "direction_total": 537,
+        "boundary_mae": 0.6341463414634146,
+        "n_pred_boundaries": 48,
+        "n_gold_boundaries": 67,
+        "tols": {
+          "0": {
+            "tp": 21,
+            "fp": 27,
+            "fn": 45,
+            "precision": 0.4375,
+            "recall": 0.3181818181818182,
+            "f1": 0.3684210526315789
+          },
+          "1": {
+            "tp": 37,
+            "fp": 11,
+            "fn": 29,
+            "precision": 0.7708333333333334,
+            "recall": 0.5606060606060606,
+            "f1": 0.6491228070175439
+          },
+          "2": {
+            "tp": 39,
+            "fp": 9,
+            "fn": 27,
+            "precision": 0.8125,
+            "recall": 0.5909090909090909,
+            "f1": 0.6842105263157895
+          },
+          "5": {
+            "tp": 41,
+            "fp": 7,
+            "fn": 25,
+            "precision": 0.8541666666666666,
+            "recall": 0.6212121212121212,
+            "f1": 0.7192982456140351
+          }
+        },
+        "fund": "600309",
+        "market": "A",
+        "window": "600309_20230103_20251231"
+      },
+      {
+        "n_days": 720,
+        "n_pred_segments": 46,
+        "n_gold_segments": 76,
+        "count_ratio": 0.6052631578947368,
+        "direction_rate": 0.7480314960629921,
+        "direction_total": 508,
+        "boundary_mae": 1.1081081081081081,
+        "n_pred_boundaries": 45,
+        "n_gold_boundaries": 75,
+        "tols": {
+          "0": {
+            "tp": 12,
+            "fp": 33,
+            "fn": 63,
+            "precision": 0.26666666666666666,
+            "recall": 0.16,
+            "f1": 0.2
+          },
+          "1": {
+            "tp": 27,
+            "fp": 18,
+            "fn": 48,
+            "precision": 0.6,
+            "recall": 0.36,
+            "f1": 0.45
+          },
+          "2": {
+            "tp": 34,
+            "fp": 11,
+            "fn": 41,
+            "precision": 0.7555555555555555,
+            "recall": 0.4533333333333333,
+            "f1": 0.5666666666666667
+          },
+          "5": {
+            "tp": 37,
+            "fp": 8,
+            "fn": 38,
+            "precision": 0.8222222222222222,
+            "recall": 0.49333333333333335,
+            "f1": 0.6166666666666667
+          }
+        },
+        "fund": "601899",
+        "market": "A",
+        "window": "601899_20100104_20121231"
+      },
+      {
+        "n_days": 706,
+        "n_pred_segments": 42,
+        "n_gold_segments": 63,
+        "count_ratio": 0.6666666666666666,
+        "direction_rate": 0.632768361581921,
+        "direction_total": 531,
+        "boundary_mae": 1.0625,
+        "n_pred_boundaries": 41,
+        "n_gold_boundaries": 62,
+        "tols": {
+          "0": {
+            "tp": 11,
+            "fp": 30,
+            "fn": 51,
+            "precision": 0.2682926829268293,
+            "recall": 0.1774193548387097,
+            "f1": 0.21359223300970873
+          },
+          "1": {
+            "tp": 26,
+            "fp": 15,
+            "fn": 36,
+            "precision": 0.6341463414634146,
+            "recall": 0.41935483870967744,
+            "f1": 0.5048543689320388
+          },
+          "2": {
+            "tp": 28,
+            "fp": 13,
+            "fn": 34,
+            "precision": 0.6829268292682927,
+            "recall": 0.45161290322580644,
+            "f1": 0.5436893203883495
+          },
+          "5": {
+            "tp": 32,
+            "fp": 9,
+            "fn": 30,
+            "precision": 0.7804878048780488,
+            "recall": 0.5161290322580645,
+            "f1": 0.6213592233009708
+          }
+        },
+        "fund": "601899",
+        "market": "A",
+        "window": "601899_20150105_20171229"
+      },
+      {
+        "n_days": 754,
+        "n_pred_segments": 50,
+        "n_gold_segments": 71,
+        "count_ratio": 0.704225352112676,
+        "direction_rate": 0.6702702702702703,
+        "direction_total": 555,
+        "boundary_mae": 0.8461538461538461,
+        "n_pred_boundaries": 49,
+        "n_gold_boundaries": 70,
+        "tols": {
+          "0": {
+            "tp": 14,
+            "fp": 35,
+            "fn": 56,
+            "precision": 0.2857142857142857,
+            "recall": 0.2,
+            "f1": 0.23529411764705882
+          },
+          "1": {
+            "tp": 33,
+            "fp": 16,
+            "fn": 37,
+            "precision": 0.673469387755102,
+            "recall": 0.4714285714285714,
+            "f1": 0.5546218487394958
+          },
+          "2": {
+            "tp": 37,
+            "fp": 12,
+            "fn": 33,
+            "precision": 0.7551020408163265,
+            "recall": 0.5285714285714286,
+            "f1": 0.6218487394957983
+          },
+          "5": {
+            "tp": 39,
+            "fp": 10,
+            "fn": 31,
+            "precision": 0.7959183673469388,
+            "recall": 0.5571428571428572,
+            "f1": 0.6554621848739496
+          }
+        },
+        "fund": "CRM",
+        "market": "US",
+        "window": "CRM_20100104_20121231"
+      },
+      {
+        "n_days": 755,
+        "n_pred_segments": 51,
+        "n_gold_segments": 55,
+        "count_ratio": 0.9272727272727272,
+        "direction_rate": 0.8213689482470785,
+        "direction_total": 599,
+        "boundary_mae": 1.0952380952380953,
+        "n_pred_boundaries": 50,
+        "n_gold_boundaries": 54,
+        "tols": {
+          "0": {
+            "tp": 13,
+            "fp": 37,
+            "fn": 41,
+            "precision": 0.26,
+            "recall": 0.24074074074074073,
+            "f1": 0.25
+          },
+          "1": {
+            "tp": 33,
+            "fp": 17,
+            "fn": 21,
+            "precision": 0.66,
+            "recall": 0.6111111111111112,
+            "f1": 0.6346153846153846
+          },
+          "2": {
+            "tp": 38,
+            "fp": 12,
+            "fn": 16,
+            "precision": 0.76,
+            "recall": 0.7037037037037037,
+            "f1": 0.7307692307692307
+          },
+          "5": {
+            "tp": 42,
+            "fp": 8,
+            "fn": 12,
+            "precision": 0.84,
+            "recall": 0.7777777777777778,
+            "f1": 0.8076923076923077
+          }
+        },
+        "fund": "CRM",
+        "market": "US",
+        "window": "CRM_20150102_20171229"
+      },
+      {
+        "n_days": 756,
+        "n_pred_segments": 50,
+        "n_gold_segments": 80,
+        "count_ratio": 0.625,
+        "direction_rate": 0.6856060606060606,
+        "direction_total": 528,
+        "boundary_mae": 1.1951219512195121,
+        "n_pred_boundaries": 49,
+        "n_gold_boundaries": 79,
+        "tols": {
+          "0": {
+            "tp": 13,
+            "fp": 36,
+            "fn": 66,
+            "precision": 0.2653061224489796,
+            "recall": 0.16455696202531644,
+            "f1": 0.203125
+          },
+          "1": {
+            "tp": 29,
+            "fp": 20,
+            "fn": 50,
+            "precision": 0.5918367346938775,
+            "recall": 0.3670886075949367,
+            "f1": 0.453125
+          },
+          "2": {
+            "tp": 36,
+            "fp": 13,
+            "fn": 43,
+            "precision": 0.7346938775510204,
+            "recall": 0.45569620253164556,
+            "f1": 0.5625
+          },
+          "5": {
+            "tp": 41,
+            "fp": 8,
+            "fn": 38,
+            "precision": 0.8367346938775511,
+            "recall": 0.5189873417721519,
+            "f1": 0.640625
+          }
+        },
+        "fund": "CRM",
+        "market": "US",
+        "window": "CRM_20200102_20221230"
+      },
+      {
+        "n_days": 632,
+        "n_pred_segments": 38,
+        "n_gold_segments": 68,
+        "count_ratio": 0.5588235294117647,
+        "direction_rate": 0.7,
+        "direction_total": 440,
+        "boundary_mae": 0.8484848484848485,
+        "n_pred_boundaries": 37,
+        "n_gold_boundaries": 67,
+        "tols": {
+          "0": {
+            "tp": 16,
+            "fp": 21,
+            "fn": 51,
+            "precision": 0.43243243243243246,
+            "recall": 0.23880597014925373,
+            "f1": 0.3076923076923077
+          },
+          "1": {
+            "tp": 28,
+            "fp": 9,
+            "fn": 39,
+            "precision": 0.7567567567567568,
+            "recall": 0.417910447761194,
+            "f1": 0.5384615384615384
+          },
+          "2": {
+            "tp": 30,
+            "fp": 7,
+            "fn": 37,
+            "precision": 0.8108108108108109,
+            "recall": 0.44776119402985076,
+            "f1": 0.5769230769230769
+          },
+          "5": {
+            "tp": 33,
+            "fp": 4,
+            "fn": 34,
+            "precision": 0.8918918918918919,
+            "recall": 0.4925373134328358,
+            "f1": 0.6346153846153846
+          }
+        },
+        "fund": "TSLA",
+        "market": "US",
+        "window": "TSLA_20100629_20121231"
+      },
+      {
+        "n_days": 755,
+        "n_pred_segments": 47,
+        "n_gold_segments": 70,
+        "count_ratio": 0.6714285714285714,
+        "direction_rate": 0.6827956989247311,
+        "direction_total": 558,
+        "boundary_mae": 1.263157894736842,
+        "n_pred_boundaries": 46,
+        "n_gold_boundaries": 69,
+        "tols": {
+          "0": {
+            "tp": 15,
+            "fp": 31,
+            "fn": 54,
+            "precision": 0.32608695652173914,
+            "recall": 0.21739130434782608,
+            "f1": 0.2608695652173913
+          },
+          "1": {
+            "tp": 25,
+            "fp": 21,
+            "fn": 44,
+            "precision": 0.5434782608695652,
+            "recall": 0.36231884057971014,
+            "f1": 0.43478260869565216
+          },
+          "2": {
+            "tp": 31,
+            "fp": 15,
+            "fn": 38,
+            "precision": 0.6739130434782609,
+            "recall": 0.4492753623188406,
+            "f1": 0.5391304347826087
+          },
+          "5": {
+            "tp": 38,
+            "fp": 8,
+            "fn": 31,
+            "precision": 0.8260869565217391,
+            "recall": 0.5507246376811594,
+            "f1": 0.6608695652173913
+          }
+        },
+        "fund": "TSLA",
+        "market": "US",
+        "window": "TSLA_20150102_20171229"
+      },
+      {
+        "n_days": 756,
+        "n_pred_segments": 51,
+        "n_gold_segments": 72,
+        "count_ratio": 0.7083333333333334,
+        "direction_rate": 0.6112115732368897,
+        "direction_total": 553,
+        "boundary_mae": 0.9722222222222222,
+        "n_pred_boundaries": 50,
+        "n_gold_boundaries": 71,
+        "tols": {
+          "0": {
+            "tp": 16,
+            "fp": 34,
+            "fn": 55,
+            "precision": 0.32,
+            "recall": 0.22535211267605634,
+            "f1": 0.2644628099173554
+          },
+          "1": {
+            "tp": 26,
+            "fp": 24,
+            "fn": 45,
+            "precision": 0.52,
+            "recall": 0.36619718309859156,
+            "f1": 0.4297520661157025
+          },
+          "2": {
+            "tp": 32,
+            "fp": 18,
+            "fn": 39,
+            "precision": 0.64,
+            "recall": 0.4507042253521127,
+            "f1": 0.5289256198347108
+          },
+          "5": {
+            "tp": 36,
+            "fp": 14,
+            "fn": 35,
+            "precision": 0.72,
+            "recall": 0.5070422535211268,
+            "f1": 0.5950413223140496
+          }
+        },
+        "fund": "TSLA",
+        "market": "US",
+        "window": "TSLA_20200102_20221230"
+      },
+      {
+        "n_days": 754,
+        "n_pred_segments": 54,
+        "n_gold_segments": 65,
+        "count_ratio": 0.8307692307692308,
+        "direction_rate": 0.7082601054481547,
+        "direction_total": 569,
+        "boundary_mae": 0.8222222222222222,
+        "n_pred_boundaries": 53,
+        "n_gold_boundaries": 64,
+        "tols": {
+          "0": {
+            "tp": 19,
+            "fp": 34,
+            "fn": 45,
+            "precision": 0.3584905660377358,
+            "recall": 0.296875,
+            "f1": 0.3247863247863248
+          },
+          "1": {
+            "tp": 38,
+            "fp": 15,
+            "fn": 26,
+            "precision": 0.7169811320754716,
+            "recall": 0.59375,
+            "f1": 0.6495726495726496
+          },
+          "2": {
+            "tp": 42,
+            "fp": 11,
+            "fn": 22,
+            "precision": 0.7924528301886793,
+            "recall": 0.65625,
+            "f1": 0.717948717948718
+          },
+          "5": {
+            "tp": 45,
+            "fp": 8,
+            "fn": 19,
+            "precision": 0.8490566037735849,
+            "recall": 0.703125,
+            "f1": 0.7692307692307693
+          }
+        },
+        "fund": "UNH",
+        "market": "US",
+        "window": "UNH_20100104_20121231"
+      },
+      {
+        "n_days": 755,
+        "n_pred_segments": 50,
+        "n_gold_segments": 53,
+        "count_ratio": 0.9433962264150944,
+        "direction_rate": 0.7126245847176079,
+        "direction_total": 602,
+        "boundary_mae": 0.8157894736842105,
+        "n_pred_boundaries": 49,
+        "n_gold_boundaries": 52,
+        "tols": {
+          "0": {
+            "tp": 15,
+            "fp": 34,
+            "fn": 37,
+            "precision": 0.30612244897959184,
+            "recall": 0.28846153846153844,
+            "f1": 0.297029702970297
+          },
+          "1": {
+            "tp": 32,
+            "fp": 17,
+            "fn": 20,
+            "precision": 0.6530612244897959,
+            "recall": 0.6153846153846154,
+            "f1": 0.6336633663366337
+          },
+          "2": {
+            "tp": 36,
+            "fp": 13,
+            "fn": 16,
+            "precision": 0.7346938775510204,
+            "recall": 0.6923076923076923,
+            "f1": 0.7128712871287128
+          },
+          "5": {
+            "tp": 38,
+            "fp": 11,
+            "fn": 14,
+            "precision": 0.7755102040816326,
+            "recall": 0.7307692307692307,
+            "f1": 0.7524752475247525
+          }
+        },
+        "fund": "UNH",
+        "market": "US",
+        "window": "UNH_20150102_20171229"
+      }
+    ],
+    "dir_boundary_w05": [
+      {
+        "n_days": 624,
+        "n_pred_segments": 40,
+        "n_gold_segments": 55,
+        "count_ratio": 0.7272727272727273,
+        "direction_rate": 0.8086021505376344,
+        "direction_total": 465,
+        "boundary_mae": 0.8333333333333334,
+        "n_pred_boundaries": 39,
+        "n_gold_boundaries": 54,
+        "tols": {
+          "0": {
+            "tp": 12,
+            "fp": 27,
+            "fn": 42,
+            "precision": 0.3076923076923077,
+            "recall": 0.2222222222222222,
+            "f1": 0.25806451612903225
+          },
+          "1": {
+            "tp": 30,
+            "fp": 9,
+            "fn": 24,
+            "precision": 0.7692307692307693,
+            "recall": 0.5555555555555556,
+            "f1": 0.6451612903225806
+          },
+          "2": {
+            "tp": 36,
+            "fp": 3,
+            "fn": 18,
+            "precision": 0.9230769230769231,
+            "recall": 0.6666666666666666,
+            "f1": 0.7741935483870968
+          },
+          "5": {
+            "tp": 36,
+            "fp": 3,
+            "fn": 18,
+            "precision": 0.9230769230769231,
+            "recall": 0.6666666666666666,
+            "f1": 0.7741935483870968
+          }
+        },
+        "fund": "002415",
+        "market": "A",
+        "window": "002415_20100528_20121231"
+      },
+      {
+        "n_days": 689,
+        "n_pred_segments": 40,
+        "n_gold_segments": 71,
+        "count_ratio": 0.5633802816901409,
+        "direction_rate": 0.7049180327868853,
+        "direction_total": 488,
+        "boundary_mae": 1.0909090909090908,
+        "n_pred_boundaries": 39,
+        "n_gold_boundaries": 70,
+        "tols": {
+          "0": {
+            "tp": 7,
+            "fp": 32,
+            "fn": 63,
+            "precision": 0.1794871794871795,
+            "recall": 0.1,
+            "f1": 0.12844036697247707
+          },
+          "1": {
+            "tp": 27,
+            "fp": 12,
+            "fn": 43,
+            "precision": 0.6923076923076923,
+            "recall": 0.38571428571428573,
+            "f1": 0.4954128440366973
+          },
+          "2": {
+            "tp": 31,
+            "fp": 8,
+            "fn": 39,
+            "precision": 0.7948717948717948,
+            "recall": 0.44285714285714284,
+            "f1": 0.5688073394495413
+          },
+          "5": {
+            "tp": 33,
+            "fp": 6,
+            "fn": 37,
+            "precision": 0.8461538461538461,
+            "recall": 0.4714285714285714,
+            "f1": 0.6055045871559633
+          }
+        },
+        "fund": "002415",
+        "market": "A",
+        "window": "002415_20150105_20171229"
+      },
+      {
+        "n_days": 705,
+        "n_pred_segments": 47,
+        "n_gold_segments": 55,
+        "count_ratio": 0.8545454545454545,
+        "direction_rate": 0.677007299270073,
+        "direction_total": 548,
+        "boundary_mae": 1.0,
+        "n_pred_boundaries": 46,
+        "n_gold_boundaries": 54,
+        "tols": {
+          "0": {
+            "tp": 12,
+            "fp": 34,
+            "fn": 42,
+            "precision": 0.2608695652173913,
+            "recall": 0.2222222222222222,
+            "f1": 0.24
+          },
+          "1": {
+            "tp": 27,
+            "fp": 19,
+            "fn": 27,
+            "precision": 0.5869565217391305,
+            "recall": 0.5,
+            "f1": 0.54
+          },
+          "2": {
+            "tp": 31,
+            "fp": 15,
+            "fn": 23,
+            "precision": 0.6739130434782609,
+            "recall": 0.5740740740740741,
+            "f1": 0.62
+          },
+          "5": {
+            "tp": 35,
+            "fp": 11,
+            "fn": 19,
+            "precision": 0.7608695652173914,
+            "recall": 0.6481481481481481,
+            "f1": 0.7
+          }
+        },
+        "fund": "600309",
+        "market": "A",
+        "window": "600309_20150105_20171204"
+      },
+      {
+        "n_days": 728,
+        "n_pred_segments": 53,
+        "n_gold_segments": 76,
+        "count_ratio": 0.6973684210526315,
+        "direction_rate": 0.6164383561643836,
+        "direction_total": 511,
+        "boundary_mae": 0.9545454545454546,
+        "n_pred_boundaries": 52,
+        "n_gold_boundaries": 75,
+        "tols": {
+          "0": {
+            "tp": 18,
+            "fp": 34,
+            "fn": 57,
+            "precision": 0.34615384615384615,
+            "recall": 0.24,
+            "f1": 0.28346456692913385
+          },
+          "1": {
+            "tp": 35,
+            "fp": 17,
+            "fn": 40,
+            "precision": 0.6730769230769231,
+            "recall": 0.4666666666666667,
+            "f1": 0.5511811023622047
+          },
+          "2": {
+            "tp": 41,
+            "fp": 11,
+            "fn": 34,
+            "precision": 0.7884615384615384,
+            "recall": 0.5466666666666666,
+            "f1": 0.6456692913385826
+          },
+          "5": {
+            "tp": 44,
+            "fp": 8,
+            "fn": 31,
+            "precision": 0.8461538461538461,
+            "recall": 0.5866666666666667,
+            "f1": 0.6929133858267716
+          }
+        },
+        "fund": "600309",
+        "market": "A",
+        "window": "600309_20200102_20221230"
+      },
+      {
+        "n_days": 727,
+        "n_pred_segments": 52,
+        "n_gold_segments": 68,
+        "count_ratio": 0.7647058823529411,
+        "direction_rate": 0.8119180633147114,
+        "direction_total": 537,
+        "boundary_mae": 0.7272727272727273,
+        "n_pred_boundaries": 51,
+        "n_gold_boundaries": 67,
+        "tols": {
+          "0": {
+            "tp": 22,
+            "fp": 29,
+            "fn": 44,
+            "precision": 0.43137254901960786,
+            "recall": 0.3333333333333333,
+            "f1": 0.37606837606837606
+          },
+          "1": {
+            "tp": 38,
+            "fp": 13,
+            "fn": 28,
+            "precision": 0.7450980392156863,
+            "recall": 0.5757575757575758,
+            "f1": 0.6495726495726496
+          },
+          "2": {
+            "tp": 41,
+            "fp": 10,
+            "fn": 25,
+            "precision": 0.803921568627451,
+            "recall": 0.6212121212121212,
+            "f1": 0.7008547008547008
+          },
+          "5": {
+            "tp": 44,
+            "fp": 7,
+            "fn": 22,
+            "precision": 0.8627450980392157,
+            "recall": 0.6666666666666666,
+            "f1": 0.7521367521367521
+          }
+        },
+        "fund": "600309",
+        "market": "A",
+        "window": "600309_20230103_20251231"
+      },
+      {
+        "n_days": 720,
+        "n_pred_segments": 48,
+        "n_gold_segments": 76,
+        "count_ratio": 0.631578947368421,
+        "direction_rate": 0.8070866141732284,
+        "direction_total": 508,
+        "boundary_mae": 1.175,
+        "n_pred_boundaries": 47,
+        "n_gold_boundaries": 75,
+        "tols": {
+          "0": {
+            "tp": 12,
+            "fp": 35,
+            "fn": 63,
+            "precision": 0.2553191489361702,
+            "recall": 0.16,
+            "f1": 0.19672131147540983
+          },
+          "1": {
+            "tp": 29,
+            "fp": 18,
+            "fn": 46,
+            "precision": 0.6170212765957447,
+            "recall": 0.38666666666666666,
+            "f1": 0.47540983606557374
+          },
+          "2": {
+            "tp": 36,
+            "fp": 11,
+            "fn": 39,
+            "precision": 0.7659574468085106,
+            "recall": 0.48,
+            "f1": 0.5901639344262295
+          },
+          "5": {
+            "tp": 40,
+            "fp": 7,
+            "fn": 35,
+            "precision": 0.851063829787234,
+            "recall": 0.5333333333333333,
+            "f1": 0.6557377049180327
+          }
+        },
+        "fund": "601899",
+        "market": "A",
+        "window": "601899_20100104_20121231"
+      },
+      {
+        "n_days": 706,
+        "n_pred_segments": 44,
+        "n_gold_segments": 63,
+        "count_ratio": 0.6984126984126984,
+        "direction_rate": 0.5781544256120528,
+        "direction_total": 531,
+        "boundary_mae": 1.0588235294117647,
+        "n_pred_boundaries": 43,
+        "n_gold_boundaries": 62,
+        "tols": {
+          "0": {
+            "tp": 11,
+            "fp": 32,
+            "fn": 51,
+            "precision": 0.2558139534883721,
+            "recall": 0.1774193548387097,
+            "f1": 0.20952380952380953
+          },
+          "1": {
+            "tp": 28,
+            "fp": 15,
+            "fn": 34,
+            "precision": 0.6511627906976745,
+            "recall": 0.45161290322580644,
+            "f1": 0.5333333333333333
+          },
+          "2": {
+            "tp": 30,
+            "fp": 13,
+            "fn": 32,
+            "precision": 0.6976744186046512,
+            "recall": 0.4838709677419355,
+            "f1": 0.5714285714285714
+          },
+          "5": {
+            "tp": 34,
+            "fp": 9,
+            "fn": 28,
+            "precision": 0.7906976744186046,
+            "recall": 0.5483870967741935,
+            "f1": 0.6476190476190476
+          }
+        },
+        "fund": "601899",
+        "market": "A",
+        "window": "601899_20150105_20171229"
+      },
+      {
+        "n_days": 754,
+        "n_pred_segments": 55,
+        "n_gold_segments": 71,
+        "count_ratio": 0.7746478873239436,
+        "direction_rate": 0.6954954954954955,
+        "direction_total": 555,
+        "boundary_mae": 0.8333333333333334,
+        "n_pred_boundaries": 54,
+        "n_gold_boundaries": 70,
+        "tols": {
+          "0": {
+            "tp": 15,
+            "fp": 39,
+            "fn": 55,
+            "precision": 0.2777777777777778,
+            "recall": 0.21428571428571427,
+            "f1": 0.24193548387096775
+          },
+          "1": {
+            "tp": 36,
+            "fp": 18,
+            "fn": 34,
+            "precision": 0.6666666666666666,
+            "recall": 0.5142857142857142,
+            "f1": 0.5806451612903226
+          },
+          "2": {
+            "tp": 40,
+            "fp": 14,
+            "fn": 30,
+            "precision": 0.7407407407407407,
+            "recall": 0.5714285714285714,
+            "f1": 0.6451612903225806
+          },
+          "5": {
+            "tp": 42,
+            "fp": 12,
+            "fn": 28,
+            "precision": 0.7777777777777778,
+            "recall": 0.6,
+            "f1": 0.6774193548387096
+          }
+        },
+        "fund": "CRM",
+        "market": "US",
+        "window": "CRM_20100104_20121231"
+      },
+      {
+        "n_days": 755,
+        "n_pred_segments": 53,
+        "n_gold_segments": 55,
+        "count_ratio": 0.9636363636363636,
+        "direction_rate": 0.8297161936560935,
+        "direction_total": 599,
+        "boundary_mae": 1.1136363636363635,
+        "n_pred_boundaries": 52,
+        "n_gold_boundaries": 54,
+        "tols": {
+          "0": {
+            "tp": 13,
+            "fp": 39,
+            "fn": 41,
+            "precision": 0.25,
+            "recall": 0.24074074074074073,
+            "f1": 0.24528301886792453
+          },
+          "1": {
+            "tp": 34,
+            "fp": 18,
+            "fn": 20,
+            "precision": 0.6538461538461539,
+            "recall": 0.6296296296296297,
+            "f1": 0.6415094339622641
+          },
+          "2": {
+            "tp": 40,
+            "fp": 12,
+            "fn": 14,
+            "precision": 0.7692307692307693,
+            "recall": 0.7407407407407407,
+            "f1": 0.7547169811320755
+          },
+          "5": {
+            "tp": 44,
+            "fp": 8,
+            "fn": 10,
+            "precision": 0.8461538461538461,
+            "recall": 0.8148148148148148,
+            "f1": 0.8301886792452831
+          }
+        },
+        "fund": "CRM",
+        "market": "US",
+        "window": "CRM_20150102_20171229"
+      },
+      {
+        "n_days": 756,
+        "n_pred_segments": 57,
+        "n_gold_segments": 80,
+        "count_ratio": 0.7125,
+        "direction_rate": 0.7462121212121212,
+        "direction_total": 528,
+        "boundary_mae": 1.3191489361702127,
+        "n_pred_boundaries": 56,
+        "n_gold_boundaries": 79,
+        "tols": {
+          "0": {
+            "tp": 13,
+            "fp": 43,
+            "fn": 66,
+            "precision": 0.23214285714285715,
+            "recall": 0.16455696202531644,
+            "f1": 0.1925925925925926
+          },
+          "1": {
+            "tp": 32,
+            "fp": 24,
+            "fn": 47,
+            "precision": 0.5714285714285714,
+            "recall": 0.4050632911392405,
+            "f1": 0.4740740740740741
+          },
+          "2": {
+            "tp": 40,
+            "fp": 16,
+            "fn": 39,
+            "precision": 0.7142857142857143,
+            "recall": 0.5063291139240507,
+            "f1": 0.5925925925925926
+          },
+          "5": {
+            "tp": 47,
+            "fp": 9,
+            "fn": 32,
+            "precision": 0.8392857142857143,
+            "recall": 0.5949367088607594,
+            "f1": 0.6962962962962963
+          }
+        },
+        "fund": "CRM",
+        "market": "US",
+        "window": "CRM_20200102_20221230"
+      },
+      {
+        "n_days": 632,
+        "n_pred_segments": 37,
+        "n_gold_segments": 68,
+        "count_ratio": 0.5441176470588235,
+        "direction_rate": 0.7454545454545455,
+        "direction_total": 440,
+        "boundary_mae": 0.875,
+        "n_pred_boundaries": 36,
+        "n_gold_boundaries": 67,
+        "tols": {
+          "0": {
+            "tp": 14,
+            "fp": 22,
+            "fn": 53,
+            "precision": 0.3888888888888889,
+            "recall": 0.208955223880597,
+            "f1": 0.27184466019417475
+          },
+          "1": {
+            "tp": 28,
+            "fp": 8,
+            "fn": 39,
+            "precision": 0.7777777777777778,
+            "recall": 0.417910447761194,
+            "f1": 0.5436893203883495
+          },
+          "2": {
+            "tp": 29,
+            "fp": 7,
+            "fn": 38,
+            "precision": 0.8055555555555556,
+            "recall": 0.43283582089552236,
+            "f1": 0.5631067961165048
+          },
+          "5": {
+            "tp": 32,
+            "fp": 4,
+            "fn": 35,
+            "precision": 0.8888888888888888,
+            "recall": 0.47761194029850745,
+            "f1": 0.6213592233009708
+          }
+        },
+        "fund": "TSLA",
+        "market": "US",
+        "window": "TSLA_20100629_20121231"
+      },
+      {
+        "n_days": 755,
+        "n_pred_segments": 49,
+        "n_gold_segments": 70,
+        "count_ratio": 0.7,
+        "direction_rate": 0.7258064516129032,
+        "direction_total": 558,
+        "boundary_mae": 1.2307692307692308,
+        "n_pred_boundaries": 48,
+        "n_gold_boundaries": 69,
+        "tols": {
+          "0": {
+            "tp": 15,
+            "fp": 33,
+            "fn": 54,
+            "precision": 0.3125,
+            "recall": 0.21739130434782608,
+            "f1": 0.2564102564102564
+          },
+          "1": {
+            "tp": 26,
+            "fp": 22,
+            "fn": 43,
+            "precision": 0.5416666666666666,
+            "recall": 0.37681159420289856,
+            "f1": 0.4444444444444444
+          },
+          "2": {
+            "tp": 33,
+            "fp": 15,
+            "fn": 36,
+            "precision": 0.6875,
+            "recall": 0.4782608695652174,
+            "f1": 0.5641025641025641
+          },
+          "5": {
+            "tp": 39,
+            "fp": 9,
+            "fn": 30,
+            "precision": 0.8125,
+            "recall": 0.5652173913043478,
+            "f1": 0.6666666666666666
+          }
+        },
+        "fund": "TSLA",
+        "market": "US",
+        "window": "TSLA_20150102_20171229"
+      },
+      {
+        "n_days": 756,
+        "n_pred_segments": 57,
+        "n_gold_segments": 72,
+        "count_ratio": 0.7916666666666666,
+        "direction_rate": 0.6347197106690777,
+        "direction_total": 553,
+        "boundary_mae": 0.9523809523809523,
+        "n_pred_boundaries": 56,
+        "n_gold_boundaries": 71,
+        "tols": {
+          "0": {
+            "tp": 18,
+            "fp": 38,
+            "fn": 53,
+            "precision": 0.32142857142857145,
+            "recall": 0.2535211267605634,
+            "f1": 0.28346456692913385
+          },
+          "1": {
+            "tp": 31,
+            "fp": 25,
+            "fn": 40,
+            "precision": 0.5535714285714286,
+            "recall": 0.43661971830985913,
+            "f1": 0.4881889763779528
+          },
+          "2": {
+            "tp": 38,
+            "fp": 18,
+            "fn": 33,
+            "precision": 0.6785714285714286,
+            "recall": 0.5352112676056338,
+            "f1": 0.5984251968503937
+          },
+          "5": {
+            "tp": 42,
+            "fp": 14,
+            "fn": 29,
+            "precision": 0.75,
+            "recall": 0.5915492957746479,
+            "f1": 0.6614173228346457
+          }
+        },
+        "fund": "TSLA",
+        "market": "US",
+        "window": "TSLA_20200102_20221230"
+      },
+      {
+        "n_days": 754,
+        "n_pred_segments": 58,
+        "n_gold_segments": 65,
+        "count_ratio": 0.8923076923076924,
+        "direction_rate": 0.7223198594024605,
+        "direction_total": 569,
+        "boundary_mae": 0.8260869565217391,
+        "n_pred_boundaries": 57,
+        "n_gold_boundaries": 64,
+        "tols": {
+          "0": {
+            "tp": 19,
+            "fp": 38,
+            "fn": 45,
+            "precision": 0.3333333333333333,
+            "recall": 0.296875,
+            "f1": 0.3140495867768595
+          },
+          "1": {
+            "tp": 39,
+            "fp": 18,
+            "fn": 25,
+            "precision": 0.6842105263157895,
+            "recall": 0.609375,
+            "f1": 0.6446280991735537
+          },
+          "2": {
+            "tp": 43,
+            "fp": 14,
+            "fn": 21,
+            "precision": 0.7543859649122807,
+            "recall": 0.671875,
+            "f1": 0.7107438016528925
+          },
+          "5": {
+            "tp": 46,
+            "fp": 11,
+            "fn": 18,
+            "precision": 0.8070175438596491,
+            "recall": 0.71875,
+            "f1": 0.7603305785123967
+          }
+        },
+        "fund": "UNH",
+        "market": "US",
+        "window": "UNH_20100104_20121231"
+      },
+      {
+        "n_days": 755,
+        "n_pred_segments": 55,
+        "n_gold_segments": 53,
+        "count_ratio": 1.0377358490566038,
+        "direction_rate": 0.7624584717607974,
+        "direction_total": 602,
+        "boundary_mae": 0.9767441860465116,
+        "n_pred_boundaries": 54,
+        "n_gold_boundaries": 52,
+        "tols": {
+          "0": {
+            "tp": 14,
+            "fp": 40,
+            "fn": 38,
+            "precision": 0.25925925925925924,
+            "recall": 0.2692307692307692,
+            "f1": 0.2641509433962264
+          },
+          "1": {
+            "tp": 34,
+            "fp": 20,
+            "fn": 18,
+            "precision": 0.6296296296296297,
+            "recall": 0.6538461538461539,
+            "f1": 0.6415094339622641
+          },
+          "2": {
+            "tp": 39,
+            "fp": 15,
+            "fn": 13,
+            "precision": 0.7222222222222222,
+            "recall": 0.75,
+            "f1": 0.7358490566037735
+          },
+          "5": {
+            "tp": 43,
+            "fp": 11,
+            "fn": 9,
+            "precision": 0.7962962962962963,
+            "recall": 0.8269230769230769,
+            "f1": 0.8113207547169812
+          }
+        },
+        "fund": "UNH",
+        "market": "US",
+        "window": "UNH_20150102_20171229"
+      }
+    ]
+  },
+  "failed": []
+}

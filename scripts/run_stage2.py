@@ -77,6 +77,7 @@ from trendseg.train_data import (  # noqa: E402
     FEATURE_NAMES,
     FEATURE_NAMES_AMP,
     FEATURE_NAMES_EXT,
+    FEATURE_NAMES_EXT2,
     build_dataset,
     causal_zscore,
     features,
@@ -195,17 +196,17 @@ def inference_slices(n_days: int, win: int, stride: int) -> list[tuple[int, int]
 def param_feature_names(params) -> tuple[str, ...]:
     """由 ``c1_w`` 的輸入通道數回推訓練時的特徵欄位。
 
-    舊權重（8 通道）與新的 12 通道權重共用同一條推論路徑；
-    通道數落在 `FEATURE_NAMES_EXT` 前綴之外就視為不相容。
+    舊權重（8 通道）、ext（12 通道）與 ext2（20 通道）權重共用同一條推論路徑；
+    通道數落在特徵清單前綴之外就視為不相容。
     """
     try:
         ch = int(np.asarray(params["c1_w"]).shape[1])
     except Exception:  # pragma: no cover - 缺 c1_w 會更早在 forward 炸
         return FEATURE_NAMES
-    if 1 <= ch <= len(FEATURE_NAMES_EXT):
-        return FEATURE_NAMES_EXT[:ch]
+    if 1 <= ch <= len(FEATURE_NAMES_EXT2):
+        return FEATURE_NAMES_EXT2[:ch]
     raise ValueError(
-        f"參數檔的輸入通道數 {ch} 超出可用特徵（{len(FEATURE_NAMES_EXT)} 個）"
+        f"參數檔的輸入通道數 {ch} 超出可用特徵（{len(FEATURE_NAMES_EXT2)} 個）"
     )
 
 

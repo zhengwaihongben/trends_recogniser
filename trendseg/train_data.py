@@ -49,6 +49,7 @@ __all__ = [
     "FEATURE_NAMES",
     "FEATURE_NAMES_AMP",
     "FEATURE_NAMES_EXT",
+    "FEATURE_NAMES_EXT2",
     "window_slices",
     "features",
     "causal_zscore",
@@ -87,6 +88,19 @@ FEATURE_NAMES_EXT = FEATURE_NAMES + (
     "dist_lo20",  # log(nav / 20 日低)：離 20 日低點多遠（>= 0）
     "amp20",      # 20 日（log 高 - log 低）：近期擺幅
     "dd120",      # log 淨值距 120 日高點：長回撤深度
+)
+
+#: 最小擴充：只加「近期擺幅」一欄（實驗用；`--feature-set amp`）。
+#: 第二階擴充：中長期動能／擺幅／位置（實驗用；前 12 欄不變）。
+FEATURE_NAMES_EXT2 = FEATURE_NAMES_EXT + (
+    "ret10",        # 10 日累積對數報酬
+    "ret20",        # 20 日累積對數報酬
+    "dist_hi60",    # 距 60 日高點
+    "dist_lo60",    # 距 60 日低點
+    "amp60",        # 60 日擺幅
+    "ma20_slope",   # 20 日均線 10 日變化（log）
+    "ma60_slope",   # 60 日均線 10 日變化（log）
+    "range_pos60",  # 60 日區間位置（0–1）
 )
 
 #: 最小擴充：只加「近期擺幅」一欄（實驗用；`--feature-set amp`）。
@@ -330,7 +344,7 @@ def _feature_names(cfg: dict | None) -> tuple[str, ...]:
     if not raw:
         return FEATURE_NAMES
     names = tuple(str(x) for x in raw)
-    unknown = [n for n in names if n not in FEATURE_NAMES_EXT]
+    unknown = [n for n in names if n not in FEATURE_NAMES_EXT2]
     if unknown:
         raise ValueError(f"[features].names 含未知欄位：{unknown}")
     return names
@@ -373,6 +387,13 @@ def features(nav_df: pd.DataFrame, names=None) -> np.ndarray:
     hi20 = lnav.rolling(20, min_periods=20).max()
     lo20 = lnav.rolling(20, min_periods=20).min()
     hi120 = lnav.rolling(120, min_periods=120).max()
+    hi60 = lnav.rolling(60, min_periods=60).max()
+    lo60 = lnav.rolling(60, min_periods=60).min()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ma20_slope = np.log(ma20) - np.log(ma20.shift(10))
+        ma60_slope = np.log(ma60) - np.log(ma60.shift(10))
+    amp60 = hi60 - lo60
+    range_pos60 = (lnav - lo60) / amp60.where(amp60 > 1e-12, np.nan)
 
     raw = {
         "log_nav_z": lnav,
@@ -387,6 +408,14 @@ def features(nav_df: pd.DataFrame, names=None) -> np.ndarray:
         "dist_lo20": lnav - lo20,
         "amp20": hi20 - lo20,
         "dd120": lnav - hi120,
+        "ret10": r.rolling(10, min_periods=10).sum(),
+        "ret20": r.rolling(20, min_periods=20).sum(),
+        "dist_hi60": lnav - hi60,
+        "dist_lo60": lnav - lo60,
+        "amp60": amp60,
+        "ma20_slope": ma20_slope,
+        "ma60_slope": ma60_slope,
+        "range_pos60": range_pos60,
     }
 
     cols: list[np.ndarray] = []

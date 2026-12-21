@@ -166,6 +166,27 @@ def main() -> int:
     )
     check(res0["segments"] == res0b["segments"], "λ_dir=0 時 direction_probs 無影響")
 
+    # class_bias（2026-12-20）：整體偏置應改變無資訊分類器的段標籤
+    Tb = 20
+    # 注意：boundary_raw=None 時 candidates 為所有位置；min_len=5 只影響 up/down
+    dummy_b = DummyClassifier([0.25, 0.25, 0.25, 0.25])
+    cfg_b = _cfg(length_prior_weight=0.0, refine_band=0, segment_penalty=0.0,
+                 class_score_scale="none", class_bias_up=-50.0, class_bias_down=-50.0,
+                 class_bias_range=50.0)
+    res_b = SD.decode_segments(np.linspace(0, 0.2, Tb), dummy_b, n_days=Tb, boundary_raw=None, cfg=cfg_b)
+    check(all(lab == "range" for _, _, lab in res_b["segments"]), "class_bias_range 正偏置主導段標籤")
+    cfg_b2 = _cfg(length_prior_weight=0.0, refine_band=0, segment_penalty=0.0,
+                  class_score_scale="none", class_bias_up=50.0, class_bias_down=-50.0,
+                  class_bias_range=-50.0)
+    res_b2 = SD.decode_segments(np.linspace(0, 0.2, Tb), dummy_b, n_days=Tb, boundary_raw=None, cfg=cfg_b2)
+    check(all(lab == "up" for _, _, lab in res_b2["segments"]), "class_bias_up 正偏置主導段標籤")
+    # class_score_scale=length 時偏置隨段長放大
+    cfg_b3 = _cfg(length_prior_weight=0.0, refine_band=0, segment_penalty=0.0,
+                  class_score_scale="length", class_bias_up=-1.0, class_bias_down=-1.0,
+                  class_bias_range=0.5)
+    res_b3 = SD.decode_segments(np.linspace(0, 0.2, Tb), dummy_b, n_days=Tb, boundary_raw=None, cfg=cfg_b3)
+    check(all(lab == "range" for _, _, lab in res_b3["segments"]), "length scale 下 class_bias 生效")
+
     # refine_cuts
     segs = [(0, 10, "up"), (10, 20, "down")]
     raw = np.zeros(19)

@@ -48,10 +48,67 @@ def normalize_boundary_probs(boundary_probs, cfg: dict | None = None) -> np.ndar
     return np.clip((arr - q_lo) / span, 0.0, 1.0)
 
 
+def _zigzag_positions(log_nav, threshold: float) -> set[int]:
+    """反轉擺動（rev(threshold)）樞紐位置；threshold 為 log 淨值變動幅度。"""
+    x = np.asarray(log_nav, dtype=np.float64).ravel()
+    n = int(x.size)
+    if n < 3 or threshold <= 0.0:
+        return set()
+    pivots: set[int] = set()
+    ext_idx = 0
+    ext_val = float(x[0])
+    direction = 0
+    for i in range(1, n):
+        v = float(x[i])
+        if direction == 0:
+            if v - ext_val >= threshold:
+                direction, ext_idx, ext_val = 1, i, v
+            elif ext_val - v >= threshold:
+                direction, ext_idx, ext_val = -1, i, v
+        elif direction == 1:
+            if v > ext_val:
+                ext_idx, ext_val = i, v
+            elif ext_val - v >= threshold:
+                if 0 < ext_idx < n - 1:
+                    pivots.add(ext_idx)
+                direction, ext_idx, ext_val = -1, i, v
+        else:
+            if v < ext_val:
+                ext_idx, ext_val = i, v
+            elif v - ext_val >= threshold:
+                if 0 < ext_idx < n - 1:
+                    pivots.add(ext_idx)
+                direction, ext_idx, ext_val = 1, i, v
+    return pivots
+
+
+def _extrema_positions(log_nav, window: int) -> set[int]:
+    """±window 視窗內的局部極值位置（端點除外）。"""
+    x = np.asarray(log_nav, dtype=np.float64).ravel()
+    n = int(x.size)
+    w = int(window)
+    if w < 1 or n < 2 * w + 1:
+        return set()
+    out: set[int] = set()
+    for i in range(w, n - w):
+        seg = x[i - w : i + w + 1]
+        if x[i] == seg.max() or x[i] == seg.min():
+            out.add(i)
+    return out
+
+
 def candidate_positions(
-    boundary_raw, n_days: int, cfg: dict | None = None, extra_positions=None
+    boundary_raw,
+    n_days: int,
+    cfg: dict | None = None,
+    extra_positions=None,
+    log_nav=None,
 ) -> list[int]:
-    """由邊界頭原始機率挑候選切點（含 0 與 T，排序）；extra_positions 可併入其他模型切點。"""
+    """由邊界頭原始機率挑候選切點（含 0 與 T，排序）；extra_positions 可併入其他模型切點。
+
+    `[stock_decode]` 的 `candidate_zigzag_threshold`、`candidate_extrema_window` 可額外
+    併入規則候選位置（預設 0 = 關閉，需提供 log_nav）。
+    """
     T = int(n_days)
     if T <= 1:
         return [0, T]
@@ -85,6 +142,13 @@ def candidate_positions(
         p = int(pos)
         if 0 < p < T:
             positions.add(p)
+    if log_nav is not None:
+        zigzag_threshold = float(_get(cfg, "candidate_zigzag_threshold", 0.0))
+        if zigzag_threshold > 0.0:
+            positions.update(_zigzag_positions(log_nav, zigzag_threshold))
+        extrema_window = int(_get(cfg, "candidate_extrema_window", 0))
+        if extrema_window > 0:
+            positions.update(_extrema_positions(log_nav, extrema_window))
     return sorted(positions)
 
 
@@ -228,6 +292,14 @@ def decode_segments(
     beta_seg = float(_get(cfg, "segment_penalty", 0.0))
     lam_dir = float(_get(cfg, "direction_weight", 0.0))
     score_scale = str(_get(cfg, "class_score_scale", "none")).strip().lower()
+    class_bias = np.array(
+        [
+            float(_get(cfg, "class_bias_up", 0.0)),
+            float(_get(cfg, "class_bias_down", 0.0)),
+            float(_get(cfg, "class_bias_range", 0.0)),
+        ],
+        dtype=np.float64,
+    )
     alpha_seg_prior = float(_get(cfg, "segment_prior_weight", 0.0))
     prior_density = float(_get(cfg, "prior_segments_per_100", 9.52))
     bnorm = normalize_boundary_probs(boundary_raw, cfg) if boundary_raw is not None else None
@@ -237,7 +309,9 @@ def decode_segments(
         prior_cut = float(alpha_seg_prior) * float(np.log((T + 1.0) / mu))
 
     positions = (
-        candidate_positions(boundary_raw, T, cfg, extra_positions=extra_positions)
+        candidate_positions(
+            boundary_raw, T, cfg, extra_positions=extra_positions, log_nav=log_nav
+        )
         if boundary_raw is not None
         else list(range(T + 1))
     )
@@ -263,6 +337,16 @@ def decode_segments(
             pair_index[(i, j)] = len(pairs) - 1
     if pairs:
         X = SF.intervals_matrix(log_nav, [(int(pos_arr[i]), int(pos_arr[j])) for i, j in pairs], cfg)
+        if SF.dense_context_enabled(cfg):
+            if direction_probs is None or boundary_raw is None:
+                raise ValueError("dense_context 需要 direction_probs 與 boundary_raw")
+            ctx = SF.dense_context_features(
+                direction_probs,
+                bnorm,
+                [(int(pos_arr[i]), int(pos_arr[j])) for i, j in pairs],
+                T,
+            )
+            X = np.concatenate([X, ctx], axis=1)
         proba = np.asarray(classifier.predict_proba(X), dtype=np.float64)
         proba = np.clip(proba, 1e-12, 1.0)
     else:
@@ -298,6 +382,9 @@ def decode_segments(
         sc = float(np.log(p))
         if score_scale == "length":
             sc *= float(L)
+            sc += float(class_bias[ci]) * float(L)
+        else:
+            sc += float(class_bias[ci])
         if lam_len != 0.0:
             sc += lam_len * _length_prior_log(length_prior, L, ci)
         sc -= beta_seg

@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
-"""股票專用 split v1（symbol-disjoint、A/US 分層）與 manifest。
+"""股票專用 split（symbol-disjoint、A/US 分層）與 manifest。
 
 設計（`stock_trend_plan.md` §3.2）：
 - 以 symbol 為單位；同一股票的所有窗口都在同一個 split。
 - 先按市場分層（A 股：純數字；美股：字母），再用 ``hash(seed:symbol)`` 排序決定
   dev/test；test 符號一經凍結不可改動（split 檔記錄 by_symbol）。
+- 新版本（v2）以 ``[stock_split].base_file`` 沿用上一版凍結的 ``by_symbol``，
+  只刷新補標後的新窗口；``freeze_file`` 指向新版本檔，不覆寫舊 manifest。
 - manifest 記錄每個標注窗口的 split、段數、交易日數、檔名與 sha256。
 
 這個模組只做切分與 manifest 讀寫，不訓練模型；完全獨立於統一模型的
@@ -23,7 +25,7 @@ from .labeling import load_labels
 
 ROOT = Path(__file__).resolve().parents[1]
 SPLITS = ("train", "dev", "test")
-MANIFEST_VERSION = "stock_split_v1"
+MANIFEST_VERSION = "stock_split_v2"
 
 
 # --------------------------------------------------------------------------- #
@@ -50,7 +52,7 @@ def manifest_path(cfg: dict | None = None, path: Path | str | None = None) -> Pa
         p = Path(path)
     else:
         raw = D.cfg_get(
-            cfg, "stock_split", "freeze_file", default="data/stock/split_v1.json"
+            cfg, "stock_split", "freeze_file", default="data/stock/split_v2.json"
         )
         p = Path(str(raw))
     if not p.is_absolute():
@@ -137,6 +139,60 @@ def make_split(
     return out
 
 
+def extend_split(base_doc: dict, assignments: dict[str, str]) -> dict:
+    """以顯式指派把新 symbol 加入既有凍結 split，舊 symbol 分組不動。
+
+    v3 補標新代號時使用：先以 v2 凍結的 ``by_symbol`` 為底，再由人工在批次
+    計畫中給定新 symbol 的 split（可在標注前固定，避免看過 GT 後才挑選）。
+    同一 symbol 若已在舊 split 且指派不同會拒絕；指派相同則視為幂等。
+
+    Returns:
+        dict: 與 :func:`make_split` 相同形狀（train/dev/test 清單、by_symbol、
+        markets、seed、ratios）。
+    """
+    if not isinstance(base_doc, dict) or not isinstance(base_doc.get("by_symbol"), dict):
+        raise ValueError("base split 缺少 by_symbol")
+    base = {str(k): str(v) for k, v in base_doc["by_symbol"].items()}
+    for sym, split in base.items():
+        if split not in SPLITS:
+            raise ValueError(f"base split 的 {sym} 有非法 split {split!r}")
+    out = dict(base)
+    for raw_symbol, raw_split in (assignments or {}).items():
+        symbol = str(raw_symbol).strip()
+        split = str(raw_split).strip()
+        if not symbol:
+            raise ValueError("symbol 不可為空")
+        if split not in SPLITS:
+            raise ValueError(f"split 必須是 {SPLITS} 之一，收到 {split!r}")
+        if symbol in out:
+            if out[symbol] != split:
+                raise ValueError(
+                    f"symbol {symbol} 已凍結在 {out[symbol]}，不可改成 {split}"
+                )
+            continue
+        out[symbol] = split
+    split_lists = {name: sorted(s for s, v in out.items() if v == name) for name in SPLITS}
+    markets: dict[str, dict] = {}
+    for name in SPLITS:
+        for symbol in split_lists[name]:
+            block = markets.setdefault(market_of(symbol), {"n_symbols": 0})
+            block.setdefault(name, []).append(symbol)
+    for block in markets.values():
+        block["n_symbols"] = sum(len(block.get(n, [])) for n in SPLITS)
+        for name in SPLITS:
+            block[name] = sorted(block.get(name, []))
+    result = {name: split_lists[name] for name in SPLITS}
+    result.update(
+        {
+            "by_symbol": out,
+            "markets": {m: markets[m] for m in sorted(markets)},
+            "seed": base_doc.get("seed"),
+            "ratios": base_doc.get("ratios"),
+        }
+    )
+    return result
+
+
 # --------------------------------------------------------------------------- #
 # manifest
 # --------------------------------------------------------------------------- #
@@ -192,7 +248,12 @@ def build_manifest_rows(cfg: dict, by_symbol: dict[str, str]) -> list[dict]:
 
 
 def build_manifest(cfg: dict, *, force: bool = False) -> dict:
-    """產生 manifest；若 freeze 檔已存在且未 force，沿用其 split 只刷新窗口列。"""
+    """產生 manifest；沿用 freeze 檔（沒有時沿用 base_file）的 split 只刷新窗口列。
+
+    新版本補標流程：在 config 設定新的 ``freeze_file`` 並把 ``base_file`` 指向上一版
+    凍結 manifest，即可保留同一批 symbol 分組、只加入新標注窗口。``force`` 會重新
+    計算 split（可能改變 test 符號，僅在開發初期使用）。
+    """
     path = manifest_path(cfg)
     existing = None
     if path.exists() and not force:
@@ -200,19 +261,35 @@ def build_manifest(cfg: dict, *, force: bool = False) -> dict:
             existing = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             existing = None
+    base = None
+    if existing is None and not force:
+        base_raw = D.cfg_get(cfg, "stock_split", "base_file", default=None)
+        if base_raw:
+            base_path = Path(str(base_raw))
+            if not base_path.is_absolute():
+                base_path = ROOT / base_path
+            if base_path.exists():
+                try:
+                    base = json.loads(base_path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    base = None
+    source = existing if (existing and isinstance(existing.get("by_symbol"), dict)) else base
+    configured_version = str(
+        D.cfg_get(cfg, "stock_split", "version", default=MANIFEST_VERSION)
+    )
     labels_symbols = sorted({e.fund for e in D.list_label_entries(cfg)})
-    if existing and isinstance(existing.get("by_symbol"), dict):
+    if source and isinstance(source.get("by_symbol"), dict):
         split = {
-            "by_symbol": dict(existing["by_symbol"]),
-            "seed": existing.get("seed"),
-            "ratios": existing.get("ratios"),
+            "by_symbol": dict(source["by_symbol"]),
+            "seed": source.get("seed"),
+            "ratios": source.get("ratios"),
         }
         # 用既有 by_symbol 重建 split 清單；不重算 hash 以免動到凍結的 test
         split.update({name: sorted([s for s, v in split["by_symbol"].items() if v == name]) for name in SPLITS})
         missing = [s for s in labels_symbols if s not in split["by_symbol"]]
         if missing:
             raise ValueError(
-                f"免費凍結的 split 不含新符號 {missing}；請以 --force 重新產生 split 版本"
+                f"凍結的 split 不含新符號 {missing}；請以 --force 重新產生 split 版本"
             )
         stale = [s for s in split["by_symbol"] if s not in labels_symbols]
         if stale:
@@ -224,12 +301,16 @@ def build_manifest(cfg: dict, *, force: bool = False) -> dict:
         for market, block in markets.items():
             block["n_symbols"] = sum(len(block.get(n, [])) for n in SPLITS)
         split["markets"] = markets
-        version = existing.get("version") or MANIFEST_VERSION
-        generated_at = existing.get("generated_at") or datetime.now().isoformat(timespec="seconds")
+        if existing:
+            version = existing.get("version") or configured_version
+            generated_at = existing.get("generated_at") or datetime.now().isoformat(timespec="seconds")
+        else:
+            version = configured_version
+            generated_at = datetime.now().isoformat(timespec="seconds")
     else:
         seed, ratios, _ = _split_settings(cfg)
         split = make_split(labels_symbols, cfg)
-        version = MANIFEST_VERSION
+        version = configured_version
         generated_at = datetime.now().isoformat(timespec="seconds")
     rows = build_manifest_rows(cfg, split["by_symbol"])
 

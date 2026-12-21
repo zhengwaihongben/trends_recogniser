@@ -22,13 +22,14 @@ if str(ROOT / "scripts") not in sys.path:
 from trendseg import segment_model as SM  # noqa: E402
 from trendseg import stock_common as SC  # noqa: E402
 from trendseg import stock_eval as SE  # noqa: E402
+from trendseg import stock_split as SS  # noqa: E402
 from trendseg.fileio import atomic_write_text  # noqa: E402
 
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description="Evaluate stock trend model")
     p.add_argument("--config", default=str(ROOT / "config.stock.toml"))
-    p.add_argument("--manifest", default=str(ROOT / "data/stock/split_v1.json"))
+    p.add_argument("--manifest", default=None, help="預設讀 config [stock_split].freeze_file")
     p.add_argument("--split", default="test", choices=["train", "dev", "test"])
     p.add_argument("--dense-dir", default=str(ROOT / "artifacts/stock"))
     p.add_argument("--segment-dir", default=str(ROOT / "artifacts/stock"))
@@ -50,7 +51,7 @@ def _json_default(o):
 def main(argv=None) -> int:
     args = parse_args(argv)
     cfg = SC.load_stock_config(args.config)
-    manifest_path = Path(args.manifest)
+    manifest_path = SS.manifest_path(cfg, args.manifest)
     if not manifest_path.is_absolute():
         manifest_path = ROOT / manifest_path
     doc = json.loads(manifest_path.read_text(encoding="utf-8"))

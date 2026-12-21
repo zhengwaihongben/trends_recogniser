@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """由股票 GT split 生成段級分類資料集（X/y + 長度/窗口/樣本類型 metadata）。
 
-輸出不覆寫既有檔案以外的資料；只寫 --out（預設 data/stock/.cache/segment_dataset_v1.npz）。
+輸出不覆寫既有檔案以外的資料；只寫 --out（預設 data/stock/.cache/segment_dataset_v2.npz）。
 """
 from __future__ import annotations
 
@@ -20,13 +20,14 @@ if str(ROOT) not in sys.path:
 
 from trendseg import segment_dataset as SD  # noqa: E402
 from trendseg import stock_common as SC  # noqa: E402
+from trendseg import stock_split as SS  # noqa: E402
 
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description="Build stock segment dataset (trendseg)")
     p.add_argument("--config", default=str(ROOT / "config.stock.toml"))
-    p.add_argument("--manifest", default=str(ROOT / "data/stock/split_v1.json"))
-    p.add_argument("--out", default=str(ROOT / "data/stock/.cache/segment_dataset_v1.npz"))
+    p.add_argument("--manifest", default=None, help="預設讀 config [stock_split].freeze_file")
+    p.add_argument("--out", default=str(ROOT / "data/stock/.cache/segment_dataset_v2.npz"))
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--splits", default="train,dev")
     return p.parse_args(argv)
@@ -35,7 +36,7 @@ def parse_args(argv=None):
 def main(argv=None) -> int:
     args = parse_args(argv)
     cfg = SC.load_stock_config(args.config)
-    manifest_path = Path(args.manifest)
+    manifest_path = SS.manifest_path(cfg, args.manifest)
     if not manifest_path.is_absolute():
         manifest_path = ROOT / manifest_path
     doc = json.loads(manifest_path.read_text(encoding="utf-8"))

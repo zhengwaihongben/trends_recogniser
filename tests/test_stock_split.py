@@ -74,6 +74,37 @@ def main() -> int:
             raised = True
         check(raised, f"非法設定 raise ValueError: {bad}")
 
+    # extend_split：保留舊 symbol 分組，只加入新 symbol（v3 批次計畫用）
+    base_doc = {
+        "by_symbol": {"600519": "train", "AAPL": "test"},
+        "seed": 20261218,
+        "ratios": [0.70, 0.15, 0.15],
+    }
+    ext = SS.extend_split(base_doc, {"000858": "dev", "COST": "dev", "META": "test"})
+    check(ext["by_symbol"]["600519"] == "train" and ext["by_symbol"]["AAPL"] == "test", "extend 保留舊 split")
+    check(ext["by_symbol"]["000858"] == "dev" and ext["by_symbol"]["COST"] == "dev", "extend 加入新 split")
+    check(ext["train"] == ["600519"], "extend train 清單")
+    check(set(ext["dev"]) == {"000858", "COST"}, "extend dev 清單")
+    check(set(ext["test"]) == {"AAPL", "META"}, "extend test 清單")
+    check(ext["markets"]["A"]["dev"] == ["000858"], "extend A 股市場分組")
+    check(ext["markets"]["US"]["test"] == ["AAPL", "META"], "extend 美股市場分組")
+    check(ext["markets"]["US"]["n_symbols"] == 3, "extend n_symbols")
+    check(ext["seed"] == 20261218 and ext["ratios"] == [0.7, 0.15, 0.15], "extend seed/ratios")
+    check(SS.extend_split(base_doc, {"AAPL": "test"})["by_symbol"] == base_doc["by_symbol"], "extend 同指派幂等")
+    for bad in (
+        lambda: SS.extend_split(base_doc, {"AAPL": "dev"}),
+        lambda: SS.extend_split(base_doc, {"NEW": "holdout"}),
+        lambda: SS.extend_split({}, {"NEW": "train"}),
+        lambda: SS.extend_split({"by_symbol": {"X": "bad"}}, {}),
+    ):
+        raised = False
+        try:
+            bad()
+        except ValueError:
+            raised = True
+        check(raised, "extend 非法指派 raise ValueError")
+    check(ext["by_symbol"] == base_doc["by_symbol"] | {"000858": "dev", "COST": "dev", "META": "test"}, "extend 不改動輸入")
+
     # manifest：mock 檔目錄
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -126,6 +157,23 @@ def main() -> int:
             # 再讀不 force：沿用凍結 by_symbol
             doc_again = SS.build_manifest(mcfg)
             check(doc_again["by_symbol"] == doc["by_symbol"], "不 force 沿用凍結 split")
+            # 新版本：freeze_file 不存在時沿用 base_file 的凍結 by_symbol
+            base_path = tmp / "base_v1.json"
+            SS.write_manifest(doc, base_path)
+            mcfg2 = {
+                "data": {"raw_dir": str(raw_dir), "label_dir": str(lab)},
+                "stock_split": {
+                    "seed": 20261218, "ratios": [0.70, 0.15, 0.15], "stratify_by": "market",
+                    "version": "stock_split_v2",
+                    "base_file": str(base_path),
+                    "freeze_file": str(tmp / "split_v2.json"),
+                },
+            }
+            doc_v2 = SS.build_manifest(mcfg2)
+            check(doc_v2["by_symbol"] == doc["by_symbol"], "新版本沿用 base_file 凍結分組")
+            check(doc_v2["version"] == "stock_split_v2", "新版本 version 由 config 指定")
+            check(len(doc_v2["windows"]) == len(syms), "新版本刷新窗口列")
+            check(not (tmp / "split_v2.json").exists(), "build_manifest 本身不寫檔")
             # 新符號不在凍結 by_symbol → 拒絕
             new_path = lab / "NEWSYM_20200102_20200302.csv"
             new_path.write_text("fund,start_date,end_date,label,scale,source,note\n", encoding="utf-8")

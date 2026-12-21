@@ -1,37 +1,62 @@
 # 股票走向識別（個股專用模型）詳細開發計劃
 
-- 日期：2026-12-18（最後更新：2026-12-20 06:35）
+- 日期：2026-12-18（最後更新：2026-12-21 03:45）
 - 範圍：**只做個股（A 股 + 美股），不含 ETF、指數、基金**
-- 方向：**方案 A（段級形狀分類器）為核心**；邊界採「段分類器評分 + 邊界頭 + DP 全域拼段 + ±4 日 refine」混合解碼
-- 狀態（2026-12-20）：Phase 0–4 程式與首次評估完成（commit `5320d26`）；93 窗／36 檔（A 18／US 18）、6,408 段、split v1 已凍結；方案 A 混合模型 dev 0.7324／test 0.7249，dense baseline dev 0.7305／test **0.7759** → 方案 A 未達 §7.2 門檻
-- 目前階段：**D2 補標進行中**（剩 39 窗可標，全部屬現有 36 檔；目標 110 窗或全部 132 窗）→ 之後建 split v2（沿用 v1 的 symbol 分組）重跑管線比較
+- 方向：**方案 A（段級形狀分類器）為核心**；邊界採「段分類器評分 + 邊界頭 + DP 全域拼段」混合解碼（v2/v3 關閉 refine）
+- 狀態（2026-12-21）：**v3 完成**；134 窗／48 檔（A 24／US 24）、9,443 段、split v3 已凍結；v3 最終 hybrid（單 seed0、ext12 特徵、zigzag+extrema 候選）dev **0.7713**／test **0.7783**；dense seed0 dev 0.7639／test 0.7777 → test +0.0006，仍未達 +0.02 門檻；方向、段數比、MAE、A/US 均達標；分類器 mixed recall 0.608 未達初步 0.7
+- 目前階段：v3 資料標注、split v3、dense/段分類器重訓、dev-only 調參、最終 test 評估與文件更新完成；最終產物只部署 seed0（`artifacts/stock/`），v3 baseline 3-seed 保留在 `artifacts/stock/v3_baseline_3seed/`；股票版 GUI 已完成（`tools/predict_stock_gui.py`／`predict_stock_gui.bat`）；v3 test 已使用一次
 - 相關現況：統一模型照舊凍結不動（`data/labelled` 206 窗、91 檔、6,851 段），股票專用資料全部走 `data/stock/` 與 `config.stock.toml`
 
 ---
 
-## 目前進度總覽（2026-12-20）
+## 目前進度總覽（2026-12-21）
 
-### 已完成
-- 資料隔離與標注：`data/stock/`、`config.stock.toml`、`annotate_stock.bat`、`sync_stock_data.py`；93 窗／36 檔（A 18／US 18）；`validate_labels.py` 0 error（3,617 提示 warn）
-- split v1（`data/stock/split_v1.json`，symbol-disjoint，seed 20261218）：train 24 檔／64 窗、dev 6 檔／13 窗、test 6 檔／16 窗
-- 股票-only dense baseline 3 seeds（`artifacts/stock/dense_seed{0,1,2}_params.npz`）
-- 段資料集＋HistGBDT 段分類器 3 seeds（`artifacts/stock/segment_clf_seed{0,1,2}.pkl/json`）；dev acc 0.690、macro-F1 0.691、mixed AUC 0.800
-- 混合 DP（`trendseg/segment_decode.py`：候選切點／段分數／方向頭／邊界頭／refine／merge_short）、評估腳本、CLI 預測（`scripts/predict_stock.py`）
-- 測試：新增 7 個 stock/segment 測試檔；全套 37 個測試檔全部通過
-- 文件：`docs/stock_model_results.md`、`docs/stock_*_results.json`；README／README.en 更新；commit `5320d26`
+### 已完成（v3）
+- 資料：`data/stock/labelled` 134 窗／48 檔（A 24／US 24）、9,443 段；`validate_labels.py data\stock\labelled` → 0 error、5,441 warn（皆 short_advice/too_many）
+- split v3（`data/stock/split_v3.json`）：train 28 檔／82 窗（5,751 段）、dev 10 檔／24 窗（1,659 段）、test 10 檔／28 窗（2,033 段），symbol-disjoint、A/US 各 14/5/5 檔
+- 特徵：`[features].names` 新增 12 維 ext12；段資料集 v3（`data/stock/.cache/segment_dataset_v3.npz`；train 32,286／dev 9,214 樣本）
+- dense：單 seed0（`class_weight=[1,1,1.2]`、ext12，dev dir_only F1@5 0.7639）；3-seed baseline 備份在 `artifacts/stock/v3_baseline_3seed/`
+- 段分類器：HistGBDT HP hpA、`class_weight_mult=[1,1,1.6,1]`、T=1.565；dev accuracy 0.666、macro-F1 0.690、mixed AUC 0.788、mixed recall 0.608
+- 混合 DP 最終設定：`boundary_weight=4.0`、`direction_weight=7.0`、`segment_penalty=-7.0`、`merge_short_span=2`、`candidate_top_k=75`、`candidate_quantile=0.85`、`candidate_zigzag_threshold=0.04`、`candidate_extrema_window=5`、class bias (0, −0.3, +0.4)、`refine_band=0`
+- 結果：dev hybrid **0.7713**（dense 0.7639，+0.0074）；test hybrid **0.7783**（dense 0.7777，+0.0006）；方向 0.7848 vs 0.7812、段數比 1.004、MAE 1.213 vs 1.350；A/US 皆未退步 >0.05
+- 文件：`docs/stock_model_results.md`（v3）、`docs/stock_dev_results.json`、`docs/stock_test_results.json`、`docs/stock_segment_results.json`、`docs/stock_dense_final_v3.json`、`docs/stock_batch_v3_plan.md`
+- 備份：v1/v2/v3 baseline 成品與結果分别在 `artifacts/stock/{v1_backup,v2_baseline,v2_final_107,v3_baseline_3seed}/`、`docs/v2_final_107/`、`docs/v3_baseline_3seed/`
 
-### 首次評估結果（v1 資料，dev 選參，test 只評一次）
+### 已完成（v2）
+- 資料隔離與標注：`data/stock/`、`config.stock.toml`、`annotate_stock.bat`、`sync_stock_data.py`；**107 窗／36 檔（A 18／US 18）、7,408 段**；`validate_labels.py` 0 error（4,197 提示 warn）
+- split v2（`data/stock/split_v2.json`，沿用 v1 的 36 檔 symbol 分組，symbol-disjoint）：train 24 檔／74 窗、dev 6 檔／15 窗、test 6 檔／18 窗
+- 股票-only dense baseline 3 seeds 重訓（`artifacts/stock/dense_seed{0,1,2}_params.npz`；`docs/stock_dense_baseline.json`）
+- 段資料集 v2（`data/stock/.cache/segment_dataset_v2.npz`；train 28,762／dev 5,578 樣本）＋ HistGBDT 段分類器 3 seeds，`class_weight_mult=[1,1,1.6,1]`、HP hpA_deep（`max_iter=450, learning_rate=0.045, min_samples_leaf=25, l2_regularization=2.0`）、溫度 T=1.643；dev acc 0.674、macro-F1 0.688、mixed AUC 0.797、mixed recall 0.628（`artifacts/stock/segment_clf_seed{0,1,2}.pkl/json`）
+- 混合 DP（`trendseg/segment_decode.py`：候選切點／段分數＋`class_bias`／方向頭／邊界頭／merge_short）、評估腳本、CLI 預測（`scripts/predict_stock.py`）、股票版 GUI（`tools/predict_stock_gui.py`／`predict_stock_gui.bat`，NAV／log(NAV) 切換，`--selftest` 43 checks）；v2 關閉 refine、`direction_weight=2.0`、`boundary_weight=4.0`、`segment_penalty=-4.0`、`merge_short_span=3`、`candidate_top_k=50`、`candidate_quantile=0.85`、bias (up/down/range) = (0, −0.3, +0.4)
+- 測試：新增 8 個 stock/segment/GUI 測試檔（v2 另加 class weight／bias 測試）；全套 38 個測試檔全部通過
+- 文件：`docs/stock_model_results.md`（v2）、`docs/stock_*_results.json`（含 v1/v2 版本副本）、README／README.en 更新
+
+### v1 首次評估（歷史，93 窗）
 | split | dense baseline（dir_only）F1@5 | 方案 A hybrid F1@5 | hybrid 方向／段數比／MAE |
 |---|---:|---:|---|
 | dev（13 窗） | 0.7305 | **0.7324** | 0.7420／0.923／1.140 |
 | test（16 窗） | **0.7759** | 0.7249 | 0.7270／0.841／1.188 |
 
-→ 方案 A 未達門檻（test 比 dense baseline 低 0.051；方向一致率較低、段數比 0.841 未進 0.85–1.15）。
+### v2 評估結果（107 窗，dev 選參；test 評估兩次，第二次為 hpA 診斷）
+| split | dense baseline（dir_only）F1@5 | hybrid baseline F1@5 | hybrid hpA 最終 F1@5 | hpA 方向／段數比／MAE |
+|---|---:|---:|---:|---|
+| dev（15 窗） | 0.7529 | 0.7729 | **0.7757** | 0.7520／1.011／1.066 |
+| test（18 窗） | 0.7780 | 0.7789（第一次） | 0.7768（第二次診斷） | 0.7785／0.947／1.130 |
+
+→ dev hpA 達 +0.0228（baseline +0.0200）；test 第一次 +0.0009、第二次 hpA −0.0012（**未達** ≥baseline+0.02）。hpA 其餘端到端門檻（F1@5 ≥0.65、方向一致率 ≥baseline、段數比 0.85–1.15、A/US 市場、MAE）達標；分類器 mixed recall 0.628 未達初步 0.7。test 已二次使用，第二次僅為產物一致性診斷。
+
+### v3 評估結果（134 窗，dev 選參；test 評估一次）
+| split | dense seed0（dir_only）F1@5 | hybrid F1@5 | hybrid 方向／段數比／MAE |
+|---|---:|---:|---|
+| dev（24 窗） | 0.7639 | **0.7713** | 0.7570／1.052／1.194 |
+| test（28 窗） | 0.7777 | **0.7783** | 0.7848／1.004／1.213 |
+
+→ dev +0.0074；test +0.0006（**未達** ≥baseline+0.02）。F1@5 ≥0.65、方向一致、A/US 市場（A −0.0020／US +0.0029）、段數比 0.85–1.15、MAE 1.213 < 1.350 均達標；分類器 mixed recall 0.608 未達初步 0.7。v3 test 已使用一次。
 
 ### 目前資料與下一步
-- 已標 93 窗／36 檔；未標 `data/stock/non_labelled` 39 窗（train 26／dev 6／test 7，全部屬於現有 36 檔；無新符號）
-- 下一步（使用者選方案 3）：繼續補標至 **110 窗**（再 17 窗，優先 dev／test 符號）或全部 39 窗（合計 132 窗）→ 重建 split v2（**保留 v1 的 36 檔 train/dev/test 分組**，新窗按 symbol 歸入原 split，test 新窗只作最終評估）→ 重新 validate、建段資料集、重訓 dense／hybrid、dev 調參、test 最後評估一次 → 與本次結果比較
-- 未做：股票預測 GUI（目前只有 CLI `scripts/predict_stock.py`）、`predict_stock.bat`／`train_stock.bat`（可選）
+- 已標 **134 窗／48 檔**（A 24／US 24）、**9,443 段**、96,979 交易日；`data/stock/non_labelled` 尚餘 22 個原始檔（皆為既有符號的未標窗口，非本次 v3 新批）
+- v3 完成：split v3、validate（0 error／5,441 warn）、ext12 特徵、段資料集 v3、dense seed0（ext12、range weight 1.2）、段分類器（hpA、`class_weight_mult=[1,1,1.6,1]`）、dev-only 調參（zigzag/extrema 候選＋dw7/pen-7/merge2/topk75）、最終 test 一次、文件與備份；v3 test 已使用一次，後續改進須另立 split v4 或補新資料。
+- 股票版 GUI 已完成並載入最終單 seed0（`tools/predict_stock_gui.py`／`predict_stock_gui.bat`，`--selftest` 43 checks）；v3 baseline 3-seed 備份在 `artifacts/stock/v3_baseline_3seed/`、`docs/v3_baseline_3seed/`。
 
 ---
 
@@ -51,7 +76,7 @@
 
 ---
 
-## 1. 背景與目前資料狀態（2026-12-20 統計）
+## 1. 背景與目前資料狀態（2026-12-21 v3 統計）
 
 ### 1.1 已建好的隔離基礎
 
@@ -64,18 +89,18 @@
 | 既有工具設定 | `labeling_spec.md`、`config.toml` 的 `[scale.main]`/`[labeling]` 已同步複製到 `config.stock.toml` |
 | 統一模型 | 不動 `config.toml`、`data/labelled`、`artifacts/` 的既有檔案 |
 
-### 1.2 資料量（2026-12-20 統計）
+### 1.2 資料量（2026-12-21 統計）
 
 | 資料集 | 窗口 | 股票檔數 | 段數 | 備註 |
 |---|---:|---:|---:|---|
-| `data/stock/labelled`（已標記） | **93** | **36**（A 股 18／美股 18） | **6,408** | up 1,869／down 1,724／range 2,815 |
-| `data/stock/non_labelled`（未標原始） | 39 | 22（全部為已標符號；無新符號） | — | 分屬 train 26／dev 6／test 7 窗 |
-| 全部股票（合計） | 132 | 36（A 18／美股 18） | — | 已標 93/132 窗、符號 36/36 |
+| `data/stock/labelled`（已標記） | **134** | **48**（A 股 24／美股 24） | **9,443** | up 2,717／down 2,456／range 4,270 |
+| `data/stock/non_labelled`（未標原始） | 22 | 皆為既有符號 | — | 非 v3 新增批次；v3 的 24 個新窗已全數標完 |
+| 全部股票（合計） | 156 | 已標 48 檔 | — | 已標 134/156 窗 |
 
-- 已標窗口：每窗 25–108 段（中位 71）、504–756 交易日（中位 731，合計 66,998 日）。
-- 標注來源：human_edited 6,225、human 167、model 13、model_ok 3。
-- 原先計劃的 12 檔新 A 股（600030、600036、600309、600585、600887、600900、601166、601318、601398、601857、601888、601988）已全部標注；36 檔符號全部至少 2 窗（2–5 窗）。
-- 未標 39 窗：dev 符號剩 6 窗（600309×2、CRM×2、UNH×2）、test 符號剩 7 窗（601318×2、AAPL×1、AMZN×2、PG×2）、train 剩 26 窗。
+- 已標窗口：9,443 段、96,979 交易日；validate 0 error、5,441 warn（皆 short_advice／too_many）。
+- 標注來源：human_edited 8,692、human 735、model 13、model_ok 3。
+- 48 檔符號全部至少 2 窗（2–5 窗）。
+- split v3（`data/stock/split_v3.json`）：train 28 檔／82 窗（5,751 段）、dev 10 檔／24 窗（1,659 段）、test 10 檔／28 窗（2,033 段）；新 12 檔（A 6／US 6）每 split 2A＋2US；v2 的 107 窗結果保留在 `docs/v2_final_107/`。
 
 ### 1.3 現有可重用資產（統一模型，不污染前提下）
 
@@ -97,6 +122,11 @@
 | 股票第一階段目標（D1） | **已達成**：實際 93 窗／36 檔（A 18／US 18），超過原目標 68 窗（符號數 36 為實際抓取清單） | 已建 split v1 |
 | 股票-only dense baseline（v1） | dev F1@5 0.7305／test **0.7759** | dir_only、3 seeds 集合 |
 | 方案 A hybrid（v1） | dev 0.7324／test **0.7249**、MAE 1.188、段數比 0.841 | 未達 §7.2 門檻 |
+| 股票-only dense baseline（v2） | dev F1@5 0.7529／test **0.7780** | dir_only、3 seeds 集合 |
+| 方案 A hybrid（v2 baseline，107 窗） | dev **0.7729**／test **0.7789**（第一次）、MAE 1.128、段數比 0.944 | dev +0.02 達標；test +0.0009 未達 +0.02 |
+| 方案 A hybrid（v2 最終 hpA_deep） | dev **0.7757**／test **0.7768**（第二次診斷）、MAE 1.130、段數比 0.947 | dev +0.0228；test −0.0012 未達；其餘門檻達標 |
+| 股票-only dense seed0（v3，ext12、range weight 1.2） | dev F1@5 0.7639／test **0.7777** | 最終部署單 seed0（3-seed 較差） |
+| 方案 A hybrid（v3 最終） | dev **0.7713**／test **0.7783**（一次）、MAE 1.213、段數比 1.004 | dev +0.0074；test +0.0006 未達 +0.02；其餘門檻達標 |
 
 > 注意：以上數字多數不是同一 split、同一 tolerance 口徑；新計劃會建獨立 stock split 後重新計算 baseline，舊數字只作 sanity check。
 
@@ -126,7 +156,7 @@
 ### 2.3 成功定義（Definition of Done）
 
 - [ ] `data/stock/` 的 GT 通過 `validate_labels.py` 0 error；股票 split 記錄在檔且可重現（symbol-disjoint）。
-- [ ] 段級分類器、邊界頭、混合 DP 解碼器均有單元測試與端到端 smoke test；全套 `run_tests.bat` 通過。
+- [x] 段級分類器、邊界頭、混合 DP 解碼器均有單元測試與端到端 smoke test；全套 `run_tests.bat` 通過。
 - [ ] 三個模型成品存於 `artifacts/stock/`，含 metadata（seed、設定 hash、manifest hash、特徵版本）。
 - [ ] 在 test 上報告完整指標（F1@0/1/2/5、MAE、段數比、逐日一致、A/US 分組、逐符號），達 §7 驗收門檻。
 - [ ] 獨立預測入口可用（載入 `artifacts/stock/`，不讀統一模型）。
@@ -160,7 +190,7 @@ NAV(log) 序列（T 交易日）
 - **邊界頭**：回答「哪裡像轉折點」；
 - **DP**：在候選區間 + 邊界證據 + 先驗之間做全域取捨，保證分段合法。
 
-### 3.2 資料切分（股票專用 split v1）
+### 3.2 資料切分（股票專用 split v3；2026-12-21 已凍結，v2 為前版）
 
 - 新設定（放 `config.stock.toml`，不要重用主 config 的 `split.mode="md5"` 行為）：
 
@@ -170,7 +200,8 @@ mode = "symbol"
 seed = 20261218
 ratios = [0.70, 0.15, 0.15]   # train/dev/test（按符號數）
 stratify_by = "market"        # A 股／美股各自按比例分；確保兩邊都有 dev/test
-freeze_file = "data/stock/split_v1.json"
+base_file = "data/stock/split_v2.json"     # 舊 36 檔沿用 v2 的 symbol 分組
+freeze_file = "data/stock/split_v3.json"   # v3 實際使用（48 檔、134 窗）
 ```
 
 - 規則：
@@ -297,8 +328,8 @@ Score = Σ_i [ log p_clf(c_i | s_i, e_i) + α · log p_len(L_i | c_i) − β_seg
 |---|---|---|---|
 | D0（已完成） | 隔離 `data/stock/` + `config.stock.toml` + 標注入口 | 已建立；目前 93 窗／36 檔（A 18／US 18） | 不動統一資料 |
 | **D1（已完成）** | 原目標 68 窗／37 檔（12 檔新 A 股各 1 窗） | 12 檔新 A 股全部完成；實際 93 窗／36 檔、6,408 段；已凍結 split v1 並完成首次評估（commit `5320d26`） | 實際符號 36 檔（A 18／US 18） |
-| **D2（進行中）** | **90–110 窗／30–37 檔** | 已達 93 窗／36 檔；剩 39 窗未標（train 26／dev 6／test 7，全屬現有符號）。目標再標至 110 窗或全標完（132 窗） | 新窗按 symbol 歸入 v1 原 split；test 新窗只作最終評估；重建 split v2（不改 36 檔分組） |
-| D3（可選） | 更多 A 股窗口／若 dev 顯示特定股市泛化差 | 視 D2 誤差分析再決定 | 不盲目增加同質窗口 |
+| **D2（已完成，2026-12-20）** | **90–110 窗／30–37 檔** | 已達 **107 窗／36 檔**、7,408 段（使用者宣告標完）；尚餘 25 窗未標（train 16／dev 4／test 5，全屬現有符號） | split v2 已建（沿用 v1 的 36 檔分組）；v2 全流程與 A/B 改進完成（test 第一次 0.7789、hpA 第二次診斷 0.7768） |
+| **D3（已完成，2026-12-21）** | 新符號＋新時期，擴大 test 代表性 | 新增 12 檔（A 6／US 6）＋24 新窗，另補標 3 個舊符號窗口；總計 **134 窗／48 檔、9,443 段**；split v3 已凍結並完成 v3 全流程（test 一次 **0.7783**） | 尚餘非 v3 批的 22 個未標原始檔 |
 
 ### 4.2 標注規範（不變）
 
@@ -332,7 +363,7 @@ Score = Σ_i [ log p_clf(c_i | s_i, e_i) + α · log p_len(L_i | c_i) − β_seg
 | 邊界頭 | `scripts/train_stock_dense.py`（或擴充 `run_stage2.py` 的 config 選項，保持統一預設不變） | 股票-only dense CNN + 邊界頭 3 seeds |
 | 解碼 | `trendseg/segment_decode.py` | 混合 DP（段分類分數 + 邊界分數 + 長度/段數先驗）+ refine |
 | 評估 | `scripts/eval_stock_model.py`（重用 `trendseg/eval.py` 指標） | 分容忍度、分市場、逐符號、逐 seed/ensemble、ablations 輸出 JSON/MD |
-| 預測 | `scripts/predict_stock.py`（已做 CLI）；`predict_stock.bat`／GUI 未做 | 載入 `artifacts/stock/` 推論；不依賴統一模型 |
+| 預測 | `scripts/predict_stock.py`（CLI）；`tools/predict_stock_gui.py`／`predict_stock_gui.bat`（GUI，已做） | 載入 `artifacts/stock/` 推論；不依賴統一模型 |
 | 訓練入口 | `train_stock.bat`（可選） | 包裝上述訓練流程 |
 | 產物 | `artifacts/stock/`（新目錄） | dense/boundary params、segment classifier、metadata、版本 |
 | 測試 | `tests/test_stock_split.py`、`test_segment_dataset.py`、`test_segment_features.py`、`test_segment_model.py`、`test_segment_decode.py`、`test_stock_eval.py` | 單元測試 + 小型合成資料端到端 |
@@ -346,7 +377,7 @@ mode = "symbol"
 seed = 20261218
 ratios = [0.70, 0.15, 0.15]
 stratify_by = "market"
-freeze_file = "data/stock/split_v1.json"
+freeze_file = "data/stock/split_v3.json"   # v3 實際使用；v2 為歷史檔案
 
 [segment_model]
 n_path_points = 32
@@ -376,8 +407,8 @@ $env:TRENDSEG_CONFIG = "config.stock.toml"
 # 品質檢查（唯讀）
 python -X utf8 scripts/validate_labels.py --all
 
-# 建立 v1 split + manifest
-python -X utf8 scripts/build_stock_manifest.py --seed 20261218 --out data/stock/split_v1.json
+# 建立 v2 split + manifest（沿用 v1 的 symbol 分組；v1 為歷史檔案）
+python -X utf8 scripts/build_stock_manifest.py --seed 20261218 --out data/stock/split_v2.json
 
 # 股票-only dense + 邊界頭 baseline（3 seeds，示意 CLI，實際以新 script 為準）
 python -X utf8 scripts/train_stock_dense.py --seed 0 --model-out artifacts/stock/dense_seed0_params.npz --i-know-this-trains
@@ -385,13 +416,13 @@ python -X utf8 scripts/train_stock_dense.py --seed 1 --model-out artifacts/stock
 python -X utf8 scripts/train_stock_dense.py --seed 2 --model-out artifacts/stock/dense_seed2_params.npz --i-know-this-trains
 
 # 段級分類器（3 seeds）
-python -X utf8 scripts/build_segment_dataset.py --manifest data/stock/split_v1.json
+python -X utf8 scripts/build_segment_dataset.py --manifest data/stock/split_v2.json
 python -X utf8 scripts/train_stock_segment.py --seed 0 --out artifacts/stock/segment_clf_seed0
 # ... seed 1, 2
 
 # 混合解碼 / 評估（dev 調參、test 最後一次）
-python -X utf8 scripts/eval_stock_model.py --split dev --manifest data/stock/split_v1.json --out docs/stock_dev_results.json
-python -X utf8 scripts/eval_stock_model.py --split test --manifest data/stock/split_v1.json --out docs/stock_test_results.json
+python -X utf8 scripts/eval_stock_model.py --split dev --manifest data/stock/split_v2.json --out docs/stock_dev_results.json
+python -X utf8 scripts/eval_stock_model.py --split test --manifest data/stock/split_v2.json --out docs/stock_test_results.json
 
 # 測試
 run_tests.bat
@@ -402,7 +433,7 @@ run_tests.bat
 ## 6. 訓練與實驗流程
 
 ### Phase 0：環境/資料檢查（已完成 2026-12-20）
-- 確認 `config.stock.toml` 的 `[data]` 全部指 `data/stock/`；`TRENDSEG_CONFIG` 生效；`data/stock/labelled` 93 窗（截至 2026-12-20）。
+- 確認 `config.stock.toml` 的 `[data]` 全部指 `data/stock/`；`TRENDSEG_CONFIG` 生效；`data/stock/labelled` 107 窗（截至 2026-12-20）。
 - 跑 `validate_labels.py`（stock config）0 error。
 - 建立/確認 `artifacts/stock/`、`data/stock/.cache/`。
 
@@ -440,12 +471,12 @@ run_tests.bat
 4. 只在 dev 選定一組配置；**test 最後評估一次**，寫 `docs/stock_test_results.json`。
 - **結果**：dev 選參 boundary_weight=1.0、class_score_scale=length、length_prior_weight=0、segment_penalty=-4.0、direction_weight=0.5、merge_short_span=2、candidate_top_k=100；dev F1@5 0.7324、test F1@5 0.7249（dense baseline 0.7759；未達門檻）。dev 掃描紀錄見 §9.3／`docs/stock_model_results.md`。
 
-### Phase 4：穩健化與獨立入口（部分完成：CLI 已完成；GUI/BAT 未做）
+### Phase 4：穩健化與獨立入口（CLI 與股票版 GUI 已完成）
 - 3 seeds 全流程重現（固定 seed、記錄 manifest/config hash）。
 - 寫 `scripts/predict_stock.py` / `predict_stock.bat`：輸入股票代碼+日期或 CSV，載入 `artifacts/stock/`，輸出分段（txt/json/csv）與圖（可重用現有 predict GUI 繪圖元件，但參數/模型獨立）。
 - 如使用者要求圖形介面：新增股票版預測窗（不覆蓋統一 `predict_gui.py` 的預設）；可先做 CLI。
 - README 與 docs 更新；git 保持清晰 commit。
-- **進度**：`scripts/predict_stock.py` CLI 已完成並 smoke test（本地 CSV）；README／README.en、`docs/stock_model_results.md` 已更新；commit `5320d26`。股票版 GUI 與 `predict_stock.bat` 尚未做。
+- **進度**：`scripts/predict_stock.py` CLI 已完成並 smoke test（本地 CSV）；股票版 GUI `tools/predict_stock_gui.py`／`predict_stock_gui.bat` 已完成，`--selftest` 43 checks、`tests/test_predict_stock_logic.py` 8 checks；README／README.en、`docs/stock_model_results.md` 已更新。`train_stock.bat` 仍未做（可選）。
 
 ---
 
@@ -478,7 +509,9 @@ run_tests.bat
   - 段數比落在 0.85–1.15（或明顯比 baseline 更接近 1）；
   - 段級分類器 + DP 的錯誤分析顯示主要錯誤可解釋（邊界 ±1–2 日、range/trend 混淆、少數符號等）。
 - **流程門檻**：全套測試通過、無修改統一模型成品/資料、無 test 調參、成品 metadata 完整。
-- **2026-12-20 首次評估結果**：test F1@5 hybrid 0.7249 vs dense baseline 0.7759（未達 +0.02 門檻）；test F1@5 0.7249 ≥ 0.65（達）；方向一致 0.7270 < baseline 0.7700（未達）；段數比 0.841（未進 0.85–1.15）。完整結果見 `docs/stock_model_results.md`。
+- **2026-12-20 首次評估結果（v1，93 窗）**：test F1@5 hybrid 0.7249 vs dense baseline 0.7759（未達 +0.02 門檻）；test F1@5 0.7249 ≥ 0.65（達）；方向一致 0.7270 < baseline 0.7700（未達）；段數比 0.841（未進 0.85–1.15）。完整結果見 `docs/stock_model_results.md`。
+- **2026-12-20 v2 評估結果（107 窗）**：baseline hybrid 第一次 test F1@5 **0.7789** vs dense **0.7780**（+0.0009，未達 +0.02）；A/B 後最終 hpA 第二次 test 診斷 **0.7768**（−0.0012，未達 +0.02；hpA dev 0.7757）。hpA ≥0.65（達）；方向一致 0.7785 ≥ baseline 0.7674（達）；A/US 市場 F1 差異 −0.0069／+0.0120（皆未退步 >0.05）；段數比 0.947（達）；MAE 1.130 < baseline 1.324（達）；分類器 mixed recall 0.628（未達初步 0.7）、ECE 0.1095→0.0232 達標。test 已二次使用。完整結果見 `docs/stock_model_results.md`。
+- **2026-12-21 v3 評估結果（134 窗）**：test F1@5 hybrid **0.7783** vs dense seed0 **0.7777**（+0.0006，未達 +0.02）；dev 0.7713 vs 0.7639（+0.0074）。F1@5 ≥0.65 達；方向 0.7848 vs 0.7812 達；A/US 市場 hybrid/dense：A 0.7573/0.7593（−0.0020）、US 0.7964/0.7935（+0.0029），皆未退步 >0.05；段數比 1.004 達；MAE 1.213 vs 1.350 達；分類器 mixed recall 0.608 未達初步 0.7、ECE 0.1043→0.0264 達標。v3 test 只評估一次。完整結果見 `docs/stock_model_results.md`。
 
 ---
 
@@ -499,7 +532,9 @@ run_tests.bat
 
 > 標注與模型開發可並行：D1 完成後先凍結 split v1 跑 baseline/POC；D2 新增窗口只加入對應 split（切勿讓人工依模型結果挑窗）。
 
-**2026-12-20 進度**：里程碑 0–7、9 已完成（隔離、split v1、dense baseline、段分類器、混合 DP、dev 調參、test 評估、CLI／文件／commit `5320d26`）；里程碑 1（D1 補標）已達成並超過（93 窗／36 檔）；**里程碑 8（D2 補標）進行中**：剩 39 窗，目標 110 窗（或全標 132 窗），完成後重建 split v2（保留 v1 symbol 分組）並重跑 2–7。
+**2026-12-20 進度**：里程碑 0–7、9 已完成，v2 重跑與 A/B 改進亦完成（隔離、split v1→v2、dense baseline、段分類器、混合 DP、dev 調參、hpA_deep、test 診斷、CLI／文件）；里程碑 1（D1）93 窗達標；**里程碑 8（D2）已完成**：使用者宣告標完 107 窗（尚餘 25 窗未標），split v2 已建（保留 v1 symbol 分組）並重跑 2–7；v2 baseline test F1@5 hybrid 0.7789 vs dense 0.7780（+0.0009），hpA test 診斷 0.7768（−0.0012），皆未達 +0.02，其餘端到端門檻達標。
+
+**2026-12-21 進度**：v3 已完成（134 窗／48 檔、split v3、ext12 特徵、dense seed0＋range weight 1.2、段分類器 hpA/1.6、dev-only 調參、test 一次、文件更新）；test F1@5 hybrid **0.7783** vs dense seed0 **0.7777**（+0.0006，未達 +0.02），dev 0.7713 vs 0.7639。
 
 ---
 
@@ -523,21 +558,43 @@ run_tests.bat
 ### 9.2 端到端 smoke test
 
 - 合成小資料（2–3 個符號、短窗口）走完：split → dataset → 段模型 → dense → DP → eval，確認無錯誤且輸出格式正確。
-- 已用 93 窗資料跑完真實流程（Phase 1–4，見 §9.3），未凍結參數以外的最終決策待 D2 後重跑。
+- 已用 134 窗（split v3）跑完最終真實流程（Phase 1–4，見 §9.3）；v1／v2 歷史結果與 v3 結果並列。
 
 ---
 
 ## 9.3 執行結果（2026-12-20）
 
+**v1（93 窗，歷史）**
 - 資料：93 窗／36 檔、6,408 段、66,998 交易日；validate 0 error。
 - split v1（`data/stock/split_v1.json`）：train 24 檔／64 窗、dev 6 檔／13 窗、test 6 檔／16 窗。
 - dense baseline（3 seeds，dir_only）：dev F1@5 0.7305、test **0.7759**（macro 0.7734、方向 0.770、段數比 1.065、MAE 1.318）。
 - 方案 A hybrid（3 seeds 集合，dev 選參）：dev F1@5 **0.7324**、test **0.7249**（macro 0.7260、方向 0.727、段數比 0.841、MAE 1.188）。
 - 門檻檢核：test 未達「≥ baseline+0.02」、方向一致率低於 baseline、段數比 0.841 未進 0.85–1.15；方案 A 未證明優於 dense baseline。
 - 分段分類器（HistGBDT seed 0–2）：dev acc 0.690、macro-F1 0.691、mixed AUC 0.800（溫度校準 T=1.532）。
+
+**v2（107 窗，2026-12-20 完成）**
+- 資料：107 窗／36 檔、7,408 段、77,146 交易日；validate 0 error、4,197 warn。
+- split v2（`data/stock/split_v2.json`，保留 v1 symbol 分組）：train 24 檔／74 窗、dev 6 檔／15 窗、test 6 檔／18 窗。
+- dense baseline（3 seeds，dir_only，重訓）：dev F1@5 0.7529、test **0.7780**（macro 0.7741、方向 0.7674、段數比 1.085、MAE 1.324）。
+- 方案 A hybrid（baseline，3 seeds 集合，dev 選參）：dev F1@5 **0.7729**、第一次 test **0.7789**（macro 0.7764、方向 0.7762、段數比 0.944、MAE 1.128）。
+- 方案 A hybrid（最終 hpA_deep）：dev F1@5 **0.7757**、第二次 test 診斷 **0.7768**（macro 0.7747、方向 0.7785、段數比 0.947、MAE 1.130）。
+- 門檻檢核：hpA dev 達 +0.0228；test 第一次 +0.0009、第二次 −0.0012 未達「≥ baseline+0.02」；F1@5 ≥0.65、方向、段數比、A/US 市場、MAE 皆達標；分類器 mixed recall 0.628 未達初步 0.7。dev 調參（含 A/B：融合、候選聯集、段數 prior、66 維特徵、正規化路徑、hard-negative、集成、其他 HP）只有 hpA_deep 勝出（dev 0.7757），第二次 test 診斷未見泛化；test 已二次使用。
+- 分段分類器（HistGBDT hpA_deep，`class_weight_mult=[1,1,1.6,1]`）：dev acc 0.674、macro-F1 0.688、mixed AUC 0.797、mixed recall 0.628、ECE 0.1095→0.0232（T=1.643）。
 - 檔案：`config.stock.toml`、`trendseg/stock_common.py`、`stock_split.py`、`stock_eval.py`、`segment_features.py`、`segment_dataset.py`、`segment_model.py`、`segment_decode.py`、`scripts/build_stock_manifest.py`、`build_segment_dataset.py`、`train_stock_dense.py`、`train_stock_segment.py`、`eval_stock_model.py`、`predict_stock.py`、`tests/test_segment_*.py`、`tests/test_stock_*.py`、`artifacts/stock/`、`docs/stock_*_results.json`、`docs/stock_dense_baseline.json`、`docs/stock_model_results.md`。
-- 未做：股票版圖形預測 GUI；方案 A 超參進一步改進；split v2（待使用者補標完成）。
-- 後續（2026-12-20）：使用者選方案 3，繼續補標 D2（剩 39 窗；再 17 窗達 110 窗）→ 重建 split v2（保留 v1 的 36 檔 symbol 分組）→ 重跑 validate／段資料集／訓練／評估並比較。
+- 已完成：股票版圖形預測 GUI（`tools/predict_stock_gui.py`／`predict_stock_gui.bat`）；未做：v3 重跑（test 已二次使用，需待新資料／另立 split v3）、剩餘 25 窗補標。
+
+**v3（134 窗，2026-12-21 完成）**
+- 資料：134 窗／48 檔（A 24／US 24）、9,443 段、96,979 交易日；validate 0 error、5,441 warn。
+- split v3（`data/stock/split_v3.json`）：train 28 檔／82 窗（5,751 段）、dev 10 檔／24 窗（1,659 段）、test 10 檔／28 窗（2,033 段）。
+- 特徵：`[features].names` 新增 12 維 ext12；dense 輸入 8→12 維，舊 8 維模型仍可載入前綴。
+- dense seed0（dir_only、ext12、`class_weight=[1,1,1.2]`）：dev F1@5 **0.7639**、test **0.7777**（macro 0.7761、方向 0.7812、段數比 0.991、MAE 1.350）；3-seed ensemble dev 0.7576 較差，未採用。
+- 方案 A hybrid（dense seed0＋分類器 seed0＋zigzag/extrema 候選解碼）：dev F1@5 **0.7713**（macro 0.7705、方向 0.7570、段數比 1.052、MAE 1.194）；第一次、也是唯一一次 v3 test **0.7783**（macro 0.7769、方向 0.7848、段數比 1.004、MAE 1.213）。
+- 門檻檢核：dev +0.0074；test +0.0006 未達「≥ dense+0.02」；F1@5 ≥0.65、方向、段數比、A/US 市場、MAE 皆達標；分類器 mixed recall 0.608 未達初步 0.7。test 已使用一次，後續改進須另立 split v4。
+- 解碼設定：`boundary_weight=4.0`、`direction_weight=7.0`、`segment_penalty=-7.0`、`merge_short_span=2`、`candidate_top_k=75`、`candidate_quantile=0.85`、`candidate_zigzag_threshold=0.04`、`candidate_extrema_window=5`、class bias (0, −0.3, +0.4)、`refine_band=0`。
+- 段分類器（HistGBDT HP hpA、`class_weight_mult=[1,1,1.6,1]`）：dev acc 0.666、macro-F1 0.690、mixed AUC 0.788、mixed recall 0.608、ECE 0.1043→0.0264（T=1.565）。
+- 產物：`artifacts/stock/` 僅 seed0；baseline 3-seed 備份在 `artifacts/stock/v3_baseline_3seed/`；結果 JSON 在 `docs/stock_dev_results.json`、`docs/stock_test_results.json`、`docs/stock_segment_results.json`、`docs/stock_dense_final_v3.json`；版本副本 `docs/stock_*_v3.json`；v3 baseline 在 `docs/v3_baseline_3seed/`。
+- 文件：`docs/stock_model_results.md`（v3 完整報告）、`docs/stock_batch_v3_plan.md`、README／README.en.md、本計劃更新。
+- 未採用（dev 無改善或較差）：3-seed dense ensemble、class range weight 1.4/1.5、classifier weight 1.4/1.8、class bias／boundary 組合、boundary skip/extra bonus、dense 多模型 blend、ext2 20 維特徵、relabel 後段分類器。
 
 ## 10. 風險與對策
 
@@ -593,9 +650,11 @@ run_tests.bat
 ### 12.3 快速檢查清單（開始開發前）
 
 - [x] `config.stock.toml` 的 `[data]` 路徑正確；`TRENDSEG_CONFIG` 已設定。
-- [x] `data/stock/labelled` 驗證 0 error；目前 93 窗／36 檔。
-- [x] 12 檔新 A 股已補完；split v1 已建立並凍結（`data/stock/split_v1.json`）。
-- [x] `artifacts/stock/` 為新目錄，不覆蓋統一模型（dense_seed*、segment_clf_seed*）。
-- [x] 新增測試／評估腳本，不影響既有 `run_tests.bat`（全套 37 檔通過）。
-- [ ] 繼續補標 D2（39 窗未標；建議至 110 窗或全部）→ 重建 split v2 並重跑管線。
-- [ ] 股票版 GUI／`predict_stock.bat`（可選）。
+- [x] `data/stock/labelled` 驗證 0 error；目前 134 窗／48 檔。
+- [x] 12 檔新 A 股已補完；split v1／v2 保留，split v3 已凍結（`data/stock/split_v3.json`；48 檔、134 窗）。
+- [x] `artifacts/stock/` 為新目錄，不覆蓋統一模型；最終只保留 seed0，v3 baseline 備份在 `artifacts/stock/v3_baseline_3seed/`。
+- [x] 新增測試／評估腳本，不影響既有 `run_tests.bat`（全套 38 檔；v3 收尾再驗）。
+- [x] v3（2026-12-21）：134 窗／48 檔已標並 validate；split v3 凍結、ext12 特徵、dense seed0、段分類器、dev-only 調參、最終 test 一次（0.7783 vs dense 0.7777）、文件與備份完成。
+- [x] 股票版 GUI／`predict_stock_gui.bat`（`--selftest` 43 checks；`tests/test_predict_stock_logic.py` 8 checks）
+- [x] v3 前置批（2026-12-20）：新增 12 檔新個股＋24 個新窗口（含 2005–2007／上市早期＋2023–2025）已抓到 `data/stock/non_labelled/`；預分配 `split_v3_plan.json` 待標；`extend_split` 與 `prepare_stock_batch.py` 完成，`tests/test_stock_split.py` 70 checks 通過。
+- [ ] 尚餘 22 個既有符號未標原始檔；若要再擴大資料／評估，需另立 split v4（v3 test 已使用，不可重複選參）。

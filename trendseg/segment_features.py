@@ -177,3 +177,81 @@ def intervals_matrix(log_nav, intervals, cfg: dict | None = None) -> np.ndarray:
     if not rows:
         return np.zeros((0, n_features(cfg)), dtype=np.float64)
     return np.vstack(rows).astype(np.float64)
+
+
+# 實驗性 dense 上下文特徵（可選；不影響 shape_v1 預設維度）
+DENSE_CONTEXT_DIM = 16
+
+
+def dense_context_features(
+    direction_probs,
+    boundary_norm,
+    pairs,
+    n_days: int,
+) -> np.ndarray:
+    """為候選區間 ``[(s, e), ...]`` 抽 dense 模型摘要特徵。
+
+    ``direction_probs``：(T, 3) 逐日方向機率。
+    ``boundary_norm``：(T-1,) 正規化邊界機率（索引 k 對應切點 k+1）。
+    輸出 16 維：方向 mean/min/mean-log（各 3）、區間內邊界 max/mean/>0.5 比例、
+    左右端點邊界、區間內最大邊界相對位置、dense argmax 轉換率。
+    """
+    T = int(n_days)
+    d = np.clip(np.asarray(direction_probs, dtype=np.float64), 1e-12, 1.0)
+    if d.ndim != 2 or d.shape[0] < T or d.shape[1] < 3:
+        raise ValueError("direction_probs 形狀必須至少 (T, 3)")
+    d = d[:T, :3]
+    b = np.asarray(boundary_norm, dtype=np.float64)
+    if b.ndim != 1 or len(b) < T - 1:
+        raise ValueError("boundary_norm 長度必須至少 T-1")
+    b = b[: T - 1]
+    rows = []
+    for s, e in pairs:
+        s = int(s)
+        e = int(e)
+        seg = d[s:e]
+        if len(seg) == 0:
+            rows.append(np.zeros(DENSE_CONTEXT_DIM, dtype=np.float64))
+            continue
+        mean_p = seg.mean(axis=0)
+        min_p = seg.min(axis=0)
+        mean_log = np.log(seg).mean(axis=0)
+        L = len(seg)
+        if L > 1:
+            interior = b[s : e - 1]
+        else:
+            interior = np.zeros(0, dtype=np.float64)
+        if len(interior):
+            b_max = float(interior.max())
+            b_mean = float(interior.mean())
+            b_frac = float((interior > 0.5).mean())
+            if len(interior) > 1:
+                b_pos = float(int(interior.argmax()) / (len(interior) - 1))
+            else:
+                b_pos = 0.5
+        else:
+            b_max = b_mean = b_frac = 0.0
+            b_pos = 0.5
+        b_left = float(b[s - 1]) if s > 0 else 0.0
+        b_right = float(b[e - 1]) if e < T else 0.0
+        pred = np.argmax(seg, axis=1)
+        trans = float((pred[1:] != pred[:-1]).mean()) if L > 1 else 0.0
+        rows.append(
+            np.concatenate(
+                [
+                    mean_p,
+                    min_p,
+                    mean_log,
+                    np.array([b_max, b_mean, b_frac, b_left, b_right, b_pos, trans]),
+                ]
+            )
+        )
+    if not rows:
+        return np.zeros((0, DENSE_CONTEXT_DIM), dtype=np.float64)
+    out = np.vstack(rows).astype(np.float64)
+    return np.where(np.isfinite(out), out, 0.0)
+
+
+def dense_context_enabled(cfg: dict | None) -> bool:
+    """是否啟用 dense 上下文特徵（``[segment_model].dense_context``）。"""
+    return bool(cfg_get(cfg, "segment_model", "dense_context", default=False))

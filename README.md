@@ -41,7 +41,7 @@ trendseg/                 純計算層（不碰 GUI，網路存取集中在 fetc
   eval.py                 邊界／方向指標（±tol、micro/macro）
   baseline.py             Stage 0 對照與固定切分
   stock_common.py         股票模型共用：config.stock、視窗載入、manifest entries、feature_names 推導
-  stock_split.py          股票專用 symbol-disjoint split（A／US 分層、凍結 v1）
+  stock_split.py          股票專用 symbol-disjoint split（A／US 分層、凍結 v3）
   stock_eval.py           股票評估：dense 預測、hybrid 評估、per-market／per-tol 彙總
   segment_features.py     段級形狀特徵（shape_v1，路徑重採樣＋報酬/斜率/波動/回撤）
   segment_dataset.py      段樣本資料集（正樣本＋mixed 負樣本＋長度/符號分組）
@@ -54,12 +54,15 @@ tools/
   tooltip.py              工具列提示文字
   predict_logic.py        推論 GUI 的純邏輯：CSV 解析、模型推論、摘要（可單元測試）
   predict_gui.py          推論 GUI（tkinter + matplotlib），含 --selftest
+  predict_stock_logic.py  股票 v3 推論純邏輯：dense 邊界／方向＋段分類器＋混合 DP（可單元測試）
+  predict_stock_gui.py    股票 v3 推論 GUI（沿用 predict_gui 操作習慣，載入 artifacts/stock/），含 --selftest
 annotate_gui.py           圖形啟動窗：抓取、抓取並標注、複核可疑段、清單、刪除此窗口
 annotate_gui_logic.py     啟動窗的純邏輯（清單聯集、狀態、刪除搬移）
 annotate.py               舊的命令列問答流程（CLI）
 annotate.bat              雙擊入口（= annotate_gui.py）；annotate_gui.bat 同內容
 annotate_cli.bat          舊 CLI 入口（= annotate.py）
 predict_gui.bat           推論 GUI 雙擊入口（= tools/predict_gui.py）
+predict_stock_gui.bat     股票 v3 推論 GUI 雙擊入口（= tools/predict_stock_gui.py）
 scripts/
   fetch_nav.py            批次抓取淨值（--start/--end/--refresh/--full）
   fetch_index.py          批次抓取指數（騰訊）
@@ -94,7 +97,7 @@ scripts/
   gt_range_wide_plan.py   range 過寬偵測（配 gt_range_relabel.py 重標）
   gt_range_split_plan.py  超大振幅段拆段建議（僅建議）
   stock_ceiling_threeway.py 股票盲標 10 窗三向比較（人工／模型／GT）
-  build_stock_manifest.py 建立股票 split v1＋manifest（`data/stock/split_v1.json`）
+  build_stock_manifest.py 建立股票 split＋manifest（目前 `data/stock/split_v3.json`；`--plan` 可由 split_v3_plan.json 凍結新 split）
   sync_stock_data.py      統一 data/labelled → data/stock/ 同步（股票專用隔離資料）
   build_segment_dataset.py 建立段樣本資料集快取
   train_stock_dense.py    股票-only dense CNN＋邊界頭訓練（3 seeds）
@@ -107,7 +110,7 @@ scripts/
 
 config.stock.toml         股票專用模型設定（TRENDSEG_CONFIG=config.stock.toml；[data] 全部指 data/stock/）
 annotate_stock.bat        股票專用標注入口（隔離 data/stock/labelled）
-data/stock/               股票專用資料目錄（labelled/non_labelled/candidates/in_progress/retired_raw/.cache/.tmp、split_v1.json）
+data/stock/               股票專用資料目錄（labelled/non_labelled/candidates/in_progress/retired_raw/.cache/.tmp、split_v1.json、split_v2.json、split_v3.json、annotation_batch_v3.json、split_v3_plan.json）
 artifacts/stock/          股票專用模型成品（dense_seed*_params.npz、segment_clf_seed*.pkl/json）
 data/
   non_labelled/           待標注的原始淨值（<代碼>_<起YYYYMMDD>_<迄YYYYMMDD>.csv）
@@ -118,7 +121,7 @@ data/
   .autosave/              標注草稿（Ctrl+D 載回）
   .tmp/backup_raw/        抓取覆寫前的備份
   .tmp/rename_backup/     改名前的備份
-tests/                    37 個測試檔，全部可獨立執行（含股票模型 stock_*/segment_*）
+tests/                    38 個測試檔，全部可獨立執行（含股票模型 stock_*/segment_*）
 docs/
   fund_analyzer_整合開發說明.md   可選的整合說明（獨立執行不需要；對方專案可選用本專案標注器）
 labeling_spec.md          標注規格（尺度、慣例、驗證規則、pilot 流程）
@@ -423,17 +426,20 @@ test 的 FN 有 83% 對應 <5% 反轉（GT 粒度細，不是漏掉大轉折）�
 
 介面、`config.toml` 各鍵、逐日標籤與資料集契約見 [`docs/ml_training_architecture.md`](docs/ml_training_architecture.md)。
 
-### 5.6 個股專用模型（方案 A，2026-12-20）
+### 5.6 個股專用模型（方案 A，v3，2026-12-21）
 
-獨立於統一模型：資料、設定（`config.stock.toml`）、模型成品（`artifacts/stock/`）、split（`data/stock/split_v1.json`）全部隔離。資料 93 窗／36 檔（A 18／US 18）、6,408 段，validate 0 error。
+獨立於統一模型：資料、設定（`config.stock.toml`）、模型成品（`artifacts/stock/`）、split（`data/stock/split_v3.json`）全部隔離。資料 **134 窗／48 檔（A 24／US 24）、9,443 段**，validate 0 error；v3 訓練/段數/交易日：train 28 檔 82 窗（5,751 段）、dev 10 檔 24 窗（1,659 段）、test 10 檔 28 窗（2,033 段）。
 
-| 模型（3 seeds 集合） | dev F1@5 | test F1@5 | test 方向一致 | test 段數比 | test MAE |
+| 模型（v3 最終） | dev F1@5 | test F1@5 | test 方向一致 | test 段數比 | test MAE |
 |---|---:|---:|---:|---:|---:|
-| dense baseline（股票-only CNN，dir_only） | 0.7305 | **0.7759** | 0.7700 | 1.065 | 1.318 |
-| 方案 A hybrid（段級 HistGBDT＋邊界頭＋混合 DP） | **0.7324** | **0.7249** | 0.7270 | 0.841 | 1.188 |
+| dense seed0（股票-only CNN，dir_only、ext12 特徵、range weight 1.2） | 0.7639 | **0.7777** | 0.7812 | 0.991 | 1.350 |
+| 方案 A hybrid（dense seed0＋段分類器 seed0＋混合 DP） | **0.7713** | **0.7783**（v3 一次） | 0.7848 | 1.004 | 1.213 |
 
-- dev 幾乎打平（+0.002）；test hybrid 比 dense baseline 低 0.051，**未達**計劃門檻（≥ baseline+0.02）；hybrid 的 MAE 較好但方向一致率較差。未在 test 調參。詳見 [`docs/stock_model_results.md`](docs/stock_model_results.md)。
-- 段分類器（HistGBDT）dev 準確率 0.690、macro-F1 0.691、mixed AUC 0.800（溫度校準 T=1.532）；推論入口 `scripts/predict_stock.py`（CLI，尚無股票版 GUI）。
+- v3 最終 dev 比 dense 高 +0.0074、test 僅高 **+0.0006**，**未達**「≥ dense baseline +0.02」門檻；其餘門檻（F1@5 ≥0.65、方向一致、A/US 市場皆未退步 >0.05、段數比 0.85–1.15、MAE 較 dense 低）皆達標。v3 最終設定只評估 test 一次；v3 前的 v2 結果（107 窗，test 曾使用兩次）保留在 `docs/v2_final_107/`，v3 baseline（3 seeds）保留在 `docs/v3_baseline_3seed/`。
+- 最終設定：`[features].names` 12 維 ext12；dense seed0（`class_weight=[1,1,1.2]`）；段分類器 seed0（HP hpA：max_iter 450／lr 0.045／max_leaf_nodes 31／min_samples_leaf 25／l2 2.0；`class_weight_mult=[1,1,1.6,1]`；T=1.565）；解碼 `boundary_weight=4.0`、`direction_weight=7.0`、`segment_penalty=-7.0`、`merge_short_span=2`、`candidate_top_k=75`、`candidate_quantile=0.85`、`candidate_zigzag_threshold=0.04`、`candidate_extrema_window=5`、bias (up/down/range) = (0, −0.3, +0.4)，refine 關閉。
+- 分類器 dev：accuracy 0.6659、macro-F1 0.6897、mixed AUC 0.7878、ECE 0.1043→0.0264、mixed recall 0.608（未達初步 0.7）。v3 調參只使用 dev；最終 test 一次。完整設定、調參紀錄與門檻表見 [`docs/stock_model_results.md`](docs/stock_model_results.md)。
+- 推論入口：`scripts/predict_stock.py`（CLI）；`tools/predict_stock_gui.py`／`predict_stock_gui.bat`（GUI，預設讀 `artifacts/stock/` 的最終單 seed0 dense＋段分類器，支援股票代碼／CSV、NAV／log(NAV) 顯示切換、λ_b 重新解碼、匯出與 `--selftest` 43 checks）。
+- 本輪 v3 資料批次（12 檔新個股＋24 個新窗口，另補標 3 個舊代號窗口）與 split v3 凍結紀錄見 [`docs/stock_batch_v3_plan.md`](docs/stock_batch_v3_plan.md)；v3 最終產物只保留 seed0，v3 baseline 3-seed 備份在 `artifacts/stock/v3_baseline_3seed/`。
 
 ## 6. 資料現況（2026-12-14，GT 規則修正後）
 
@@ -547,6 +553,7 @@ data/retired_raw 208
 | `train.bat` | 訓練入口，已固定正確的 python；未設 `TRENDSEG_ALLOW_TRAIN=1` 會直接拒絕 |
 | `annotate_gui.bat` | 標注 GUI |
 | `predict_gui.bat` | 推論 GUI（雙擊） |
+| `predict_stock_gui.bat` | 股票 v3 推論 GUI（雙擊；載入 `artifacts/stock/`） |
 
 要手動執行時，仍須用該 env 的 Python 3.12 執行檔，並把該 env 的 `Library\bin` 插到 `PATH` 最前：
 
@@ -596,8 +603,9 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 | `tests/test_validate_labels.py` | 16 | PASS |
 | `tests/test_gt_rules.py` | 33 | PASS |
 | `tests/test_gt_rules_apply.py` | 24 | ALL PASS |
+| `tests/test_predict_stock_logic.py` | 8 | ALL PASS |
 
-（一鍵全跑：`run_tests.bat`；共 **30 套**，2026-12-14 實測全部 exit 0。）
+（一鍵全跑：`run_tests.bat`；共 **38 套**，2026-12-21 實測全部 exit 0；股票版 GUI `--selftest` 43 checks。）
 
 已安裝（`machine_learning`）：numpy 2.5.4、pandas 3.0.6、scipy 1.18.1、matplotlib 3.11.1、scikit-learn 1.9.1、akshare 1.20.74、tkinter 8.6、torch 2.15.0+cpu、tensorflow 2.21.0。
 直接依賴見 `requirements.txt`（numpy／pandas／matplotlib；Python ≥ 3.11，因 `tomllib`）。
@@ -612,7 +620,7 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 - [x] 嚴格因果標準化對照（`zscore_mode=causal`，rolling 250 日）已完成：test w05 **0.548**（−0.020）、dev 0.539、train 0.673，`docs/stage1_results_causal.json`
 - [x] Stage 2 超參數掃描（6 設定 × 2 seed、固定 slice）已完成：最佳 hidden 64＋epochs 80（D），test w05 **0.626**、w1 **0.576**，`docs/stage2_sweep.json`／`docs/stage2_sweep.md`；官方 `slice_seed0` 已用 D 重跑（舊語料 w05 **0.609**、w1 **0.574**）並更新預設模型 `artifacts/stage2_slice_seed0_params.npz`；新語料＋新切分三 seeds 0.623–0.657
 - [x] `[model].bnd_weight` 掃描（六權重、部署解碼 0.15 重評、seed1 確認）與 `train_loop` cfg 串接修正已完成：0.1 在 test/train 最好（test 0.663 vs 0.3 的 0.647），預設由 0.3 改為 0.1、預設權重換成 bnd 0.1 版，`docs/stage2_bnd_sweep.md`
-- [x] 互動式推論 GUI（`tools/predict_gui.py`／`tools/predict_logic.py`／`predict_gui.bat`）：代碼或 CSV、Stage 1/2 切換、邊界權重即時調整與重新解碼、走勢圖＋分段表；`Ctrl+Enter` 推論，`--selftest` 座標級驗證、本機缺資料時即時上網抓淨值（`data/.cache`）（test_predict_logic 70 checks；可勾「3 種子平均」做 ensemble 推論）
+- [x] 互動式推論 GUI（`tools/predict_gui.py`／`tools/predict_logic.py`／`predict_gui.bat`）：代碼或 CSV、Stage 1/2 切換、邊界權重即時調整與重新解碼、走勢圖＋分段表；`Ctrl+Enter` 推論，`--selftest` 座標級驗證、本機缺資料時即時上網抓淨值（`data/.cache`）（test_predict_logic 70 checks；可勾「3 種子平均」做 ensemble 推論；圖表價格可按鈕切換 NAV／log(NAV)）
 - [x] 結果匯出（GUI「匯出結果」／`Ctrl+E`、CLI `--export --out-dir`）：分段 CSV、逐日 CSV（可含機率）、JSON、走勢圖 PNG；`tests/test_export.py` 42 checks
 - [x] 解碼後處理實驗（邊界重對齊／長段補切／自適應權重）已完成並**部分採用**：修好邊界頭後 boundary 機率有資訊量（AUC 0.84），`refine_band=4`＋`refine_score="raw"` 已進推論路徑（test MAE 2.22→1.73、±1 49%→69.5%、F1 −0.015），再加上 `merge_short_span=5`（test F1 0.651→0.686、段數比 1.14→0.90）；`split` 與 adaptive 在修正前測定無效、未重測，維持不採用；`docs/postprocess_results.md`、`tests/test_postprocess.py` 44 checks
 - [x] 邊界頭四項升級實驗（σ 軟標籤／Tversky／local feats／offset aux）已完成：**σ=0.75 已採用為 config 預設**；Tversky／local feats／offset 無效；四項都沒移動邊界誤差中位（2.00 日）；**追查後發現真正的根因是邊界 loss mask bug（正例全被濾掉）**，修正後 AUC 0.466→0.84；`docs/bnd_experiment.md`、`docs/boundary_fix_results.md`、`tests/test_train_arch.py` 29 checks

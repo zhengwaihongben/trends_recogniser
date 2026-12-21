@@ -41,7 +41,7 @@ trendseg/                 pure computation layer (no GUI; network access confine
   eval.py                 boundary/direction metrics (±tol, micro/macro)
   baseline.py             Stage 0 control and fixed splits
 stock_common.py         stock model shared helpers: config.stock, window loading, manifest entries
-stock_split.py          stock-only symbol-disjoint split (A/US stratified, frozen v1)
+stock_split.py          stock-only symbol-disjoint split (A/US stratified, frozen v3)
 stock_eval.py           stock evaluation: dense predictions, hybrid evaluation, per-market/tol aggregation
 segment_features.py     segment shape features (shape_v1: resampled path + return/slope/vol/drawdown)
 segment_dataset.py      segment sample dataset (positives + mixed negatives + length/symbol groups)
@@ -54,12 +54,15 @@ tools/
   tooltip.py              toolbar tooltip strings
   predict_logic.py        pure logic behind the inference GUI: CSV parsing, model inference, summaries (unit-testable)
   predict_gui.py          inference GUI (tkinter + matplotlib), with --selftest
+  predict_stock_logic.py  pure logic for stock v3 inference: dense boundary/direction + segment classifier + hybrid DP (unit-testable)
+  predict_stock_gui.py    stock v3 inference GUI (same workflow as predict_gui, loads artifacts/stock), with --selftest
 annotate_gui.py           graphical launcher: fetch, fetch-and-label, review suspicious segments, list, delete-this-window
 annotate_gui_logic.py     pure logic for the launcher (list union, status, delete/move)
 annotate.py               legacy command-line Q&A flow (CLI)
 annotate.bat              double-click entry (= annotate_gui.py); annotate_gui.bat is identical
 annotate_cli.bat          legacy CLI entry (= annotate.py)
 predict_gui.bat           double-click entry for the inference GUI (= tools/predict_gui.py)
+predict_stock_gui.bat     double-click entry for the stock v3 inference GUI (= tools/predict_stock_gui.py)
 scripts/
   fetch_nav.py            batch NAV fetching (--start/--end/--refresh/--full)
   fetch_index.py          batch index fetching (Tencent)
@@ -107,7 +110,7 @@ data/
   .autosave/              labeling drafts (reloaded with Ctrl+D)
   .tmp/backup_raw/        backups taken before re-fetching overwrites a file
   .tmp/rename_backup/     backups taken before renaming
-tests/                    37 test files, each runnable independently (incl. stock/segment tests)
+tests/                    38 test files, each runnable independently (incl. stock/segment tests)
 docs/
   fund_analyzer_整合開發說明.md   optional integration note (not needed to run this project)
 labeling_spec.md          labeling spec (scales, conventions, validation rules, pilot flow)
@@ -411,17 +414,20 @@ so the main bottleneck is range determination, not cut placement. Details in [`d
 
 Interface, every `config.toml` key, and the per-day label / dataset contracts are in [`docs/ml_training_architecture.md`](docs/ml_training_architecture.md).
 
-### 5.6 Stock-only model (Option A, 2026-12-20)
+### 5.6 Stock-only model (Option A, v3, 2026-12-21)
 
-Separate from the unified model: data, config (`config.stock.toml`), artifacts (`artifacts/stock/`) and split (`data/stock/split_v1.json`) are fully isolated. Data: 93 windows / 36 symbols (A 18 / US 18), 6,408 segments, validate 0 error.
+Separate from the unified model: data, config (`config.stock.toml`), artifacts (`artifacts/stock/`) and split (`data/stock/split_v3.json`) are fully isolated. Data: **134 windows / 48 symbols (A 24 / US 24), 9,443 segments**, validate 0 error; v3 split: train 28 symbols 82 windows (5,751 segments), dev 10 symbols 24 windows (1,659 segments), test 10 symbols 28 windows (2,033 segments).
 
-| Model (3-seed ensemble) | dev F1@5 | test F1@5 | test direction | test count ratio | test MAE |
+| Model (v3 final) | dev F1@5 | test F1@5 | test direction | test count ratio | test MAE |
 |---|---:|---:|---:|---:|---:|
-| dense baseline (stock-only CNN, dir_only) | 0.7305 | **0.7759** | 0.7700 | 1.065 | 1.318 |
-| Option A hybrid (segment HistGBDT + boundary head + hybrid DP) | **0.7324** | **0.7249** | 0.7270 | 0.841 | 1.188 |
+| dense seed0 (stock-only CNN, dir_only, ext12 features, range weight 1.2) | 0.7639 | **0.7777** | 0.7812 | 0.991 | 1.350 |
+| Option A hybrid (dense seed0 + segment classifier seed0 + hybrid DP) | **0.7713** | **0.7783** (single v3 run) | 0.7848 | 1.004 | 1.213 |
 
-- Dev is essentially a tie (+0.002); on test the hybrid is 0.051 below the dense baseline and **misses** the plan threshold (>= baseline + 0.02). The hybrid has better MAE but worse direction agreement. Test was not used for tuning. See [`docs/stock_model_results.md`](docs/stock_model_results.md).
-- Segment classifier (HistGBDT): dev accuracy 0.690, macro-F1 0.691, mixed AUC 0.800 (temperature T=1.532); CLI entry `scripts/predict_stock.py` (no stock-specific GUI yet).
+- The v3 final hybrid beats dense by +0.0074 on dev and only **+0.0006** on test, **missing** the ">= dense baseline + 0.02" threshold; all other thresholds (F1@5 >= 0.65, direction agreement, A/US markets without >0.05 regression, count ratio 0.85–1.15, lower MAE than dense) pass. The final v3 setting was evaluated on test once. Pre-v3 v2 results (107 windows; test used twice) remain in `docs/v2_final_107/`; the v3 3-seed baseline remains in `docs/v3_baseline_3seed/`.
+- Final settings: 12-dim ext12 `[features].names`; dense seed0 (`class_weight=[1,1,1.2]`); segment classifier seed0 (HP hpA: max_iter 450 / lr 0.045 / max_leaf_nodes 31 / min_samples_leaf 25 / l2 2.0; `class_weight_mult=[1,1,1.6,1]`; T=1.565); decode `boundary_weight=4.0`, `direction_weight=7.0`, `segment_penalty=-7.0`, `merge_short_span=2`, `candidate_top_k=75`, `candidate_quantile=0.85`, `candidate_zigzag_threshold=0.04`, `candidate_extrema_window=5`, bias (up/down/range) = (0, -0.3, +0.4), refine off.
+- Classifier dev: accuracy 0.6659, macro-F1 0.6897, mixed AUC 0.7878, ECE 0.1043 -> 0.0264, mixed recall 0.608 (below the preliminary 0.7). v3 tuning used dev only; final test was run once. Full settings, tuning log and threshold table: [`docs/stock_model_results.md`](docs/stock_model_results.md).
+- Inference entry points: `scripts/predict_stock.py` (CLI); `tools/predict_stock_gui.py` / `predict_stock_gui.bat` (GUI; loads the final single-seed0 dense + segment classifier from `artifacts/stock/`, supports code/CSV input, NAV/log(NAV) display toggle, live λ_b re-decode, export and `--selftest` 43 checks).
+- This v3 batch (12 new symbols + 24 new windows, plus 3 backfilled windows on existing symbols) and split freeze are documented in [`docs/stock_batch_v3_plan.md`](docs/stock_batch_v3_plan.md); only seed0 is kept in `artifacts/stock/`, the 3-seed v3 baseline is backed up in `artifacts/stock/v3_baseline_3seed/`.
 
 ## 6. Data Inventory (2026-12-14, after GT rule fixes)
 
@@ -531,6 +537,7 @@ The 2026-12-14 rule auto-fix backups are in `data/.tmp/gt_rules_backup_<UTC>/` (
 | `train.bat` | Training entry point with the correct python pinned; refuses to run without `TRENDSEG_ALLOW_TRAIN=1` |
 | `annotate_gui.bat` | Labeling GUI |
 | `predict_gui.bat` | Inference GUI (double-click) |
+| `predict_stock_gui.bat` | Stock v3 inference GUI (double-click; loads `artifacts/stock/`) |
 
 To run things by hand, still use that env's Python 3.12 executable and put its `Library\bin` at the front of `PATH`:
 
@@ -580,8 +587,9 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 | `tests/test_validate_labels.py` | 16 | PASS |
 | `tests/test_gt_rules.py` | 33 | PASS |
 | `tests/test_gt_rules_apply.py` | 24 | ALL PASS |
+| `tests/test_predict_stock_logic.py` | 8 | ALL PASS |
 
-(One-shot run: `run_tests.bat`; **30 suites**, all exit 0 measured 2026-12-14.)
+(One-shot run: `run_tests.bat`; **38 suites**, all exit 0 measured 2026-12-21; stock GUI `--selftest` 43 checks.)
 
 Installed in `machine_learning`: numpy 2.5.4, pandas 3.0.6, scipy 1.18.1, matplotlib 3.11.1, scikit-learn 1.9.1, akshare 1.20.74, tkinter 8.6, torch 2.15.0+cpu, tensorflow 2.21.0.
 Direct dependencies are in `requirements.txt` (numpy / pandas / matplotlib; Python ≥ 3.11 for `tomllib`).
@@ -596,7 +604,7 @@ Direct dependencies are in `requirements.txt` (numpy / pandas / matplotlib; Pyth
 - [x] Strictly causal normalization control (`zscore_mode=causal`, rolling 250 days) is done: test w05 **0.548** (−0.020), dev 0.539, train 0.673, `docs/stage1_results_causal.json`
 - [x] Stage 2 hyperparameter sweep (6 settings × 2 seeds, fixed `slice`) is done: best is hidden 64 + 80 epochs (D), test w05 **0.626**, w1 **0.576**, `docs/stage2_sweep.json` / `docs/stage2_sweep.md`; the official `slice_seed0` was rerun with D (old corpus: w05 **0.609**, w1 **0.574**) and the default model `artifacts/stage2_slice_seed0_params.npz` was updated; new corpus + new split three seeds 0.623–0.657
 - [x] `[model].bnd_weight` sweep (six weights, re-evaluated at the deployed decode 0.15, seed1 confirmation) and the `train_loop` cfg-plumbing fix are done: 0.1 is best on test/train (test 0.663 vs 0.647 for 0.3), the default changed from 0.3 to 0.1, the default artifact is now the bnd 0.1 model, `docs/stage2_bnd_sweep.md`
-- [x] Interactive inference GUI (`tools/predict_gui.py` / `tools/predict_logic.py` / `predict_gui.bat`): code or CSV input, Stage 1/2 switch, live boundary-weight adjustment and re-decode, shaded price chart plus segment table; `Ctrl+Enter` runs inference, `--selftest` performs coordinate-level validation, and missing local data is fetched on demand (`data/.cache`) (test_predict_logic 70 checks; the "3-seed average" checkbox enables ensemble inference)
+- [x] Interactive inference GUI (`tools/predict_gui.py` / `tools/predict_logic.py` / `predict_gui.bat`): code or CSV input, Stage 1/2 switch, live boundary-weight adjustment and re-decode, shaded price chart plus segment table; `Ctrl+Enter` runs inference, `--selftest` performs coordinate-level validation, and missing local data is fetched on demand (`data/.cache`) (test_predict_logic 70 checks; the "3-seed average" checkbox enables ensemble inference; the chart price button toggles NAV/log(NAV))
 - [x] Result export (GUI "Export result" / `Ctrl+E`, CLI `--export --out-dir`): segment CSV, daily CSV (optionally with probabilities), JSON and chart PNG; `tests/test_export.py` 42 checks
 - [x] Decode post-processing experiment (boundary re-alignment / long-segment splitting / adaptive weight) completed and **partly adopted**: after the head fix the boundary probabilities carry signal (AUC 0.84), so `refine_band=4` + `refine_score="raw"` are now part of the inference path (test MAE 2.22→1.73, ±1 49%→69.5%, F1 −0.015), and `merge_short_span=5` then lifts F1 0.651→0.686 with count ratio 1.14→0.90; `split` and adaptive were measured only on the broken head and were not re-measured, so they stay unadopted; `docs/postprocess_results.md`, `tests/test_postprocess.py` 44 checks
 - [x] Boundary-head upgrade experiment (σ soft labels / Tversky / local feats / offset aux) completed: **σ=0.75 is adopted as the config default**; Tversky / local feats / offset are ineffective; none of the four moved the boundary-error median (2.00 days); **the real root cause turned out to be a boundary-loss mask bug (all positives filtered)**, fixed head AUC 0.466→0.84; `docs/bnd_experiment.md`, `docs/boundary_fix_results.md`, `tests/test_train_arch.py` 29 checks

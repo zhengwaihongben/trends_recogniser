@@ -1,0 +1,360 @@
+{
+  "batch": "stock_batch_v3",
+  "created_at": "2026-12-20",
+  "base_split": "data/stock/split_v2.json",
+  "planned_split": "data/stock/split_v3_plan.json",
+  "adjust": "hfq",
+  "status": "labelled",
+  "rationale": "新增 12 個未曾出現的股票代號（A 6 + US 6），每個 2 個窗口 = 24 窗；第一窗優先落在資料集尚未覆蓋的 2005-2007（較晚上市者用最早可用的 3 年），第二窗為 2023-2025；split 指派在標注前固定，延續 v2 舊有 48 檔分組（v2 36 + 新 12）。",
+  "symbols": [
+    {
+      "symbol": "600019",
+      "name": "寶鋼股份",
+      "market": "A",
+      "split": "test",
+      "note": "鋼鐵；2000-12 上市",
+      "windows": [
+        {
+          "requested_start": "2005-01-04",
+          "requested_end": "2007-12-31",
+          "start": "2005-01-04",
+          "end": "2007-12-28",
+          "file": "data/stock/labelled/600019_20050104_20071228.csv",
+          "rows": 691,
+          "source": "tencent",
+          "status": "labelled"
+        },
+        {
+          "requested_start": "2023-01-03",
+          "requested_end": "2025-12-31",
+          "start": "2023-01-03",
+          "end": "2025-12-31",
+          "file": "data/stock/labelled/600019_20230103_20251231.csv",
+          "rows": 727,
+          "source": "tencent",
+          "status": "labelled"
+        }
+      ]
+    },
+    {
+      "symbol": "600031",
+      "name": "三一重工",
+      "market": "A",
+      "split": "train",
+      "note": "機械設備；2003-07 上市",
+      "windows": [
+        {
+          "requested_start": "2005-01-04",
+          "requested_end": "2007-12-31",
+          "start": "2005-01-04",
+          "end": "2007-12-28",
+          "file": "data/stock/labelled/600031_20050104_20071228.csv",
+          "rows": 704,
+          "source": "tencent",
+          "status": "labelled"
+        },
+        {
+          "requested_start": "2023-01-03",
+          "requested_end": "2025-12-31",
+          "start": "2023-01-03",
+          "end": "2025-12-31",
+          "file": "data/stock/labelled/600031_20230103_20251231.csv",
+          "rows": 727,
+          "source": "tencent",
+          "status": "labelled"
+        }
+      ]
+    },
+    {
+      "symbol": "000858",
+      "name": "五糧液",
+      "market": "A",
+      "split": "dev",
+      "note": "白酒；1998-04 上市",
+      "windows": [
+        {
+          "requested_start": "2005-01-04",
+          "requested_end": "2007-12-31",
+          "start": "2005-01-04",
+          "end": "2007-12-28",
+          "file": "data/stock/labelled/000858_20050104_20071228.csv",
+          "rows": 682,
+          "source": "tencent",
+          "status": "labelled"
+        },
+        {
+          "requested_start": "2023-01-03",
+          "requested_end": "2025-12-31",
+          "start": "2023-01-03",
+          "end": "2025-12-31",
+          "file": "data/stock/labelled/000858_20230103_20251231.csv",
+          "rows": 727,
+          "source": "tencent",
+          "status": "labelled"
+        }
+      ]
+    },
+    {
+      "symbol": "000651",
+      "name": "格力電器",
+      "market": "A",
+      "split": "test",
+      "note": "家電；1996-11 上市",
+      "windows": [
+        {
+          "requested_start": "2005-01-04",
+          "requested_end": "2007-12-31",
+          "start": "2005-01-04",
+          "end": "2007-12-28",
+          "file": "data/stock/labelled/000651_20050104_20071228.csv",
+          "rows": 695,
+          "source": "tencent",
+          "status": "labelled"
+        },
+        {
+          "requested_start": "2023-01-03",
+          "requested_end": "2025-12-31",
+          "start": "2023-01-03",
+          "end": "2025-12-31",
+          "file": "data/stock/labelled/000651_20230103_20251231.csv",
+          "rows": 727,
+          "source": "tencent",
+          "status": "labelled"
+        }
+      ]
+    },
+    {
+      "symbol": "000063",
+      "name": "中興通訊",
+      "market": "A",
+      "split": "train",
+      "note": "通訊設備；1997-11 上市",
+      "windows": [
+        {
+          "requested_start": "2005-01-04",
+          "requested_end": "2007-12-31",
+          "start": "2005-01-04",
+          "end": "2007-12-27",
+          "file": "data/stock/labelled/000063_20050104_20071227.csv",
+          "rows": 682,
+          "source": "tencent",
+          "status": "labelled"
+        },
+        {
+          "requested_start": "2023-01-03",
+          "requested_end": "2025-12-31",
+          "start": "2023-01-03",
+          "end": "2025-12-31",
+          "file": "data/stock/labelled/000063_20230103_20251231.csv",
+          "rows": 727,
+          "source": "tencent",
+          "status": "labelled"
+        }
+      ]
+    },
+    {
+      "symbol": "300750",
+      "name": "寧德時代",
+      "market": "A",
+      "split": "dev",
+      "note": "動力電池；2018-06-11 上市，第一窗自上市日起算 3 年",
+      "windows": [
+        {
+          "requested_start": "2018-06-11",
+          "requested_end": "2021-06-30",
+          "start": "2018-06-11",
+          "end": "2021-06-30",
+          "file": "data/stock/labelled/300750_20180611_20210630.csv",
+          "rows": 743,
+          "source": "tencent",
+          "status": "labelled"
+        },
+        {
+          "requested_start": "2023-01-03",
+          "requested_end": "2025-12-31",
+          "start": "2023-01-03",
+          "end": "2025-12-31",
+          "file": "data/stock/labelled/300750_20230103_20251231.csv",
+          "rows": 727,
+          "source": "tencent",
+          "status": "labelled"
+        }
+      ]
+    },
+    {
+      "symbol": "COST",
+      "name": "Costco Wholesale",
+      "market": "US",
+      "split": "train",
+      "note": "零售；1986 上市",
+      "windows": [
+        {
+          "requested_start": "2005-01-03",
+          "requested_end": "2007-12-31",
+          "start": "2005-01-03",
+          "end": "2007-12-31",
+          "file": "data/stock/labelled/COST_20050103_20071231.csv",
+          "rows": 754,
+          "source": "yahoo",
+          "status": "labelled"
+        },
+        {
+          "requested_start": "2023-01-03",
+          "requested_end": "2025-12-31",
+          "start": "2023-01-03",
+          "end": "2025-12-31",
+          "file": "data/stock/labelled/COST_20230103_20251231.csv",
+          "rows": 752,
+          "source": "yahoo",
+          "status": "labelled"
+        }
+      ]
+    },
+    {
+      "symbol": "CAT",
+      "name": "Caterpillar",
+      "market": "US",
+      "split": "train",
+      "note": "工業機械",
+      "windows": [
+        {
+          "requested_start": "2005-01-03",
+          "requested_end": "2007-12-31",
+          "start": "2005-01-03",
+          "end": "2007-12-31",
+          "file": "data/stock/labelled/CAT_20050103_20071231.csv",
+          "rows": 754,
+          "source": "yahoo",
+          "status": "labelled"
+        },
+        {
+          "requested_start": "2023-01-03",
+          "requested_end": "2025-12-31",
+          "start": "2023-01-03",
+          "end": "2025-12-31",
+          "file": "data/stock/labelled/CAT_20230103_20251231.csv",
+          "rows": 752,
+          "source": "yahoo",
+          "status": "labelled"
+        }
+      ]
+    },
+    {
+      "symbol": "ORCL",
+      "name": "Oracle",
+      "market": "US",
+      "split": "dev",
+      "note": "軟體／雲端；1986 上市",
+      "windows": [
+        {
+          "requested_start": "2005-01-03",
+          "requested_end": "2007-12-31",
+          "start": "2005-01-03",
+          "end": "2007-12-31",
+          "file": "data/stock/labelled/ORCL_20050103_20071231.csv",
+          "rows": 754,
+          "source": "yahoo",
+          "status": "labelled"
+        },
+        {
+          "requested_start": "2023-01-03",
+          "requested_end": "2025-12-31",
+          "start": "2023-01-03",
+          "end": "2025-12-31",
+          "file": "data/stock/labelled/ORCL_20230103_20251231.csv",
+          "rows": 752,
+          "source": "yahoo",
+          "status": "labelled"
+        }
+      ]
+    },
+    {
+      "symbol": "MCD",
+      "name": "McDonald's",
+      "market": "US",
+      "split": "test",
+      "note": "餐飲",
+      "windows": [
+        {
+          "requested_start": "2005-01-03",
+          "requested_end": "2007-12-31",
+          "start": "2005-01-03",
+          "end": "2007-12-31",
+          "file": "data/stock/labelled/MCD_20050103_20071231.csv",
+          "rows": 754,
+          "source": "yahoo",
+          "status": "labelled"
+        },
+        {
+          "requested_start": "2023-01-03",
+          "requested_end": "2025-12-31",
+          "start": "2023-01-03",
+          "end": "2025-12-31",
+          "file": "data/stock/labelled/MCD_20230103_20251231.csv",
+          "rows": 752,
+          "source": "yahoo",
+          "status": "labelled"
+        }
+      ]
+    },
+    {
+      "symbol": "META",
+      "name": "Meta Platforms",
+      "market": "US",
+      "split": "dev",
+      "note": "社群／廣告；2012-05-18 上市，第一窗 2013-2015",
+      "windows": [
+        {
+          "requested_start": "2013-01-02",
+          "requested_end": "2015-12-31",
+          "start": "2013-01-02",
+          "end": "2015-12-31",
+          "file": "data/stock/labelled/META_20130102_20151231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "labelled"
+        },
+        {
+          "requested_start": "2023-01-03",
+          "requested_end": "2025-12-31",
+          "start": "2023-01-03",
+          "end": "2025-12-31",
+          "file": "data/stock/labelled/META_20230103_20251231.csv",
+          "rows": 752,
+          "source": "yahoo",
+          "status": "labelled"
+        }
+      ]
+    },
+    {
+      "symbol": "ABBV",
+      "name": "AbbVie",
+      "market": "US",
+      "split": "test",
+      "note": "製藥；2013-01-02 分拆上市，第一窗 2013-2015",
+      "windows": [
+        {
+          "requested_start": "2013-01-02",
+          "requested_end": "2015-12-31",
+          "start": "2013-01-02",
+          "end": "2015-12-31",
+          "file": "data/stock/labelled/ABBV_20130102_20151231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "labelled"
+        },
+        {
+          "requested_start": "2023-01-03",
+          "requested_end": "2025-12-31",
+          "start": "2023-01-03",
+          "end": "2025-12-31",
+          "file": "data/stock/labelled/ABBV_20230103_20251231.csv",
+          "rows": 752,
+          "source": "yahoo",
+          "status": "labelled"
+        }
+      ]
+    }
+  ],
+  "updated_at": "2026-12-20T23:32:07"
+}

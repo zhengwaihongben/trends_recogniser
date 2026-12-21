@@ -1,0 +1,4309 @@
+{
+  "generated_at": "2026-12-20T01:37:37",
+  "model": "stock_dense_baseline",
+  "split_file": "data/stock/split_v1.json",
+  "runs": [
+    {
+      "generated_at": "2026-12-20T01:31:12",
+      "seed": 0,
+      "config": {
+        "epochs": 80,
+        "lr": 0.001,
+        "hidden": 64,
+        "window": 200,
+        "stride": 20,
+        "zscore_mode": "causal",
+        "causal_lookback": 250,
+        "dir_weight_mode": "segment",
+        "bnd_weight": 0.1,
+        "bnd_target_sigma": 0.75
+      },
+      "split": {
+        "train": [
+          "002910",
+          "600028",
+          "600036",
+          "600276",
+          "600519",
+          "600585",
+          "600887",
+          "600900",
+          "601166",
+          "601398",
+          "601857",
+          "601888",
+          "DIS",
+          "GOOGL",
+          "HD",
+          "JNJ",
+          "JPM",
+          "KO",
+          "MA",
+          "MSFT",
+          "NVDA",
+          "V",
+          "WMT",
+          "XOM"
+        ],
+        "dev": [
+          "002415",
+          "600309",
+          "601899",
+          "CRM",
+          "TSLA",
+          "UNH"
+        ],
+        "test": [
+          "600030",
+          "601088",
+          "601318",
+          "AAPL",
+          "AMZN",
+          "PG"
+        ]
+      },
+      "market": {
+        "A": {
+          "n_symbols": 18,
+          "train": [
+            "002910",
+            "600028",
+            "600036",
+            "600276",
+            "600519",
+            "600585",
+            "600887",
+            "600900",
+            "601166",
+            "601398",
+            "601857",
+            "601888"
+          ],
+          "dev": [
+            "002415",
+            "600309",
+            "601899"
+          ],
+          "test": [
+            "600030",
+            "601088",
+            "601318"
+          ]
+        },
+        "US": {
+          "n_symbols": 18,
+          "train": [
+            "DIS",
+            "GOOGL",
+            "HD",
+            "JNJ",
+            "JPM",
+            "KO",
+            "MA",
+            "MSFT",
+            "NVDA",
+            "V",
+            "WMT",
+            "XOM"
+          ],
+          "dev": [
+            "CRM",
+            "TSLA",
+            "UNH"
+          ],
+          "test": [
+            "AAPL",
+            "AMZN",
+            "PG"
+          ]
+        }
+      },
+      "windows": {
+        "dev": [
+          {
+            "key": "002415_20100528_20121231",
+            "symbol": "002415",
+            "market": "A",
+            "file": "data/stock/labelled/002415_20100528_20121231.csv",
+            "sha256": "d2b252898bfe17aa8a75fedd42be6246e84391ba32d6ab581cdd80d0442ede86",
+            "split": "dev",
+            "start": "2010-05-28",
+            "end": "2012-12-31",
+            "trading_days": 624,
+            "segments": 55
+          },
+          {
+            "key": "002415_20150105_20171229",
+            "symbol": "002415",
+            "market": "A",
+            "file": "data/stock/labelled/002415_20150105_20171229.csv",
+            "sha256": "2951a3f41069f6b6fa0c31da5b3f1b576c899e519fdcff316e7d1841e2132de7",
+            "split": "dev",
+            "start": "2015-01-05",
+            "end": "2017-12-29",
+            "trading_days": 689,
+            "segments": 71
+          },
+          {
+            "key": "600309_20150105_20171204",
+            "symbol": "600309",
+            "market": "A",
+            "file": "data/stock/labelled/600309_20150105_20171204.csv",
+            "sha256": "cc5d33249c0a62f485ff94f37ebf73add2a2a530b0c79d8013c45ba5e299bf84",
+            "split": "dev",
+            "start": "2015-01-05",
+            "end": "2017-12-04",
+            "trading_days": 705,
+            "segments": 56
+          },
+          {
+            "key": "600309_20230103_20251231",
+            "symbol": "600309",
+            "market": "A",
+            "file": "data/stock/labelled/600309_20230103_20251231.csv",
+            "sha256": "29b87a776c4e2308746668926a82721ca262a10b7d8069a738a37c740dfff8ef",
+            "split": "dev",
+            "start": "2023-01-03",
+            "end": "2025-12-31",
+            "trading_days": 727,
+            "segments": 68
+          },
+          {
+            "key": "601899_20100104_20121231",
+            "symbol": "601899",
+            "market": "A",
+            "file": "data/stock/labelled/601899_20100104_20121231.csv",
+            "sha256": "869297d4fc275eaba9b70a7520c895787d521b351882dca63d1e84f6d5544521",
+            "split": "dev",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 720,
+            "segments": 76
+          },
+          {
+            "key": "601899_20150105_20171229",
+            "symbol": "601899",
+            "market": "A",
+            "file": "data/stock/labelled/601899_20150105_20171229.csv",
+            "sha256": "ee9a0aee95730c9f34ea2542ef10233acaea5c888cc04f444711291180f7a0a6",
+            "split": "dev",
+            "start": "2015-01-05",
+            "end": "2017-12-29",
+            "trading_days": 706,
+            "segments": 63
+          },
+          {
+            "key": "CRM_20100104_20121231",
+            "symbol": "CRM",
+            "market": "US",
+            "file": "data/stock/labelled/CRM_20100104_20121231.csv",
+            "sha256": "bf88c39c9dd642650ad79fe025ee98f78aad3553c0f54e280b620c4eba0e4d5b",
+            "split": "dev",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 71
+          },
+          {
+            "key": "CRM_20150102_20171229",
+            "symbol": "CRM",
+            "market": "US",
+            "file": "data/stock/labelled/CRM_20150102_20171229.csv",
+            "sha256": "a6c9aca00e9e10686b7922880c2a8b8cfac97e9af4b156cc72ded4298f62c503",
+            "split": "dev",
+            "start": "2015-01-02",
+            "end": "2017-12-29",
+            "trading_days": 755,
+            "segments": 55
+          },
+          {
+            "key": "TSLA_20100629_20121231",
+            "symbol": "TSLA",
+            "market": "US",
+            "file": "data/stock/labelled/TSLA_20100629_20121231.csv",
+            "sha256": "f8a6bca7d28e2baf50dd09904f6b2f0ed6172df8713254b5b5a2034efab14928",
+            "split": "dev",
+            "start": "2010-06-29",
+            "end": "2012-12-31",
+            "trading_days": 632,
+            "segments": 69
+          },
+          {
+            "key": "TSLA_20150102_20171229",
+            "symbol": "TSLA",
+            "market": "US",
+            "file": "data/stock/labelled/TSLA_20150102_20171229.csv",
+            "sha256": "1f42284ce4f3896193cf0ff0fd2f33bd8b652d91cd28a1121ce87c21359202a9",
+            "split": "dev",
+            "start": "2015-01-02",
+            "end": "2017-12-29",
+            "trading_days": 755,
+            "segments": 70
+          },
+          {
+            "key": "TSLA_20200102_20221230",
+            "symbol": "TSLA",
+            "market": "US",
+            "file": "data/stock/labelled/TSLA_20200102_20221230.csv",
+            "sha256": "7f018d07d56d0a1f314181c9b00cbf76756f2a63db55a62176df10329bea7022",
+            "split": "dev",
+            "start": "2020-01-02",
+            "end": "2022-12-30",
+            "trading_days": 756,
+            "segments": 72
+          },
+          {
+            "key": "UNH_20100104_20121231",
+            "symbol": "UNH",
+            "market": "US",
+            "file": "data/stock/labelled/UNH_20100104_20121231.csv",
+            "sha256": "3028035fbb94e6d4cc690589949ecfd2adc293bf56e4473b43fea61b3ef8a00a",
+            "split": "dev",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 66
+          },
+          {
+            "key": "UNH_20150102_20171229",
+            "symbol": "UNH",
+            "market": "US",
+            "file": "data/stock/labelled/UNH_20150102_20171229.csv",
+            "sha256": "d0cc16b89906ab71c0f4e73a6d271d8787fa289d069c142be584219c9c59c9ee",
+            "split": "dev",
+            "start": "2015-01-02",
+            "end": "2017-12-29",
+            "trading_days": 755,
+            "segments": 53
+          }
+        ],
+        "test": [
+          {
+            "key": "600030_20100104_20121231",
+            "symbol": "600030",
+            "market": "A",
+            "file": "data/stock/labelled/600030_20100104_20121231.csv",
+            "sha256": "be64da2b2ad2d6d792e53c2b1ee88378e16a629d4de4f4e4f010b5631d4f9268",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 706,
+            "segments": 89
+          },
+          {
+            "key": "600030_20150105_20171229",
+            "symbol": "600030",
+            "market": "A",
+            "file": "data/stock/labelled/600030_20150105_20171229.csv",
+            "sha256": "3058ddb8cc4552008d2c37301eec16f634e217513a276bdce51e7a464bd7b02d",
+            "split": "test",
+            "start": "2015-01-05",
+            "end": "2017-12-29",
+            "trading_days": 732,
+            "segments": 70
+          },
+          {
+            "key": "600030_20200102_20221230",
+            "symbol": "600030",
+            "market": "A",
+            "file": "data/stock/labelled/600030_20200102_20221230.csv",
+            "sha256": "3c498472f01d4f4fa258dac5a851d5189a3f835250c9e9d3d771d97636fbe906",
+            "split": "test",
+            "start": "2020-01-02",
+            "end": "2022-12-30",
+            "trading_days": 722,
+            "segments": 76
+          },
+          {
+            "key": "600030_20230103_20251231",
+            "symbol": "600030",
+            "market": "A",
+            "file": "data/stock/labelled/600030_20230103_20251231.csv",
+            "sha256": "9f02423a8d042c7418e3dc876e06c23546591699f022edb27f78caa32a0863e1",
+            "split": "test",
+            "start": "2023-01-03",
+            "end": "2025-12-31",
+            "trading_days": 727,
+            "segments": 81
+          },
+          {
+            "key": "601088_20100104_20121231",
+            "symbol": "601088",
+            "market": "A",
+            "file": "data/stock/labelled/601088_20100104_20121231.csv",
+            "sha256": "f08a3575a816e303ea159eb93a4b83f05d551838d2931c3e846c0f2b944cb3b8",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 726,
+            "segments": 73
+          },
+          {
+            "key": "601088_20150105_20171229",
+            "symbol": "601088",
+            "market": "A",
+            "file": "data/stock/labelled/601088_20150105_20171229.csv",
+            "sha256": "16530c7aa6c7289859343e77f82dec4c38ebc5bec169af24e27107c38346044b",
+            "split": "test",
+            "start": "2015-01-05",
+            "end": "2017-12-29",
+            "trading_days": 668,
+            "segments": 59
+          },
+          {
+            "key": "601318_20100104_20121231",
+            "symbol": "601318",
+            "market": "A",
+            "file": "data/stock/labelled/601318_20100104_20121231.csv",
+            "sha256": "ae1dd21036d527c49067a5fd21e5e75d398b933679fd6dcabab4374a498f6a1d",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 676,
+            "segments": 84
+          },
+          {
+            "key": "601318_20230103_20251231",
+            "symbol": "601318",
+            "market": "A",
+            "file": "data/stock/labelled/601318_20230103_20251231.csv",
+            "sha256": "a8edcb094c7e304821466bfb11dc3c5d91ccc4c13d27680d1c2addad6f5ff7b6",
+            "split": "test",
+            "start": "2023-01-03",
+            "end": "2025-12-31",
+            "trading_days": 727,
+            "segments": 64
+          },
+          {
+            "key": "AAPL_20100104_20121231",
+            "symbol": "AAPL",
+            "market": "US",
+            "file": "data/stock/labelled/AAPL_20100104_20121231.csv",
+            "sha256": "072488d584d4c21db8ce3f67072cbe05ff4a81047c244970c520102237555b10",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 91
+          },
+          {
+            "key": "AAPL_20140102_20151231",
+            "symbol": "AAPL",
+            "market": "US",
+            "file": "data/stock/labelled/AAPL_20140102_20151231.csv",
+            "sha256": "5baa25a22f3e65c6477d4d0b5158a3180f6c816fea9f5b42d8bf5944afa7ea27",
+            "split": "test",
+            "start": "2014-01-02",
+            "end": "2015-12-31",
+            "trading_days": 504,
+            "segments": 41
+          },
+          {
+            "key": "AAPL_20150102_20171229",
+            "symbol": "AAPL",
+            "market": "US",
+            "file": "data/stock/labelled/AAPL_20150102_20171229.csv",
+            "sha256": "cbc124e9acf8e3e83dfece6d2378b3b14b88f31af60253af21d50d572b7d42eb",
+            "split": "test",
+            "start": "2015-01-02",
+            "end": "2017-12-29",
+            "trading_days": 755,
+            "segments": 70
+          },
+          {
+            "key": "AAPL_20230703_20251231",
+            "symbol": "AAPL",
+            "market": "US",
+            "file": "data/stock/labelled/AAPL_20230703_20251231.csv",
+            "sha256": "02437f7dfeb764806939ef01cd3d41551f2671516222d110f94ee77ff5d637a8",
+            "split": "test",
+            "start": "2023-07-03",
+            "end": "2025-12-31",
+            "trading_days": 628,
+            "segments": 55
+          },
+          {
+            "key": "AMZN_20100104_20121231",
+            "symbol": "AMZN",
+            "market": "US",
+            "file": "data/stock/labelled/AMZN_20100104_20121231.csv",
+            "sha256": "907c24adf0ecdc4f01ff609d0aa443d30587ddf6766808048323ad005d2bb06a",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 80
+          },
+          {
+            "key": "AMZN_20170103_20190628",
+            "symbol": "AMZN",
+            "market": "US",
+            "file": "data/stock/labelled/AMZN_20170103_20190628.csv",
+            "sha256": "e02d9e74d82409c5e937d06e6c638466186ba4705356f45f2976eb5f01935e2a",
+            "split": "test",
+            "start": "2017-01-03",
+            "end": "2019-06-28",
+            "trading_days": 626,
+            "segments": 51
+          },
+          {
+            "key": "PG_20100104_20121231",
+            "symbol": "PG",
+            "market": "US",
+            "file": "data/stock/labelled/PG_20100104_20121231.csv",
+            "sha256": "748f470388c250fa6510dfbd36efc5cfbe0887148debba4562535b47da7506db",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 89
+          },
+          {
+            "key": "PG_20200102_20221230",
+            "symbol": "PG",
+            "market": "US",
+            "file": "data/stock/labelled/PG_20200102_20221230.csv",
+            "sha256": "9bf33d5fbfbae2fc4e796adcf96dafafdf2bff30d6473b9dc83b7cfafdc12bd0",
+            "split": "test",
+            "start": "2020-01-02",
+            "end": "2022-12-30",
+            "trading_days": 756,
+            "segments": 69
+          }
+        ]
+      },
+      "n_samples": {
+        "train": 1709,
+        "dev": 343,
+        "test": 409
+      },
+      "params": {
+        "path": "artifacts\\stock\\dense_seed0_params.npz",
+        "bytes": 168598,
+        "sha256": "18f4b0987a24fe7faa29445aa01cfe17749135184d9f8968e5eec00afc09790e"
+      },
+      "provenance": {
+        "git_head": "15f854b7d323d542abbd96cccf2acea5888afb4a",
+        "config_sha256": "371d4397d09baaa7833756319e26580073bcf906537819119b2ce67014e79de6",
+        "dataset_sha256": "e4e315aa5282fe6a18123a457c5781db1450c871124eea6ca550dcd62694fc03",
+        "manifest_sha256": "357a2355113584940760e36b29291bf156f4c022222c3b9b6683bcb4d963e061"
+      },
+      "training": {
+        "stop_reason": "early_stop",
+        "best_loss": 0.38658037920978583,
+        "n_steps": 1070,
+        "history_tail": [
+          {
+            "epoch": 6,
+            "loss": 0.2796830540505526,
+            "val_loss": 0.4172437856594722,
+            "steps": 642
+          },
+          {
+            "epoch": 7,
+            "loss": 0.26080520651607875,
+            "val_loss": 0.436172084013621,
+            "steps": 749
+          },
+          {
+            "epoch": 8,
+            "loss": 0.2430974369851228,
+            "val_loss": 0.43691906283299126,
+            "steps": 856
+          },
+          {
+            "epoch": 9,
+            "loss": 0.22805403195251928,
+            "val_loss": 0.4574339176217716,
+            "steps": 963
+          },
+          {
+            "epoch": 10,
+            "loss": 0.2080000161289056,
+            "val_loss": 0.4929429084062576,
+            "steps": 1070
+          }
+        ]
+      },
+      "elapsed_s": 181.8,
+      "dev": {
+        "funds": [
+          "002415",
+          "600309",
+          "601899",
+          "CRM",
+          "TSLA",
+          "UNH"
+        ],
+        "windows": 13,
+        "n_boundaries": 829,
+        "settings": {
+          "dir_only": {
+            "summary": {
+              "micro": {
+                "tp": 660,
+                "fp": 303,
+                "fn": 168,
+                "precision": 0.6853582554517134,
+                "recall": 0.7971014492753623,
+                "f1": 0.7370184254606366
+              },
+              "macro_boundary_f1": 0.7368581696616429,
+              "windows_ge_0_6": 13,
+              "windows": 13,
+              "count_ratio_median": 1.0857142857142856,
+              "windows_count_within_30pct": 9,
+              "direction_rate_mean": 0.7409898128472101,
+              "merged_pairs": 0,
+              "median_f1": 0.7361111111111112,
+              "median_direction_rate": 0.7491694352159468,
+              "median_count_ratio": 1.0857142857142856
+            }
+          },
+          "dir_boundary_w1": {
+            "summary": {
+              "micro": {
+                "tp": 481,
+                "fp": 151,
+                "fn": 347,
+                "precision": 0.7610759493670886,
+                "recall": 0.5809178743961353,
+                "f1": 0.6589041095890411
+              },
+              "macro_boundary_f1": 0.6593693016594846,
+              "windows_ge_0_6": 10,
+              "windows": 13,
+              "count_ratio_median": 0.7285714285714285,
+              "windows_count_within_30pct": 7,
+              "direction_rate_mean": 0.7027132512229973,
+              "merged_pairs": 0,
+              "median_f1": 0.6732673267326733,
+              "median_direction_rate": 0.7171171171171171,
+              "median_count_ratio": 0.7285714285714285
+            }
+          },
+          "dir_boundary_w05": {
+            "summary": {
+              "micro": {
+                "tp": 516,
+                "fp": 156,
+                "fn": 312,
+                "precision": 0.7678571428571429,
+                "recall": 0.6231884057971014,
+                "f1": 0.688
+              },
+              "macro_boundary_f1": 0.6887356782110677,
+              "windows_ge_0_6": 10,
+              "windows": 13,
+              "count_ratio_median": 0.7761194029850746,
+              "windows_count_within_30pct": 11,
+              "direction_rate_mean": 0.7217545048282429,
+              "merged_pairs": 0,
+              "median_f1": 0.7027027027027027,
+              "median_direction_rate": 0.7315315315315315,
+              "median_count_ratio": 0.7761194029850746
+            }
+          }
+        },
+        "per_fund": {
+          "002415": {
+            "dir_only": {
+              "micro": {
+                "tp": 99,
+                "fp": 43,
+                "fn": 25,
+                "precision": 0.6971830985915493,
+                "recall": 0.7983870967741935,
+                "f1": 0.7443609022556391
+              },
+              "macro_boundary_f1": 0.7451047358834244,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.1554417413572344,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7544068394147717,
+              "merged_pairs": 0,
+              "median_f1": 0.7451047358834244,
+              "median_direction_rate": 0.7544068394147717,
+              "median_count_ratio": 1.1554417413572344
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 73,
+                "fp": 23,
+                "fn": 51,
+                "precision": 0.7604166666666666,
+                "recall": 0.5887096774193549,
+                "f1": 0.6636363636363637
+              },
+              "macro_boundary_f1": 0.6704007966143888,
+              "windows_ge_0_6": 1,
+              "windows": 2,
+              "count_ratio_median": 0.7925736235595391,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7063127974616605,
+              "merged_pairs": 0,
+              "median_f1": 0.6704007966143888,
+              "median_direction_rate": 0.7063127974616605,
+              "median_count_ratio": 0.7925736235595391
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 77,
+                "fp": 24,
+                "fn": 47,
+                "precision": 0.7623762376237624,
+                "recall": 0.6209677419354839,
+                "f1": 0.6844444444444444
+              },
+              "macro_boundary_f1": 0.6916666666666667,
+              "windows_ge_0_6": 1,
+              "windows": 2,
+              "count_ratio_median": 0.8318822023047375,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.733965714789353,
+              "merged_pairs": 0,
+              "median_f1": 0.6916666666666667,
+              "median_direction_rate": 0.733965714789353,
+              "median_count_ratio": 0.8318822023047375
+            }
+          },
+          "600309": {
+            "dir_only": {
+              "micro": {
+                "tp": 99,
+                "fp": 43,
+                "fn": 21,
+                "precision": 0.6971830985915493,
+                "recall": 0.825,
+                "f1": 0.7557251908396947
+              },
+              "macro_boundary_f1": 0.7541977611940298,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.1967435549525103,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7472559773817776,
+              "merged_pairs": 0,
+              "median_f1": 0.7541977611940298,
+              "median_direction_rate": 0.7472559773817776,
+              "median_count_ratio": 1.1967435549525103
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 76,
+                "fp": 19,
+                "fn": 44,
+                "precision": 0.8,
+                "recall": 0.6333333333333333,
+                "f1": 0.7069767441860465
+              },
+              "macro_boundary_f1": 0.7050547159979156,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.8020352781546811,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7214281830662372,
+              "merged_pairs": 0,
+              "median_f1": 0.7050547159979156,
+              "median_direction_rate": 0.7214281830662372,
+              "median_count_ratio": 0.8020352781546811
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 78,
+                "fp": 21,
+                "fn": 42,
+                "precision": 0.7878787878787878,
+                "recall": 0.65,
+                "f1": 0.7123287671232876
+              },
+              "macro_boundary_f1": 0.7106586224233283,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.8335142469470828,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7249656784787071,
+              "merged_pairs": 0,
+              "median_f1": 0.7106586224233283,
+              "median_direction_rate": 0.7249656784787071,
+              "median_count_ratio": 0.8335142469470828
+            }
+          },
+          "601899": {
+            "dir_only": {
+              "micro": {
+                "tp": 97,
+                "fp": 33,
+                "fn": 40,
+                "precision": 0.7461538461538462,
+                "recall": 0.708029197080292,
+                "f1": 0.7265917602996255
+              },
+              "macro_boundary_f1": 0.7259371833839918,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.9566624895572264,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7403020597001646,
+              "merged_pairs": 0,
+              "median_f1": 0.7259371833839918,
+              "median_direction_rate": 0.7403020597001646,
+              "median_count_ratio": 0.9566624895572264
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 64,
+                "fp": 20,
+                "fn": 73,
+                "precision": 0.7619047619047619,
+                "recall": 0.46715328467153283,
+                "f1": 0.579185520361991
+              },
+              "macro_boundary_f1": 0.5756302521008403,
+              "windows_ge_0_6": 1,
+              "windows": 2,
+              "count_ratio_median": 0.6214494569757727,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.7005019499681184,
+              "merged_pairs": 0,
+              "median_f1": 0.5756302521008403,
+              "median_direction_rate": 0.7005019499681184,
+              "median_count_ratio": 0.6214494569757727
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 69,
+                "fp": 20,
+                "fn": 68,
+                "precision": 0.7752808988764045,
+                "recall": 0.5036496350364964,
+                "f1": 0.6106194690265486
+              },
+              "macro_boundary_f1": 0.6081336696090794,
+              "windows_ge_0_6": 1,
+              "windows": 2,
+              "count_ratio_median": 0.6570593149540518,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.6915584174859498,
+              "merged_pairs": 0,
+              "median_f1": 0.6081336696090794,
+              "median_direction_rate": 0.6915584174859498,
+              "median_count_ratio": 0.6570593149540518
+            }
+          },
+          "CRM": {
+            "dir_only": {
+              "micro": {
+                "tp": 103,
+                "fp": 51,
+                "fn": 21,
+                "precision": 0.6688311688311688,
+                "recall": 0.8306451612903226,
+                "f1": 0.7410071942446043
+              },
+              "macro_boundary_f1": 0.739688168118058,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.250192061459667,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7749387116665915,
+              "merged_pairs": 0,
+              "median_f1": 0.739688168118058,
+              "median_direction_rate": 0.7749387116665915,
+              "median_count_ratio": 1.250192061459667
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 81,
+                "fp": 19,
+                "fn": 43,
+                "precision": 0.81,
+                "recall": 0.6532258064516129,
+                "f1": 0.7232142857142857
+              },
+              "macro_boundary_f1": 0.7238567316917173,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.8268886043533931,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7400276737505451,
+              "merged_pairs": 0,
+              "median_f1": 0.7238567316917173,
+              "median_direction_rate": 0.7400276737505451,
+              "median_count_ratio": 0.8268886043533931
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 86,
+                "fp": 18,
+                "fn": 38,
+                "precision": 0.8269230769230769,
+                "recall": 0.6935483870967742,
+                "f1": 0.7543859649122807
+              },
+              "macro_boundary_f1": 0.7555555555555555,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.8591549295774648,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.764764096316684,
+              "merged_pairs": 0,
+              "median_f1": 0.7555555555555555,
+              "median_direction_rate": 0.764764096316684,
+              "median_count_ratio": 0.8591549295774648
+            }
+          },
+          "TSLA": {
+            "dir_only": {
+              "micro": {
+                "tp": 156,
+                "fp": 63,
+                "fn": 51,
+                "precision": 0.7123287671232876,
+                "recall": 0.7536231884057971,
+                "f1": 0.7323943661971831
+              },
+              "macro_boundary_f1": 0.7334943639291466,
+              "windows_ge_0_6": 3,
+              "windows": 3,
+              "count_ratio_median": 1.0588235294117647,
+              "windows_count_within_30pct": 3,
+              "direction_rate_mean": 0.7074328961119488,
+              "merged_pairs": 0,
+              "median_f1": 0.7361111111111112,
+              "median_direction_rate": 0.7477272727272727,
+              "median_count_ratio": 1.0588235294117647
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 109,
+                "fp": 33,
+                "fn": 98,
+                "precision": 0.7676056338028169,
+                "recall": 0.5265700483091788,
+                "f1": 0.6246418338108882
+              },
+              "macro_boundary_f1": 0.6254688316004368,
+              "windows_ge_0_6": 2,
+              "windows": 3,
+              "count_ratio_median": 0.6764705882352942,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6849775683687485,
+              "merged_pairs": 0,
+              "median_f1": 0.6554621848739496,
+              "median_direction_rate": 0.7258064516129032,
+              "median_count_ratio": 0.6764705882352942
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 119,
+                "fp": 36,
+                "fn": 88,
+                "precision": 0.7677419354838709,
+                "recall": 0.5748792270531401,
+                "f1": 0.6574585635359116
+              },
+              "macro_boundary_f1": 0.6582153463400965,
+              "windows_ge_0_6": 2,
+              "windows": 3,
+              "count_ratio_median": 0.75,
+              "windows_count_within_30pct": 3,
+              "direction_rate_mean": 0.7041963167422538,
+              "merged_pairs": 0,
+              "median_f1": 0.6829268292682927,
+              "median_direction_rate": 0.7544802867383512,
+              "median_count_ratio": 0.75
+            }
+          },
+          "UNH": {
+            "dir_only": {
+              "micro": {
+                "tp": 106,
+                "fp": 70,
+                "fn": 10,
+                "precision": 0.6022727272727273,
+                "recall": 0.9137931034482759,
+                "f1": 0.726027397260274
+              },
+              "macro_boundary_f1": 0.7244087083274557,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.5224963715529753,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.738380851175636,
+              "merged_pairs": 0,
+              "median_f1": 0.7244087083274557,
+              "median_direction_rate": 0.738380851175636,
+              "median_count_ratio": 1.5224963715529753
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 78,
+                "fp": 37,
+                "fn": 38,
+                "precision": 0.6782608695652174,
+                "recall": 0.6724137931034483,
+                "f1": 0.6753246753246753
+              },
+              "macro_boundary_f1": 0.6727547169811321,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.9957910014513789,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.6718991761497994,
+              "merged_pairs": 0,
+              "median_f1": 0.6727547169811321,
+              "median_direction_rate": 0.6718991761497994,
+              "median_count_ratio": 0.9957910014513789
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 87,
+                "fp": 37,
+                "fn": 29,
+                "precision": 0.7016129032258065,
+                "recall": 0.75,
+                "f1": 0.725
+              },
+              "macro_boundary_f1": 0.7234443746071653,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.0737300435413641,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7198558991995049,
+              "merged_pairs": 0,
+              "median_f1": 0.7234443746071653,
+              "median_direction_rate": 0.7198558991995049,
+              "median_count_ratio": 1.0737300435413641
+            }
+          }
+        },
+        "failed": []
+      },
+      "test": {
+        "funds": [
+          "600030",
+          "601088",
+          "601318",
+          "AAPL",
+          "AMZN",
+          "PG"
+        ],
+        "windows": 16,
+        "n_boundaries": 1115,
+        "settings": {
+          "dir_only": {
+            "summary": {
+              "micro": {
+                "tp": 880,
+                "fp": 293,
+                "fn": 227,
+                "precision": 0.7502131287297528,
+                "recall": 0.7949412827461608,
+                "f1": 0.7719298245614035
+              },
+              "macro_boundary_f1": 0.7697495508842802,
+              "windows_ge_0_6": 16,
+              "windows": 16,
+              "count_ratio_median": 1.0633828655292605,
+              "windows_count_within_30pct": 13,
+              "direction_rate_mean": 0.7584805479493111,
+              "merged_pairs": 0,
+              "median_f1": 0.7636238337574215,
+              "median_direction_rate": 0.7476347182229535,
+              "median_count_ratio": 1.0633828655292605
+            }
+          },
+          "dir_boundary_w1": {
+            "summary": {
+              "micro": {
+                "tp": 619,
+                "fp": 155,
+                "fn": 488,
+                "precision": 0.7997416020671835,
+                "recall": 0.5591689250225835,
+                "f1": 0.6581605528973951
+              },
+              "macro_boundary_f1": 0.6602875138102678,
+              "windows_ge_0_6": 13,
+              "windows": 16,
+              "count_ratio_median": 0.6951600893521965,
+              "windows_count_within_30pct": 7,
+              "direction_rate_mean": 0.6833956129689034,
+              "merged_pairs": 0,
+              "median_f1": 0.6845291080648033,
+              "median_direction_rate": 0.6957102963458897,
+              "median_count_ratio": 0.6951600893521965
+            }
+          },
+          "dir_boundary_w05": {
+            "summary": {
+              "micro": {
+                "tp": 648,
+                "fp": 159,
+                "fn": 459,
+                "precision": 0.8029739776951673,
+                "recall": 0.5853658536585366,
+                "f1": 0.677115987460815
+              },
+              "macro_boundary_f1": 0.6790454548328692,
+              "windows_ge_0_6": 13,
+              "windows": 16,
+              "count_ratio_median": 0.7232529911565806,
+              "windows_count_within_30pct": 9,
+              "direction_rate_mean": 0.7044952415921706,
+              "merged_pairs": 0,
+              "median_f1": 0.6949223416965353,
+              "median_direction_rate": 0.7128007128007128,
+              "median_count_ratio": 0.7232529911565806
+            }
+          }
+        },
+        "per_fund": {
+          "600030": {
+            "dir_only": {
+              "micro": {
+                "tp": 239,
+                "fp": 64,
+                "fn": 66,
+                "precision": 0.7887788778877888,
+                "recall": 0.7836065573770492,
+                "f1": 0.7861842105263158
+              },
+              "macro_boundary_f1": 0.7844055944055944,
+              "windows_ge_0_6": 4,
+              "windows": 4,
+              "count_ratio_median": 0.987012987012987,
+              "windows_count_within_30pct": 4,
+              "direction_rate_mean": 0.7541088224941109,
+              "merged_pairs": 0,
+              "median_f1": 0.7888111888111888,
+              "median_direction_rate": 0.7687098663819312,
+              "median_count_ratio": 0.987012987012987
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 159,
+                "fp": 37,
+                "fn": 146,
+                "precision": 0.8112244897959183,
+                "recall": 0.521311475409836,
+                "f1": 0.6347305389221557
+              },
+              "macro_boundary_f1": 0.6348433340573215,
+              "windows_ge_0_6": 3,
+              "windows": 4,
+              "count_ratio_median": 0.620727956254272,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.660124344195981,
+              "merged_pairs": 0,
+              "median_f1": 0.6402232534804966,
+              "median_direction_rate": 0.6529004098865878,
+              "median_count_ratio": 0.620727956254272
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 168,
+                "fp": 39,
+                "fn": 137,
+                "precision": 0.8115942028985508,
+                "recall": 0.5508196721311476,
+                "f1": 0.65625
+              },
+              "macro_boundary_f1": 0.6558066836853099,
+              "windows_ge_0_6": 3,
+              "windows": 4,
+              "count_ratio_median": 0.6536226930963773,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6656988928610121,
+              "merged_pairs": 0,
+              "median_f1": 0.6768391738222326,
+              "median_direction_rate": 0.6647732525887574,
+              "median_count_ratio": 0.6536226930963773
+            }
+          },
+          "601088": {
+            "dir_only": {
+              "micro": {
+                "tp": 98,
+                "fp": 36,
+                "fn": 32,
+                "precision": 0.7313432835820896,
+                "recall": 0.7538461538461538,
+                "f1": 0.7424242424242424
+              },
+              "macro_boundary_f1": 0.7405529953917052,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.040399349895519,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7263875959528133,
+              "merged_pairs": 0,
+              "median_f1": 0.7405529953917052,
+              "median_direction_rate": 0.7263875959528133,
+              "median_count_ratio": 1.040399349895519
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 75,
+                "fp": 15,
+                "fn": 55,
+                "precision": 0.8333333333333334,
+                "recall": 0.5769230769230769,
+                "f1": 0.6818181818181818
+              },
+              "macro_boundary_f1": 0.6833333333333333,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.7000232180171813,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6523875654310437,
+              "merged_pairs": 0,
+              "median_f1": 0.6833333333333333,
+              "median_direction_rate": 0.6523875654310437,
+              "median_count_ratio": 0.7000232180171813
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 80,
+                "fp": 15,
+                "fn": 50,
+                "precision": 0.8421052631578947,
+                "recall": 0.6153846153846154,
+                "f1": 0.7111111111111111
+              },
+              "macro_boundary_f1": 0.7106647537063606,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.7375203157650336,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.6941451615364659,
+              "merged_pairs": 0,
+              "median_f1": 0.7106647537063606,
+              "median_direction_rate": 0.6941451615364659,
+              "median_count_ratio": 0.7375203157650336
+            }
+          },
+          "601318": {
+            "dir_only": {
+              "micro": {
+                "tp": 103,
+                "fp": 37,
+                "fn": 41,
+                "precision": 0.7357142857142858,
+                "recall": 0.7152777777777778,
+                "f1": 0.7253521126760564
+              },
+              "macro_boundary_f1": 0.7240796019900497,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.995027729967489,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7351213492389963,
+              "merged_pairs": 0,
+              "median_f1": 0.7240796019900497,
+              "median_direction_rate": 0.7351213492389963,
+              "median_count_ratio": 0.995027729967489
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 66,
+                "fp": 30,
+                "fn": 78,
+                "precision": 0.6875,
+                "recall": 0.4583333333333333,
+                "f1": 0.55
+              },
+              "macro_boundary_f1": 0.5497076023391814,
+              "windows_ge_0_6": 0,
+              "windows": 2,
+              "count_ratio_median": 0.6917192579843182,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6110448375154257,
+              "merged_pairs": 0,
+              "median_f1": 0.5497076023391814,
+              "median_direction_rate": 0.6110448375154257,
+              "median_count_ratio": 0.6917192579843182
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 71,
+                "fp": 30,
+                "fn": 73,
+                "precision": 0.7029702970297029,
+                "recall": 0.4930555555555556,
+                "f1": 0.5795918367346938
+              },
+              "macro_boundary_f1": 0.5796607905982907,
+              "windows_ge_0_6": 0,
+              "windows": 2,
+              "count_ratio_median": 0.7275769745649263,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6580337309749074,
+              "merged_pairs": 0,
+              "median_f1": 0.5796607905982907,
+              "median_direction_rate": 0.6580337309749074,
+              "median_count_ratio": 0.7275769745649263
+            }
+          },
+          "AAPL": {
+            "dir_only": {
+              "micro": {
+                "tp": 214,
+                "fp": 77,
+                "fn": 33,
+                "precision": 0.7353951890034365,
+                "recall": 0.8663967611336032,
+                "f1": 0.7955390334572491
+              },
+              "macro_boundary_f1": 0.7926379803459112,
+              "windows_ge_0_6": 4,
+              "windows": 4,
+              "count_ratio_median": 1.256445993031359,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7879580030267481,
+              "merged_pairs": 0,
+              "median_f1": 0.7802836879432624,
+              "median_direction_rate": 0.8030061088022447,
+              "median_count_ratio": 1.256445993031359
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 156,
+                "fp": 40,
+                "fn": 91,
+                "precision": 0.7959183673469388,
+                "recall": 0.631578947368421,
+                "f1": 0.7042889390519187
+              },
+              "macro_boundary_f1": 0.7053900794831226,
+              "windows_ge_0_6": 4,
+              "windows": 4,
+              "count_ratio_median": 0.7967532467532468,
+              "windows_count_within_30pct": 3,
+              "direction_rate_mean": 0.7339989794716469,
+              "merged_pairs": 0,
+              "median_f1": 0.7056480295916916,
+              "median_direction_rate": 0.7360613206715805,
+              "median_count_ratio": 0.7967532467532468
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 160,
+                "fp": 40,
+                "fn": 87,
+                "precision": 0.8,
+                "recall": 0.6477732793522267,
+                "f1": 0.7158836689038032
+              },
+              "macro_boundary_f1": 0.7174591787934685,
+              "windows_ge_0_6": 4,
+              "windows": 4,
+              "count_ratio_median": 0.8383116883116883,
+              "windows_count_within_30pct": 3,
+              "direction_rate_mean": 0.7560178092840094,
+              "merged_pairs": 0,
+              "median_f1": 0.7195121951219512,
+              "median_direction_rate": 0.766127321758628,
+              "median_count_ratio": 0.8383116883116883
+            }
+          },
+          "AMZN": {
+            "dir_only": {
+              "micro": {
+                "tp": 109,
+                "fp": 42,
+                "fn": 19,
+                "precision": 0.7218543046357616,
+                "recall": 0.8515625,
+                "f1": 0.7813620071684588
+              },
+              "macro_boundary_f1": 0.7769641175855215,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.2185405807892777,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7379692464598125,
+              "merged_pairs": 0,
+              "median_f1": 0.7769641175855215,
+              "median_direction_rate": 0.7379692464598125,
+              "median_count_ratio": 1.2185405807892777
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 78,
+                "fp": 24,
+                "fn": 50,
+                "precision": 0.7647058823529411,
+                "recall": 0.609375,
+                "f1": 0.6782608695652174
+              },
+              "macro_boundary_f1": 0.6802721088435374,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.82849342268553,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.665117875495234,
+              "merged_pairs": 0,
+              "median_f1": 0.6802721088435374,
+              "median_direction_rate": 0.665117875495234,
+              "median_count_ratio": 0.82849342268553
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 83,
+                "fp": 26,
+                "fn": 45,
+                "precision": 0.7614678899082569,
+                "recall": 0.6484375,
+                "f1": 0.70042194092827
+              },
+              "macro_boundary_f1": 0.7010893246187364,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.8866964507321917,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.6792864707959048,
+              "merged_pairs": 0,
+              "median_f1": 0.7010893246187364,
+              "median_direction_rate": 0.6792864707959048,
+              "median_count_ratio": 0.8866964507321917
+            }
+          },
+          "PG": {
+            "dir_only": {
+              "micro": {
+                "tp": 117,
+                "fp": 37,
+                "fn": 36,
+                "precision": 0.7597402597402597,
+                "recall": 0.7647058823529411,
+                "f1": 0.762214983713355
+              },
+              "macro_boundary_f1": 0.7623125426039536,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.0218052738336714,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7842325409011489,
+              "merged_pairs": 0,
+              "median_f1": 0.7623125426039536,
+              "median_direction_rate": 0.7842325409011489,
+              "median_count_ratio": 1.0218052738336714
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 85,
+                "fp": 9,
+                "fn": 68,
+                "precision": 0.9042553191489362,
+                "recall": 0.5555555555555556,
+                "f1": 0.6882591093117408
+              },
+              "macro_boundary_f1": 0.6885202388852024,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.6223799864773496,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.750367977974268,
+              "merged_pairs": 0,
+              "median_f1": 0.6885202388852024,
+              "median_direction_rate": 0.750367977974268,
+              "median_count_ratio": 0.6223799864773496
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 86,
+                "fp": 9,
+                "fn": 67,
+                "precision": 0.9052631578947369,
+                "recall": 0.5620915032679739,
+                "f1": 0.6935483870967742
+              },
+              "macro_boundary_f1": 0.6944170447820084,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.6297329276538202,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.7610631651400435,
+              "merged_pairs": 0,
+              "median_f1": 0.6944170447820084,
+              "median_direction_rate": 0.7610631651400435,
+              "median_count_ratio": 0.6297329276538202
+            }
+          }
+        },
+        "failed": []
+      }
+    },
+    {
+      "generated_at": "2026-12-20T01:34:21",
+      "seed": 1,
+      "config": {
+        "epochs": 80,
+        "lr": 0.001,
+        "hidden": 64,
+        "window": 200,
+        "stride": 20,
+        "zscore_mode": "causal",
+        "causal_lookback": 250,
+        "dir_weight_mode": "segment",
+        "bnd_weight": 0.1,
+        "bnd_target_sigma": 0.75
+      },
+      "split": {
+        "train": [
+          "002910",
+          "600028",
+          "600036",
+          "600276",
+          "600519",
+          "600585",
+          "600887",
+          "600900",
+          "601166",
+          "601398",
+          "601857",
+          "601888",
+          "DIS",
+          "GOOGL",
+          "HD",
+          "JNJ",
+          "JPM",
+          "KO",
+          "MA",
+          "MSFT",
+          "NVDA",
+          "V",
+          "WMT",
+          "XOM"
+        ],
+        "dev": [
+          "002415",
+          "600309",
+          "601899",
+          "CRM",
+          "TSLA",
+          "UNH"
+        ],
+        "test": [
+          "600030",
+          "601088",
+          "601318",
+          "AAPL",
+          "AMZN",
+          "PG"
+        ]
+      },
+      "market": {
+        "A": {
+          "n_symbols": 18,
+          "train": [
+            "002910",
+            "600028",
+            "600036",
+            "600276",
+            "600519",
+            "600585",
+            "600887",
+            "600900",
+            "601166",
+            "601398",
+            "601857",
+            "601888"
+          ],
+          "dev": [
+            "002415",
+            "600309",
+            "601899"
+          ],
+          "test": [
+            "600030",
+            "601088",
+            "601318"
+          ]
+        },
+        "US": {
+          "n_symbols": 18,
+          "train": [
+            "DIS",
+            "GOOGL",
+            "HD",
+            "JNJ",
+            "JPM",
+            "KO",
+            "MA",
+            "MSFT",
+            "NVDA",
+            "V",
+            "WMT",
+            "XOM"
+          ],
+          "dev": [
+            "CRM",
+            "TSLA",
+            "UNH"
+          ],
+          "test": [
+            "AAPL",
+            "AMZN",
+            "PG"
+          ]
+        }
+      },
+      "windows": {
+        "dev": [
+          {
+            "key": "002415_20100528_20121231",
+            "symbol": "002415",
+            "market": "A",
+            "file": "data/stock/labelled/002415_20100528_20121231.csv",
+            "sha256": "d2b252898bfe17aa8a75fedd42be6246e84391ba32d6ab581cdd80d0442ede86",
+            "split": "dev",
+            "start": "2010-05-28",
+            "end": "2012-12-31",
+            "trading_days": 624,
+            "segments": 55
+          },
+          {
+            "key": "002415_20150105_20171229",
+            "symbol": "002415",
+            "market": "A",
+            "file": "data/stock/labelled/002415_20150105_20171229.csv",
+            "sha256": "2951a3f41069f6b6fa0c31da5b3f1b576c899e519fdcff316e7d1841e2132de7",
+            "split": "dev",
+            "start": "2015-01-05",
+            "end": "2017-12-29",
+            "trading_days": 689,
+            "segments": 71
+          },
+          {
+            "key": "600309_20150105_20171204",
+            "symbol": "600309",
+            "market": "A",
+            "file": "data/stock/labelled/600309_20150105_20171204.csv",
+            "sha256": "cc5d33249c0a62f485ff94f37ebf73add2a2a530b0c79d8013c45ba5e299bf84",
+            "split": "dev",
+            "start": "2015-01-05",
+            "end": "2017-12-04",
+            "trading_days": 705,
+            "segments": 56
+          },
+          {
+            "key": "600309_20230103_20251231",
+            "symbol": "600309",
+            "market": "A",
+            "file": "data/stock/labelled/600309_20230103_20251231.csv",
+            "sha256": "29b87a776c4e2308746668926a82721ca262a10b7d8069a738a37c740dfff8ef",
+            "split": "dev",
+            "start": "2023-01-03",
+            "end": "2025-12-31",
+            "trading_days": 727,
+            "segments": 68
+          },
+          {
+            "key": "601899_20100104_20121231",
+            "symbol": "601899",
+            "market": "A",
+            "file": "data/stock/labelled/601899_20100104_20121231.csv",
+            "sha256": "869297d4fc275eaba9b70a7520c895787d521b351882dca63d1e84f6d5544521",
+            "split": "dev",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 720,
+            "segments": 76
+          },
+          {
+            "key": "601899_20150105_20171229",
+            "symbol": "601899",
+            "market": "A",
+            "file": "data/stock/labelled/601899_20150105_20171229.csv",
+            "sha256": "ee9a0aee95730c9f34ea2542ef10233acaea5c888cc04f444711291180f7a0a6",
+            "split": "dev",
+            "start": "2015-01-05",
+            "end": "2017-12-29",
+            "trading_days": 706,
+            "segments": 63
+          },
+          {
+            "key": "CRM_20100104_20121231",
+            "symbol": "CRM",
+            "market": "US",
+            "file": "data/stock/labelled/CRM_20100104_20121231.csv",
+            "sha256": "bf88c39c9dd642650ad79fe025ee98f78aad3553c0f54e280b620c4eba0e4d5b",
+            "split": "dev",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 71
+          },
+          {
+            "key": "CRM_20150102_20171229",
+            "symbol": "CRM",
+            "market": "US",
+            "file": "data/stock/labelled/CRM_20150102_20171229.csv",
+            "sha256": "a6c9aca00e9e10686b7922880c2a8b8cfac97e9af4b156cc72ded4298f62c503",
+            "split": "dev",
+            "start": "2015-01-02",
+            "end": "2017-12-29",
+            "trading_days": 755,
+            "segments": 55
+          },
+          {
+            "key": "TSLA_20100629_20121231",
+            "symbol": "TSLA",
+            "market": "US",
+            "file": "data/stock/labelled/TSLA_20100629_20121231.csv",
+            "sha256": "f8a6bca7d28e2baf50dd09904f6b2f0ed6172df8713254b5b5a2034efab14928",
+            "split": "dev",
+            "start": "2010-06-29",
+            "end": "2012-12-31",
+            "trading_days": 632,
+            "segments": 69
+          },
+          {
+            "key": "TSLA_20150102_20171229",
+            "symbol": "TSLA",
+            "market": "US",
+            "file": "data/stock/labelled/TSLA_20150102_20171229.csv",
+            "sha256": "1f42284ce4f3896193cf0ff0fd2f33bd8b652d91cd28a1121ce87c21359202a9",
+            "split": "dev",
+            "start": "2015-01-02",
+            "end": "2017-12-29",
+            "trading_days": 755,
+            "segments": 70
+          },
+          {
+            "key": "TSLA_20200102_20221230",
+            "symbol": "TSLA",
+            "market": "US",
+            "file": "data/stock/labelled/TSLA_20200102_20221230.csv",
+            "sha256": "7f018d07d56d0a1f314181c9b00cbf76756f2a63db55a62176df10329bea7022",
+            "split": "dev",
+            "start": "2020-01-02",
+            "end": "2022-12-30",
+            "trading_days": 756,
+            "segments": 72
+          },
+          {
+            "key": "UNH_20100104_20121231",
+            "symbol": "UNH",
+            "market": "US",
+            "file": "data/stock/labelled/UNH_20100104_20121231.csv",
+            "sha256": "3028035fbb94e6d4cc690589949ecfd2adc293bf56e4473b43fea61b3ef8a00a",
+            "split": "dev",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 66
+          },
+          {
+            "key": "UNH_20150102_20171229",
+            "symbol": "UNH",
+            "market": "US",
+            "file": "data/stock/labelled/UNH_20150102_20171229.csv",
+            "sha256": "d0cc16b89906ab71c0f4e73a6d271d8787fa289d069c142be584219c9c59c9ee",
+            "split": "dev",
+            "start": "2015-01-02",
+            "end": "2017-12-29",
+            "trading_days": 755,
+            "segments": 53
+          }
+        ],
+        "test": [
+          {
+            "key": "600030_20100104_20121231",
+            "symbol": "600030",
+            "market": "A",
+            "file": "data/stock/labelled/600030_20100104_20121231.csv",
+            "sha256": "be64da2b2ad2d6d792e53c2b1ee88378e16a629d4de4f4e4f010b5631d4f9268",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 706,
+            "segments": 89
+          },
+          {
+            "key": "600030_20150105_20171229",
+            "symbol": "600030",
+            "market": "A",
+            "file": "data/stock/labelled/600030_20150105_20171229.csv",
+            "sha256": "3058ddb8cc4552008d2c37301eec16f634e217513a276bdce51e7a464bd7b02d",
+            "split": "test",
+            "start": "2015-01-05",
+            "end": "2017-12-29",
+            "trading_days": 732,
+            "segments": 70
+          },
+          {
+            "key": "600030_20200102_20221230",
+            "symbol": "600030",
+            "market": "A",
+            "file": "data/stock/labelled/600030_20200102_20221230.csv",
+            "sha256": "3c498472f01d4f4fa258dac5a851d5189a3f835250c9e9d3d771d97636fbe906",
+            "split": "test",
+            "start": "2020-01-02",
+            "end": "2022-12-30",
+            "trading_days": 722,
+            "segments": 76
+          },
+          {
+            "key": "600030_20230103_20251231",
+            "symbol": "600030",
+            "market": "A",
+            "file": "data/stock/labelled/600030_20230103_20251231.csv",
+            "sha256": "9f02423a8d042c7418e3dc876e06c23546591699f022edb27f78caa32a0863e1",
+            "split": "test",
+            "start": "2023-01-03",
+            "end": "2025-12-31",
+            "trading_days": 727,
+            "segments": 81
+          },
+          {
+            "key": "601088_20100104_20121231",
+            "symbol": "601088",
+            "market": "A",
+            "file": "data/stock/labelled/601088_20100104_20121231.csv",
+            "sha256": "f08a3575a816e303ea159eb93a4b83f05d551838d2931c3e846c0f2b944cb3b8",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 726,
+            "segments": 73
+          },
+          {
+            "key": "601088_20150105_20171229",
+            "symbol": "601088",
+            "market": "A",
+            "file": "data/stock/labelled/601088_20150105_20171229.csv",
+            "sha256": "16530c7aa6c7289859343e77f82dec4c38ebc5bec169af24e27107c38346044b",
+            "split": "test",
+            "start": "2015-01-05",
+            "end": "2017-12-29",
+            "trading_days": 668,
+            "segments": 59
+          },
+          {
+            "key": "601318_20100104_20121231",
+            "symbol": "601318",
+            "market": "A",
+            "file": "data/stock/labelled/601318_20100104_20121231.csv",
+            "sha256": "ae1dd21036d527c49067a5fd21e5e75d398b933679fd6dcabab4374a498f6a1d",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 676,
+            "segments": 84
+          },
+          {
+            "key": "601318_20230103_20251231",
+            "symbol": "601318",
+            "market": "A",
+            "file": "data/stock/labelled/601318_20230103_20251231.csv",
+            "sha256": "a8edcb094c7e304821466bfb11dc3c5d91ccc4c13d27680d1c2addad6f5ff7b6",
+            "split": "test",
+            "start": "2023-01-03",
+            "end": "2025-12-31",
+            "trading_days": 727,
+            "segments": 64
+          },
+          {
+            "key": "AAPL_20100104_20121231",
+            "symbol": "AAPL",
+            "market": "US",
+            "file": "data/stock/labelled/AAPL_20100104_20121231.csv",
+            "sha256": "072488d584d4c21db8ce3f67072cbe05ff4a81047c244970c520102237555b10",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 91
+          },
+          {
+            "key": "AAPL_20140102_20151231",
+            "symbol": "AAPL",
+            "market": "US",
+            "file": "data/stock/labelled/AAPL_20140102_20151231.csv",
+            "sha256": "5baa25a22f3e65c6477d4d0b5158a3180f6c816fea9f5b42d8bf5944afa7ea27",
+            "split": "test",
+            "start": "2014-01-02",
+            "end": "2015-12-31",
+            "trading_days": 504,
+            "segments": 41
+          },
+          {
+            "key": "AAPL_20150102_20171229",
+            "symbol": "AAPL",
+            "market": "US",
+            "file": "data/stock/labelled/AAPL_20150102_20171229.csv",
+            "sha256": "cbc124e9acf8e3e83dfece6d2378b3b14b88f31af60253af21d50d572b7d42eb",
+            "split": "test",
+            "start": "2015-01-02",
+            "end": "2017-12-29",
+            "trading_days": 755,
+            "segments": 70
+          },
+          {
+            "key": "AAPL_20230703_20251231",
+            "symbol": "AAPL",
+            "market": "US",
+            "file": "data/stock/labelled/AAPL_20230703_20251231.csv",
+            "sha256": "02437f7dfeb764806939ef01cd3d41551f2671516222d110f94ee77ff5d637a8",
+            "split": "test",
+            "start": "2023-07-03",
+            "end": "2025-12-31",
+            "trading_days": 628,
+            "segments": 55
+          },
+          {
+            "key": "AMZN_20100104_20121231",
+            "symbol": "AMZN",
+            "market": "US",
+            "file": "data/stock/labelled/AMZN_20100104_20121231.csv",
+            "sha256": "907c24adf0ecdc4f01ff609d0aa443d30587ddf6766808048323ad005d2bb06a",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 80
+          },
+          {
+            "key": "AMZN_20170103_20190628",
+            "symbol": "AMZN",
+            "market": "US",
+            "file": "data/stock/labelled/AMZN_20170103_20190628.csv",
+            "sha256": "e02d9e74d82409c5e937d06e6c638466186ba4705356f45f2976eb5f01935e2a",
+            "split": "test",
+            "start": "2017-01-03",
+            "end": "2019-06-28",
+            "trading_days": 626,
+            "segments": 51
+          },
+          {
+            "key": "PG_20100104_20121231",
+            "symbol": "PG",
+            "market": "US",
+            "file": "data/stock/labelled/PG_20100104_20121231.csv",
+            "sha256": "748f470388c250fa6510dfbd36efc5cfbe0887148debba4562535b47da7506db",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 89
+          },
+          {
+            "key": "PG_20200102_20221230",
+            "symbol": "PG",
+            "market": "US",
+            "file": "data/stock/labelled/PG_20200102_20221230.csv",
+            "sha256": "9bf33d5fbfbae2fc4e796adcf96dafafdf2bff30d6473b9dc83b7cfafdc12bd0",
+            "split": "test",
+            "start": "2020-01-02",
+            "end": "2022-12-30",
+            "trading_days": 756,
+            "segments": 69
+          }
+        ]
+      },
+      "n_samples": {
+        "train": 1709,
+        "dev": 343,
+        "test": 409
+      },
+      "params": {
+        "path": "artifacts\\stock\\dense_seed1_params.npz",
+        "bytes": 168599,
+        "sha256": "bca38d4613df415672f52e8c891c4830fa7c26b4abcbdc3c449c8b6dd7cae33b"
+      },
+      "provenance": {
+        "git_head": "15f854b7d323d542abbd96cccf2acea5888afb4a",
+        "config_sha256": "371d4397d09baaa7833756319e26580073bcf906537819119b2ce67014e79de6",
+        "dataset_sha256": "e4e315aa5282fe6a18123a457c5781db1450c871124eea6ca550dcd62694fc03",
+        "manifest_sha256": "357a2355113584940760e36b29291bf156f4c022222c3b9b6683bcb4d963e061"
+      },
+      "training": {
+        "stop_reason": "early_stop",
+        "best_loss": 0.37279860965002354,
+        "n_steps": 1070,
+        "history_tail": [
+          {
+            "epoch": 6,
+            "loss": 0.2656916607206114,
+            "val_loss": 0.44935296078523,
+            "steps": 642
+          },
+          {
+            "epoch": 7,
+            "loss": 0.24814127229641533,
+            "val_loss": 0.4570122629404068,
+            "steps": 749
+          },
+          {
+            "epoch": 8,
+            "loss": 0.2281005728467603,
+            "val_loss": 0.46641682634750997,
+            "steps": 856
+          },
+          {
+            "epoch": 9,
+            "loss": 0.21584158436717263,
+            "val_loss": 0.4774245664477348,
+            "steps": 963
+          },
+          {
+            "epoch": 10,
+            "loss": 0.1991796240210533,
+            "val_loss": 0.4921824639042218,
+            "steps": 1070
+          }
+        ]
+      },
+      "elapsed_s": 184.7,
+      "dev": {
+        "funds": [
+          "002415",
+          "600309",
+          "601899",
+          "CRM",
+          "TSLA",
+          "UNH"
+        ],
+        "windows": 13,
+        "n_boundaries": 829,
+        "settings": {
+          "dir_only": {
+            "summary": {
+              "micro": {
+                "tp": 641,
+                "fp": 279,
+                "fn": 187,
+                "precision": 0.6967391304347826,
+                "recall": 0.7741545893719807,
+                "f1": 0.7334096109839817
+              },
+              "macro_boundary_f1": 0.7328167541139785,
+              "windows_ge_0_6": 13,
+              "windows": 13,
+              "count_ratio_median": 1.0571428571428572,
+              "windows_count_within_30pct": 10,
+              "direction_rate_mean": 0.7324071031701025,
+              "merged_pairs": 0,
+              "median_f1": 0.7368421052631579,
+              "median_direction_rate": 0.7295454545454545,
+              "median_count_ratio": 1.0571428571428572
+            }
+          },
+          "dir_boundary_w1": {
+            "summary": {
+              "micro": {
+                "tp": 488,
+                "fp": 133,
+                "fn": 340,
+                "precision": 0.785829307568438,
+                "recall": 0.5893719806763285,
+                "f1": 0.673567977915804
+              },
+              "macro_boundary_f1": 0.6755374864058804,
+              "windows_ge_0_6": 11,
+              "windows": 13,
+              "count_ratio_median": 0.7285714285714285,
+              "windows_count_within_30pct": 8,
+              "direction_rate_mean": 0.7012161737274645,
+              "merged_pairs": 0,
+              "median_f1": 0.6785714285714286,
+              "median_direction_rate": 0.7142857142857143,
+              "median_count_ratio": 0.7285714285714285
+            }
+          },
+          "dir_boundary_w05": {
+            "summary": {
+              "micro": {
+                "tp": 510,
+                "fp": 144,
+                "fn": 318,
+                "precision": 0.7798165137614679,
+                "recall": 0.6159420289855072,
+                "f1": 0.6882591093117408
+              },
+              "macro_boundary_f1": 0.6899267934278221,
+              "windows_ge_0_6": 13,
+              "windows": 13,
+              "count_ratio_median": 0.7636363636363637,
+              "windows_count_within_30pct": 10,
+              "direction_rate_mean": 0.7177646771064728,
+              "merged_pairs": 0,
+              "median_f1": 0.6942148760330579,
+              "median_direction_rate": 0.7272727272727273,
+              "median_count_ratio": 0.7636363636363637
+            }
+          }
+        },
+        "per_fund": {
+          "002415": {
+            "dir_only": {
+              "micro": {
+                "tp": 98,
+                "fp": 35,
+                "fn": 26,
+                "precision": 0.7368421052631579,
+                "recall": 0.7903225806451613,
+                "f1": 0.7626459143968871
+              },
+              "macro_boundary_f1": 0.7635823429541595,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.0961587708066582,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7398091838533404,
+              "merged_pairs": 0,
+              "median_f1": 0.7635823429541595,
+              "median_direction_rate": 0.7398091838533404,
+              "median_count_ratio": 1.0961587708066582
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 69,
+                "fp": 13,
+                "fn": 55,
+                "precision": 0.8414634146341463,
+                "recall": 0.5564516129032258,
+                "f1": 0.6699029126213593
+              },
+              "macro_boundary_f1": 0.6765827612509534,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.6714468629961587,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7072360303190551,
+              "merged_pairs": 0,
+              "median_f1": 0.6765827612509534,
+              "median_direction_rate": 0.7072360303190551,
+              "median_count_ratio": 0.6714468629961587
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 73,
+                "fp": 14,
+                "fn": 51,
+                "precision": 0.8390804597701149,
+                "recall": 0.5887096774193549,
+                "f1": 0.6919431279620853
+              },
+              "macro_boundary_f1": 0.6979128856624319,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.7128040973111396,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7234664198836595,
+              "merged_pairs": 0,
+              "median_f1": 0.6979128856624319,
+              "median_direction_rate": 0.7234664198836595,
+              "median_count_ratio": 0.7128040973111396
+            }
+          },
+          "600309": {
+            "dir_only": {
+              "micro": {
+                "tp": 95,
+                "fp": 37,
+                "fn": 25,
+                "precision": 0.7196969696969697,
+                "recall": 0.7916666666666666,
+                "f1": 0.753968253968254
+              },
+              "macro_boundary_f1": 0.7504273504273504,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.1042062415196743,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7524313909391184,
+              "merged_pairs": 0,
+              "median_f1": 0.7504273504273504,
+              "median_direction_rate": 0.7524313909391184,
+              "median_count_ratio": 1.1042062415196743
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 81,
+                "fp": 27,
+                "fn": 39,
+                "precision": 0.75,
+                "recall": 0.675,
+                "f1": 0.7105263157894737
+              },
+              "macro_boundary_f1": 0.7115934193249401,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.9088195386702849,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7075738422433362,
+              "merged_pairs": 0,
+              "median_f1": 0.7115934193249401,
+              "median_direction_rate": 0.7075738422433362,
+              "median_count_ratio": 0.9088195386702849
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 81,
+                "fp": 27,
+                "fn": 39,
+                "precision": 0.75,
+                "recall": 0.675,
+                "f1": 0.7105263157894737
+              },
+              "macro_boundary_f1": 0.7115934193249401,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.9088195386702849,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.703980277018853,
+              "merged_pairs": 0,
+              "median_f1": 0.7115934193249401,
+              "median_direction_rate": 0.703980277018853,
+              "median_count_ratio": 0.9088195386702849
+            }
+          },
+          "601899": {
+            "dir_only": {
+              "micro": {
+                "tp": 92,
+                "fp": 38,
+                "fn": 45,
+                "precision": 0.7076923076923077,
+                "recall": 0.6715328467153284,
+                "f1": 0.6891385767790262
+              },
+              "macro_boundary_f1": 0.688819039066008,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.9634502923976609,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7363187122796091,
+              "merged_pairs": 0,
+              "median_f1": 0.688819039066008,
+              "median_direction_rate": 0.7363187122796091,
+              "median_count_ratio": 0.9634502923976609
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 71,
+                "fp": 21,
+                "fn": 66,
+                "precision": 0.7717391304347826,
+                "recall": 0.5182481751824818,
+                "f1": 0.6200873362445415
+              },
+              "macro_boundary_f1": 0.6209344938158498,
+              "windows_ge_0_6": 1,
+              "windows": 2,
+              "count_ratio_median": 0.6862990810359231,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6990876670077257,
+              "merged_pairs": 0,
+              "median_f1": 0.6209344938158498,
+              "median_direction_rate": 0.6990876670077257,
+              "median_count_ratio": 0.6862990810359231
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 73,
+                "fp": 24,
+                "fn": 64,
+                "precision": 0.7525773195876289,
+                "recall": 0.5328467153284672,
+                "f1": 0.6239316239316239
+              },
+              "macro_boundary_f1": 0.6241228070175439,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.7232664995822891,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7134677550899358,
+              "merged_pairs": 0,
+              "median_f1": 0.6241228070175439,
+              "median_direction_rate": 0.7134677550899358,
+              "median_count_ratio": 0.7232664995822891
+            }
+          },
+          "CRM": {
+            "dir_only": {
+              "micro": {
+                "tp": 106,
+                "fp": 46,
+                "fn": 18,
+                "precision": 0.6973684210526315,
+                "recall": 0.8548387096774194,
+                "f1": 0.7681159420289855
+              },
+              "macro_boundary_f1": 0.7670454545454546,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.2463508322663253,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7646979199566846,
+              "merged_pairs": 0,
+              "median_f1": 0.7670454545454546,
+              "median_direction_rate": 0.7646979199566846,
+              "median_count_ratio": 1.2463508322663253
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 75,
+                "fp": 23,
+                "fn": 49,
+                "precision": 0.7653061224489796,
+                "recall": 0.6048387096774194,
+                "f1": 0.6756756756756757
+              },
+              "macro_boundary_f1": 0.6781440781440782,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.8107554417413572,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7235873603152401,
+              "merged_pairs": 0,
+              "median_f1": 0.6781440781440782,
+              "median_direction_rate": 0.7235873603152401,
+              "median_count_ratio": 0.8107554417413572
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 77,
+                "fp": 25,
+                "fn": 47,
+                "precision": 0.7549019607843137,
+                "recall": 0.6209677419354839,
+                "f1": 0.6814159292035398
+              },
+              "macro_boundary_f1": 0.6829594647776467,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.8389244558258643,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7327287220442479,
+              "merged_pairs": 0,
+              "median_f1": 0.6829594647776467,
+              "median_direction_rate": 0.7327287220442479,
+              "median_count_ratio": 0.8389244558258643
+            }
+          },
+          "TSLA": {
+            "dir_only": {
+              "micro": {
+                "tp": 145,
+                "fp": 61,
+                "fn": 62,
+                "precision": 0.7038834951456311,
+                "recall": 0.7004830917874396,
+                "f1": 0.7021791767554479
+              },
+              "macro_boundary_f1": 0.7018293493714648,
+              "windows_ge_0_6": 3,
+              "windows": 3,
+              "count_ratio_median": 1.0147058823529411,
+              "windows_count_within_30pct": 3,
+              "direction_rate_mean": 0.6834295383397057,
+              "merged_pairs": 0,
+              "median_f1": 0.7323943661971831,
+              "median_direction_rate": 0.7258064516129032,
+              "median_count_ratio": 1.0147058823529411
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 114,
+                "fp": 24,
+                "fn": 93,
+                "precision": 0.8260869565217391,
+                "recall": 0.5507246376811594,
+                "f1": 0.6608695652173913
+              },
+              "macro_boundary_f1": 0.6604142794105018,
+              "windows_ge_0_6": 2,
+              "windows": 3,
+              "count_ratio_median": 0.6527777777777778,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6967836259894242,
+              "merged_pairs": 0,
+              "median_f1": 0.6605504587155964,
+              "median_direction_rate": 0.7159090909090909,
+              "median_count_ratio": 0.6527777777777778
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 117,
+                "fp": 27,
+                "fn": 90,
+                "precision": 0.8125,
+                "recall": 0.5652173913043478,
+                "f1": 0.6666666666666666
+              },
+              "macro_boundary_f1": 0.6670419044025456,
+              "windows_ge_0_6": 3,
+              "windows": 3,
+              "count_ratio_median": 0.7285714285714285,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7174005312020828,
+              "merged_pairs": 0,
+              "median_f1": 0.6605504587155964,
+              "median_direction_rate": 0.7272727272727273,
+              "median_count_ratio": 0.7285714285714285
+            }
+          },
+          "UNH": {
+            "dir_only": {
+              "micro": {
+                "tp": 105,
+                "fp": 62,
+                "fn": 11,
+                "precision": 0.6287425149700598,
+                "recall": 0.9051724137931034,
+                "f1": 0.7420494699646644
+              },
+              "macro_boundary_f1": 0.7406906906906907,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.4462989840348333,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.7422446560673561,
+              "merged_pairs": 0,
+              "median_f1": 0.7406906906906907,
+              "median_direction_rate": 0.7422446560673561,
+              "median_count_ratio": 1.4462989840348333
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 78,
+                "fp": 25,
+                "fn": 38,
+                "precision": 0.7572815533980582,
+                "recall": 0.6724137931034483,
+                "f1": 0.7123287671232876
+              },
+              "macro_boundary_f1": 0.7131174899866488,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.9052249637155297,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.6752447903590258,
+              "merged_pairs": 0,
+              "median_f1": 0.7131174899866488,
+              "median_direction_rate": 0.6752447903590258,
+              "median_count_ratio": 0.9052249637155297
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 89,
+                "fp": 27,
+                "fn": 27,
+                "precision": 0.7672413793103449,
+                "recall": 0.7672413793103449,
+                "f1": 0.7672413793103449
+              },
+              "macro_boundary_f1": 0.767372723894463,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.0191582002902757,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7157264303522529,
+              "merged_pairs": 0,
+              "median_f1": 0.767372723894463,
+              "median_direction_rate": 0.7157264303522529,
+              "median_count_ratio": 1.0191582002902757
+            }
+          }
+        },
+        "failed": []
+      },
+      "test": {
+        "funds": [
+          "600030",
+          "601088",
+          "601318",
+          "AAPL",
+          "AMZN",
+          "PG"
+        ],
+        "windows": 16,
+        "n_boundaries": 1115,
+        "settings": {
+          "dir_only": {
+            "summary": {
+              "micro": {
+                "tp": 874,
+                "fp": 274,
+                "fn": 233,
+                "precision": 0.7613240418118467,
+                "recall": 0.7895212285456188,
+                "f1": 0.7751662971175166
+              },
+              "macro_boundary_f1": 0.7740498719169195,
+              "windows_ge_0_6": 16,
+              "windows": 16,
+              "count_ratio_median": 1.044632582607266,
+              "windows_count_within_30pct": 14,
+              "direction_rate_mean": 0.7553038802234199,
+              "merged_pairs": 0,
+              "median_f1": 0.7657321500605083,
+              "median_direction_rate": 0.7489003470016129,
+              "median_count_ratio": 1.044632582607266
+            }
+          },
+          "dir_boundary_w1": {
+            "summary": {
+              "micro": {
+                "tp": 617,
+                "fp": 139,
+                "fn": 490,
+                "precision": 0.8161375661375662,
+                "recall": 0.5573622402890696,
+                "f1": 0.6623725174449813
+              },
+              "macro_boundary_f1": 0.6648646453894723,
+              "windows_ge_0_6": 14,
+              "windows": 16,
+              "count_ratio_median": 0.6658215010141988,
+              "windows_count_within_30pct": 6,
+              "direction_rate_mean": 0.6965953316463032,
+              "merged_pairs": 0,
+              "median_f1": 0.6611842105263157,
+              "median_direction_rate": 0.7127992799279927,
+              "median_count_ratio": 0.6658215010141988
+            }
+          },
+          "dir_boundary_w05": {
+            "summary": {
+              "micro": {
+                "tp": 646,
+                "fp": 150,
+                "fn": 461,
+                "precision": 0.8115577889447236,
+                "recall": 0.5835591689250226,
+                "f1": 0.6789280084077772
+              },
+              "macro_boundary_f1": 0.6817675105329077,
+              "windows_ge_0_6": 15,
+              "windows": 16,
+              "count_ratio_median": 0.684629294755877,
+              "windows_count_within_30pct": 7,
+              "direction_rate_mean": 0.7195343878980388,
+              "merged_pairs": 0,
+              "median_f1": 0.6797273190621815,
+              "median_direction_rate": 0.7206454776718668,
+              "median_count_ratio": 0.684629294755877
+            }
+          }
+        },
+        "per_fund": {
+          "600030": {
+            "dir_only": {
+              "micro": {
+                "tp": 239,
+                "fp": 70,
+                "fn": 66,
+                "precision": 0.7734627831715211,
+                "recall": 0.7836065573770492,
+                "f1": 0.7785016286644951
+              },
+              "macro_boundary_f1": 0.7770449949021377,
+              "windows_ge_0_6": 4,
+              "windows": 4,
+              "count_ratio_median": 0.9998291182501708,
+              "windows_count_within_30pct": 4,
+              "direction_rate_mean": 0.7400819876707401,
+              "merged_pairs": 0,
+              "median_f1": 0.7617585117585117,
+              "median_direction_rate": 0.7526990553306343,
+              "median_count_ratio": 0.9998291182501708
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 162,
+                "fp": 38,
+                "fn": 143,
+                "precision": 0.81,
+                "recall": 0.5311475409836065,
+                "f1": 0.6415841584158416
+              },
+              "macro_boundary_f1": 0.6407299101119347,
+              "windows_ge_0_6": 3,
+              "windows": 4,
+              "count_ratio_median": 0.64576802507837,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.690374702755748,
+              "merged_pairs": 0,
+              "median_f1": 0.6386782231852655,
+              "median_direction_rate": 0.7226034761459863,
+              "median_count_ratio": 0.64576802507837
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 169,
+                "fp": 41,
+                "fn": 136,
+                "precision": 0.8047619047619048,
+                "recall": 0.5540983606557377,
+                "f1": 0.6563106796116505
+              },
+              "macro_boundary_f1": 0.6554090536477057,
+              "windows_ge_0_6": 3,
+              "windows": 4,
+              "count_ratio_median": 0.6767427974324526,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6965409928559705,
+              "merged_pairs": 0,
+              "median_f1": 0.6596055088702147,
+              "median_direction_rate": 0.6937128323768,
+              "median_count_ratio": 0.6767427974324526
+            }
+          },
+          "601088": {
+            "dir_only": {
+              "micro": {
+                "tp": 103,
+                "fp": 31,
+                "fn": 27,
+                "precision": 0.7686567164179104,
+                "recall": 0.7923076923076923,
+                "f1": 0.7803030303030303
+              },
+              "macro_boundary_f1": 0.7819210344031402,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.0371488274901324,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7450478428739298,
+              "merged_pairs": 0,
+              "median_f1": 0.7819210344031402,
+              "median_direction_rate": 0.7450478428739298,
+              "median_count_ratio": 1.0371488274901324
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 78,
+                "fp": 23,
+                "fn": 52,
+                "precision": 0.7722772277227723,
+                "recall": 0.6,
+                "f1": 0.6753246753246753
+              },
+              "macro_boundary_f1": 0.6755151150548955,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.7899930345948456,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6844010865749997,
+              "merged_pairs": 0,
+              "median_f1": 0.6755151150548955,
+              "median_direction_rate": 0.6844010865749997,
+              "median_count_ratio": 0.7899930345948456
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 80,
+                "fp": 24,
+                "fn": 50,
+                "precision": 0.7692307692307693,
+                "recall": 0.6153846153846154,
+                "f1": 0.6837606837606838
+              },
+              "macro_boundary_f1": 0.6834495412844037,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.810540979800325,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7238581042928869,
+              "merged_pairs": 0,
+              "median_f1": 0.6834495412844037,
+              "median_direction_rate": 0.7238581042928869,
+              "median_count_ratio": 0.810540979800325
+            }
+          },
+          "601318": {
+            "dir_only": {
+              "micro": {
+                "tp": 106,
+                "fp": 31,
+                "fn": 38,
+                "precision": 0.7737226277372263,
+                "recall": 0.7361111111111112,
+                "f1": 0.7544483985765125
+              },
+              "macro_boundary_f1": 0.7547466747893188,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.9769554408108625,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7256478815302345,
+              "merged_pairs": 0,
+              "median_f1": 0.7547466747893188,
+              "median_direction_rate": 0.7256478815302345,
+              "median_count_ratio": 0.9769554408108625
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 74,
+                "fp": 19,
+                "fn": 70,
+                "precision": 0.7956989247311828,
+                "recall": 0.5138888888888888,
+                "f1": 0.6244725738396625
+              },
+              "macro_boundary_f1": 0.6221423436376707,
+              "windows_ge_0_6": 1,
+              "windows": 2,
+              "count_ratio_median": 0.6602600879709313,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6719744960921432,
+              "merged_pairs": 0,
+              "median_f1": 0.6221423436376707,
+              "median_direction_rate": 0.6719744960921432,
+              "median_count_ratio": 0.6602600879709313
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 81,
+                "fp": 18,
+                "fn": 63,
+                "precision": 0.8181818181818182,
+                "recall": 0.5625,
+                "f1": 0.6666666666666666
+              },
+              "macro_boundary_f1": 0.6666666666666666,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.7040543124880474,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7089839572192513,
+              "merged_pairs": 0,
+              "median_f1": 0.6666666666666666,
+              "median_direction_rate": 0.7089839572192513,
+              "median_count_ratio": 0.7040543124880474
+            }
+          },
+          "AAPL": {
+            "dir_only": {
+              "micro": {
+                "tp": 212,
+                "fp": 69,
+                "fn": 35,
+                "precision": 0.7544483985765125,
+                "recall": 0.8582995951417004,
+                "f1": 0.803030303030303
+              },
+              "macro_boundary_f1": 0.8020139261467985,
+              "windows_ge_0_6": 4,
+              "windows": 4,
+              "count_ratio_median": 1.2106271777003483,
+              "windows_count_within_30pct": 3,
+              "direction_rate_mean": 0.7745461289345663,
+              "merged_pairs": 0,
+              "median_f1": 0.7975227502527806,
+              "median_direction_rate": 0.7736767888765003,
+              "median_count_ratio": 1.2106271777003483
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 151,
+                "fp": 28,
+                "fn": 96,
+                "precision": 0.8435754189944135,
+                "recall": 0.611336032388664,
+                "f1": 0.7089201877934272
+              },
+              "macro_boundary_f1": 0.7134222939424032,
+              "windows_ge_0_6": 4,
+              "windows": 4,
+              "count_ratio_median": 0.7533101045296167,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7188644578184495,
+              "merged_pairs": 0,
+              "median_f1": 0.6908270676691729,
+              "median_direction_rate": 0.7429130736445634,
+              "median_count_ratio": 0.7533101045296167
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 156,
+                "fp": 31,
+                "fn": 91,
+                "precision": 0.8342245989304813,
+                "recall": 0.631578947368421,
+                "f1": 0.7188940092165899
+              },
+              "macro_boundary_f1": 0.7254562156799556,
+              "windows_ge_0_6": 4,
+              "windows": 4,
+              "count_ratio_median": 0.7818815331010454,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7359224317931393,
+              "merged_pairs": 0,
+              "median_f1": 0.7181609195402299,
+              "median_direction_rate": 0.7347771500313873,
+              "median_count_ratio": 0.7818815331010454
+            }
+          },
+          "AMZN": {
+            "dir_only": {
+              "micro": {
+                "tp": 108,
+                "fp": 48,
+                "fn": 20,
+                "precision": 0.6923076923076923,
+                "recall": 0.84375,
+                "f1": 0.7605633802816901
+              },
+              "macro_boundary_f1": 0.7514013028329041,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.2571357656986843,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7546797160004708,
+              "merged_pairs": 0,
+              "median_f1": 0.7514013028329041,
+              "median_direction_rate": 0.7546797160004708,
+              "median_count_ratio": 1.2571357656986843
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 74,
+                "fp": 19,
+                "fn": 54,
+                "precision": 0.7956989247311828,
+                "recall": 0.578125,
+                "f1": 0.669683257918552
+              },
+              "macro_boundary_f1": 0.6722110215053764,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.7541573591461901,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6760542109598713,
+              "merged_pairs": 0,
+              "median_f1": 0.6722110215053764,
+              "median_direction_rate": 0.6760542109598713,
+              "median_count_ratio": 0.7541573591461901
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 79,
+                "fp": 21,
+                "fn": 49,
+                "precision": 0.79,
+                "recall": 0.6171875,
+                "f1": 0.6929824561403509
+              },
+              "macro_boundary_f1": 0.6940269142992052,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.8123603871928518,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7064527517357706,
+              "merged_pairs": 0,
+              "median_f1": 0.6940269142992052,
+              "median_direction_rate": 0.7064527517357706,
+              "median_count_ratio": 0.8123603871928518
+            }
+          },
+          "PG": {
+            "dir_only": {
+              "micro": {
+                "tp": 106,
+                "fp": 25,
+                "fn": 47,
+                "precision": 0.8091603053435115,
+                "recall": 0.6928104575163399,
+                "f1": 0.7464788732394366
+              },
+              "macro_boundary_f1": 0.7462121212121212,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.8703515889114266,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7877993681721114,
+              "merged_pairs": 0,
+              "median_f1": 0.7462121212121212,
+              "median_direction_rate": 0.7877993681721114,
+              "median_count_ratio": 0.8703515889114266
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 78,
+                "fp": 12,
+                "fn": 75,
+                "precision": 0.8666666666666667,
+                "recall": 0.5098039215686274,
+                "f1": 0.6419753086419753
+              },
+              "macro_boundary_f1": 0.6407442748091603,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.6026031102096011,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.7218545383950159,
+              "merged_pairs": 0,
+              "median_f1": 0.6407442748091603,
+              "median_direction_rate": 0.7218545383950159,
+              "median_count_ratio": 0.6026031102096011
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 81,
+                "fp": 15,
+                "fn": 72,
+                "precision": 0.84375,
+                "recall": 0.5294117647058824,
+                "f1": 0.6506024096385542
+              },
+              "macro_boundary_f1": 0.6482664233576643,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.6370858688302907,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.7520534406381815,
+              "merged_pairs": 0,
+              "median_f1": 0.6482664233576643,
+              "median_direction_rate": 0.7520534406381815,
+              "median_count_ratio": 0.6370858688302907
+            }
+          }
+        },
+        "failed": []
+      }
+    },
+    {
+      "generated_at": "2026-12-20T01:37:36",
+      "seed": 2,
+      "config": {
+        "epochs": 80,
+        "lr": 0.001,
+        "hidden": 64,
+        "window": 200,
+        "stride": 20,
+        "zscore_mode": "causal",
+        "causal_lookback": 250,
+        "dir_weight_mode": "segment",
+        "bnd_weight": 0.1,
+        "bnd_target_sigma": 0.75
+      },
+      "split": {
+        "train": [
+          "002910",
+          "600028",
+          "600036",
+          "600276",
+          "600519",
+          "600585",
+          "600887",
+          "600900",
+          "601166",
+          "601398",
+          "601857",
+          "601888",
+          "DIS",
+          "GOOGL",
+          "HD",
+          "JNJ",
+          "JPM",
+          "KO",
+          "MA",
+          "MSFT",
+          "NVDA",
+          "V",
+          "WMT",
+          "XOM"
+        ],
+        "dev": [
+          "002415",
+          "600309",
+          "601899",
+          "CRM",
+          "TSLA",
+          "UNH"
+        ],
+        "test": [
+          "600030",
+          "601088",
+          "601318",
+          "AAPL",
+          "AMZN",
+          "PG"
+        ]
+      },
+      "market": {
+        "A": {
+          "n_symbols": 18,
+          "train": [
+            "002910",
+            "600028",
+            "600036",
+            "600276",
+            "600519",
+            "600585",
+            "600887",
+            "600900",
+            "601166",
+            "601398",
+            "601857",
+            "601888"
+          ],
+          "dev": [
+            "002415",
+            "600309",
+            "601899"
+          ],
+          "test": [
+            "600030",
+            "601088",
+            "601318"
+          ]
+        },
+        "US": {
+          "n_symbols": 18,
+          "train": [
+            "DIS",
+            "GOOGL",
+            "HD",
+            "JNJ",
+            "JPM",
+            "KO",
+            "MA",
+            "MSFT",
+            "NVDA",
+            "V",
+            "WMT",
+            "XOM"
+          ],
+          "dev": [
+            "CRM",
+            "TSLA",
+            "UNH"
+          ],
+          "test": [
+            "AAPL",
+            "AMZN",
+            "PG"
+          ]
+        }
+      },
+      "windows": {
+        "dev": [
+          {
+            "key": "002415_20100528_20121231",
+            "symbol": "002415",
+            "market": "A",
+            "file": "data/stock/labelled/002415_20100528_20121231.csv",
+            "sha256": "d2b252898bfe17aa8a75fedd42be6246e84391ba32d6ab581cdd80d0442ede86",
+            "split": "dev",
+            "start": "2010-05-28",
+            "end": "2012-12-31",
+            "trading_days": 624,
+            "segments": 55
+          },
+          {
+            "key": "002415_20150105_20171229",
+            "symbol": "002415",
+            "market": "A",
+            "file": "data/stock/labelled/002415_20150105_20171229.csv",
+            "sha256": "2951a3f41069f6b6fa0c31da5b3f1b576c899e519fdcff316e7d1841e2132de7",
+            "split": "dev",
+            "start": "2015-01-05",
+            "end": "2017-12-29",
+            "trading_days": 689,
+            "segments": 71
+          },
+          {
+            "key": "600309_20150105_20171204",
+            "symbol": "600309",
+            "market": "A",
+            "file": "data/stock/labelled/600309_20150105_20171204.csv",
+            "sha256": "cc5d33249c0a62f485ff94f37ebf73add2a2a530b0c79d8013c45ba5e299bf84",
+            "split": "dev",
+            "start": "2015-01-05",
+            "end": "2017-12-04",
+            "trading_days": 705,
+            "segments": 56
+          },
+          {
+            "key": "600309_20230103_20251231",
+            "symbol": "600309",
+            "market": "A",
+            "file": "data/stock/labelled/600309_20230103_20251231.csv",
+            "sha256": "29b87a776c4e2308746668926a82721ca262a10b7d8069a738a37c740dfff8ef",
+            "split": "dev",
+            "start": "2023-01-03",
+            "end": "2025-12-31",
+            "trading_days": 727,
+            "segments": 68
+          },
+          {
+            "key": "601899_20100104_20121231",
+            "symbol": "601899",
+            "market": "A",
+            "file": "data/stock/labelled/601899_20100104_20121231.csv",
+            "sha256": "869297d4fc275eaba9b70a7520c895787d521b351882dca63d1e84f6d5544521",
+            "split": "dev",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 720,
+            "segments": 76
+          },
+          {
+            "key": "601899_20150105_20171229",
+            "symbol": "601899",
+            "market": "A",
+            "file": "data/stock/labelled/601899_20150105_20171229.csv",
+            "sha256": "ee9a0aee95730c9f34ea2542ef10233acaea5c888cc04f444711291180f7a0a6",
+            "split": "dev",
+            "start": "2015-01-05",
+            "end": "2017-12-29",
+            "trading_days": 706,
+            "segments": 63
+          },
+          {
+            "key": "CRM_20100104_20121231",
+            "symbol": "CRM",
+            "market": "US",
+            "file": "data/stock/labelled/CRM_20100104_20121231.csv",
+            "sha256": "bf88c39c9dd642650ad79fe025ee98f78aad3553c0f54e280b620c4eba0e4d5b",
+            "split": "dev",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 71
+          },
+          {
+            "key": "CRM_20150102_20171229",
+            "symbol": "CRM",
+            "market": "US",
+            "file": "data/stock/labelled/CRM_20150102_20171229.csv",
+            "sha256": "a6c9aca00e9e10686b7922880c2a8b8cfac97e9af4b156cc72ded4298f62c503",
+            "split": "dev",
+            "start": "2015-01-02",
+            "end": "2017-12-29",
+            "trading_days": 755,
+            "segments": 55
+          },
+          {
+            "key": "TSLA_20100629_20121231",
+            "symbol": "TSLA",
+            "market": "US",
+            "file": "data/stock/labelled/TSLA_20100629_20121231.csv",
+            "sha256": "f8a6bca7d28e2baf50dd09904f6b2f0ed6172df8713254b5b5a2034efab14928",
+            "split": "dev",
+            "start": "2010-06-29",
+            "end": "2012-12-31",
+            "trading_days": 632,
+            "segments": 69
+          },
+          {
+            "key": "TSLA_20150102_20171229",
+            "symbol": "TSLA",
+            "market": "US",
+            "file": "data/stock/labelled/TSLA_20150102_20171229.csv",
+            "sha256": "1f42284ce4f3896193cf0ff0fd2f33bd8b652d91cd28a1121ce87c21359202a9",
+            "split": "dev",
+            "start": "2015-01-02",
+            "end": "2017-12-29",
+            "trading_days": 755,
+            "segments": 70
+          },
+          {
+            "key": "TSLA_20200102_20221230",
+            "symbol": "TSLA",
+            "market": "US",
+            "file": "data/stock/labelled/TSLA_20200102_20221230.csv",
+            "sha256": "7f018d07d56d0a1f314181c9b00cbf76756f2a63db55a62176df10329bea7022",
+            "split": "dev",
+            "start": "2020-01-02",
+            "end": "2022-12-30",
+            "trading_days": 756,
+            "segments": 72
+          },
+          {
+            "key": "UNH_20100104_20121231",
+            "symbol": "UNH",
+            "market": "US",
+            "file": "data/stock/labelled/UNH_20100104_20121231.csv",
+            "sha256": "3028035fbb94e6d4cc690589949ecfd2adc293bf56e4473b43fea61b3ef8a00a",
+            "split": "dev",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 66
+          },
+          {
+            "key": "UNH_20150102_20171229",
+            "symbol": "UNH",
+            "market": "US",
+            "file": "data/stock/labelled/UNH_20150102_20171229.csv",
+            "sha256": "d0cc16b89906ab71c0f4e73a6d271d8787fa289d069c142be584219c9c59c9ee",
+            "split": "dev",
+            "start": "2015-01-02",
+            "end": "2017-12-29",
+            "trading_days": 755,
+            "segments": 53
+          }
+        ],
+        "test": [
+          {
+            "key": "600030_20100104_20121231",
+            "symbol": "600030",
+            "market": "A",
+            "file": "data/stock/labelled/600030_20100104_20121231.csv",
+            "sha256": "be64da2b2ad2d6d792e53c2b1ee88378e16a629d4de4f4e4f010b5631d4f9268",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 706,
+            "segments": 89
+          },
+          {
+            "key": "600030_20150105_20171229",
+            "symbol": "600030",
+            "market": "A",
+            "file": "data/stock/labelled/600030_20150105_20171229.csv",
+            "sha256": "3058ddb8cc4552008d2c37301eec16f634e217513a276bdce51e7a464bd7b02d",
+            "split": "test",
+            "start": "2015-01-05",
+            "end": "2017-12-29",
+            "trading_days": 732,
+            "segments": 70
+          },
+          {
+            "key": "600030_20200102_20221230",
+            "symbol": "600030",
+            "market": "A",
+            "file": "data/stock/labelled/600030_20200102_20221230.csv",
+            "sha256": "3c498472f01d4f4fa258dac5a851d5189a3f835250c9e9d3d771d97636fbe906",
+            "split": "test",
+            "start": "2020-01-02",
+            "end": "2022-12-30",
+            "trading_days": 722,
+            "segments": 76
+          },
+          {
+            "key": "600030_20230103_20251231",
+            "symbol": "600030",
+            "market": "A",
+            "file": "data/stock/labelled/600030_20230103_20251231.csv",
+            "sha256": "9f02423a8d042c7418e3dc876e06c23546591699f022edb27f78caa32a0863e1",
+            "split": "test",
+            "start": "2023-01-03",
+            "end": "2025-12-31",
+            "trading_days": 727,
+            "segments": 81
+          },
+          {
+            "key": "601088_20100104_20121231",
+            "symbol": "601088",
+            "market": "A",
+            "file": "data/stock/labelled/601088_20100104_20121231.csv",
+            "sha256": "f08a3575a816e303ea159eb93a4b83f05d551838d2931c3e846c0f2b944cb3b8",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 726,
+            "segments": 73
+          },
+          {
+            "key": "601088_20150105_20171229",
+            "symbol": "601088",
+            "market": "A",
+            "file": "data/stock/labelled/601088_20150105_20171229.csv",
+            "sha256": "16530c7aa6c7289859343e77f82dec4c38ebc5bec169af24e27107c38346044b",
+            "split": "test",
+            "start": "2015-01-05",
+            "end": "2017-12-29",
+            "trading_days": 668,
+            "segments": 59
+          },
+          {
+            "key": "601318_20100104_20121231",
+            "symbol": "601318",
+            "market": "A",
+            "file": "data/stock/labelled/601318_20100104_20121231.csv",
+            "sha256": "ae1dd21036d527c49067a5fd21e5e75d398b933679fd6dcabab4374a498f6a1d",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 676,
+            "segments": 84
+          },
+          {
+            "key": "601318_20230103_20251231",
+            "symbol": "601318",
+            "market": "A",
+            "file": "data/stock/labelled/601318_20230103_20251231.csv",
+            "sha256": "a8edcb094c7e304821466bfb11dc3c5d91ccc4c13d27680d1c2addad6f5ff7b6",
+            "split": "test",
+            "start": "2023-01-03",
+            "end": "2025-12-31",
+            "trading_days": 727,
+            "segments": 64
+          },
+          {
+            "key": "AAPL_20100104_20121231",
+            "symbol": "AAPL",
+            "market": "US",
+            "file": "data/stock/labelled/AAPL_20100104_20121231.csv",
+            "sha256": "072488d584d4c21db8ce3f67072cbe05ff4a81047c244970c520102237555b10",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 91
+          },
+          {
+            "key": "AAPL_20140102_20151231",
+            "symbol": "AAPL",
+            "market": "US",
+            "file": "data/stock/labelled/AAPL_20140102_20151231.csv",
+            "sha256": "5baa25a22f3e65c6477d4d0b5158a3180f6c816fea9f5b42d8bf5944afa7ea27",
+            "split": "test",
+            "start": "2014-01-02",
+            "end": "2015-12-31",
+            "trading_days": 504,
+            "segments": 41
+          },
+          {
+            "key": "AAPL_20150102_20171229",
+            "symbol": "AAPL",
+            "market": "US",
+            "file": "data/stock/labelled/AAPL_20150102_20171229.csv",
+            "sha256": "cbc124e9acf8e3e83dfece6d2378b3b14b88f31af60253af21d50d572b7d42eb",
+            "split": "test",
+            "start": "2015-01-02",
+            "end": "2017-12-29",
+            "trading_days": 755,
+            "segments": 70
+          },
+          {
+            "key": "AAPL_20230703_20251231",
+            "symbol": "AAPL",
+            "market": "US",
+            "file": "data/stock/labelled/AAPL_20230703_20251231.csv",
+            "sha256": "02437f7dfeb764806939ef01cd3d41551f2671516222d110f94ee77ff5d637a8",
+            "split": "test",
+            "start": "2023-07-03",
+            "end": "2025-12-31",
+            "trading_days": 628,
+            "segments": 55
+          },
+          {
+            "key": "AMZN_20100104_20121231",
+            "symbol": "AMZN",
+            "market": "US",
+            "file": "data/stock/labelled/AMZN_20100104_20121231.csv",
+            "sha256": "907c24adf0ecdc4f01ff609d0aa443d30587ddf6766808048323ad005d2bb06a",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 80
+          },
+          {
+            "key": "AMZN_20170103_20190628",
+            "symbol": "AMZN",
+            "market": "US",
+            "file": "data/stock/labelled/AMZN_20170103_20190628.csv",
+            "sha256": "e02d9e74d82409c5e937d06e6c638466186ba4705356f45f2976eb5f01935e2a",
+            "split": "test",
+            "start": "2017-01-03",
+            "end": "2019-06-28",
+            "trading_days": 626,
+            "segments": 51
+          },
+          {
+            "key": "PG_20100104_20121231",
+            "symbol": "PG",
+            "market": "US",
+            "file": "data/stock/labelled/PG_20100104_20121231.csv",
+            "sha256": "748f470388c250fa6510dfbd36efc5cfbe0887148debba4562535b47da7506db",
+            "split": "test",
+            "start": "2010-01-04",
+            "end": "2012-12-31",
+            "trading_days": 754,
+            "segments": 89
+          },
+          {
+            "key": "PG_20200102_20221230",
+            "symbol": "PG",
+            "market": "US",
+            "file": "data/stock/labelled/PG_20200102_20221230.csv",
+            "sha256": "9bf33d5fbfbae2fc4e796adcf96dafafdf2bff30d6473b9dc83b7cfafdc12bd0",
+            "split": "test",
+            "start": "2020-01-02",
+            "end": "2022-12-30",
+            "trading_days": 756,
+            "segments": 69
+          }
+        ]
+      },
+      "n_samples": {
+        "train": 1709,
+        "dev": 343,
+        "test": 409
+      },
+      "params": {
+        "path": "artifacts\\stock\\dense_seed2_params.npz",
+        "bytes": 168594,
+        "sha256": "86835dc9818ae2fee7131a3f309457d6237de57cb20ac6c036bfce3721c9cb05"
+      },
+      "provenance": {
+        "git_head": "15f854b7d323d542abbd96cccf2acea5888afb4a",
+        "config_sha256": "371d4397d09baaa7833756319e26580073bcf906537819119b2ce67014e79de6",
+        "dataset_sha256": "e4e315aa5282fe6a18123a457c5781db1450c871124eea6ca550dcd62694fc03",
+        "manifest_sha256": "357a2355113584940760e36b29291bf156f4c022222c3b9b6683bcb4d963e061"
+      },
+      "training": {
+        "stop_reason": "early_stop",
+        "best_loss": 0.37576287670113223,
+        "n_steps": 1070,
+        "history_tail": [
+          {
+            "epoch": 6,
+            "loss": 0.2683596531085879,
+            "val_loss": 0.4409064362446467,
+            "steps": 642
+          },
+          {
+            "epoch": 7,
+            "loss": 0.24931426931207426,
+            "val_loss": 0.4434525847434998,
+            "steps": 749
+          },
+          {
+            "epoch": 8,
+            "loss": 0.23184469339446487,
+            "val_loss": 0.4635600944360097,
+            "steps": 856
+          },
+          {
+            "epoch": 9,
+            "loss": 0.21493713284764332,
+            "val_loss": 0.49971855531136194,
+            "steps": 963
+          },
+          {
+            "epoch": 10,
+            "loss": 0.20589239331327863,
+            "val_loss": 0.5043755119045575,
+            "steps": 1070
+          }
+        ]
+      },
+      "elapsed_s": 189.8,
+      "dev": {
+        "funds": [
+          "002415",
+          "600309",
+          "601899",
+          "CRM",
+          "TSLA",
+          "UNH"
+        ],
+        "windows": 13,
+        "n_boundaries": 829,
+        "settings": {
+          "dir_only": {
+            "summary": {
+              "micro": {
+                "tp": 640,
+                "fp": 285,
+                "fn": 188,
+                "precision": 0.6918918918918919,
+                "recall": 0.7729468599033816,
+                "f1": 0.7301768397033657
+              },
+              "macro_boundary_f1": 0.7295703576513848,
+              "windows_ge_0_6": 13,
+              "windows": 13,
+              "count_ratio_median": 1.0714285714285714,
+              "windows_count_within_30pct": 10,
+              "direction_rate_mean": 0.7347782589479034,
+              "merged_pairs": 0,
+              "median_f1": 0.7466666666666667,
+              "median_direction_rate": 0.7513513513513513,
+              "median_count_ratio": 1.0714285714285714
+            }
+          },
+          "dir_boundary_w1": {
+            "summary": {
+              "micro": {
+                "tp": 458,
+                "fp": 129,
+                "fn": 370,
+                "precision": 0.7802385008517888,
+                "recall": 0.5531400966183575,
+                "f1": 0.6473498233215548
+              },
+              "macro_boundary_f1": 0.6468606777203394,
+              "windows_ge_0_6": 10,
+              "windows": 13,
+              "count_ratio_median": 0.7090909090909091,
+              "windows_count_within_30pct": 7,
+              "direction_rate_mean": 0.6983901764945301,
+              "merged_pairs": 0,
+              "median_f1": 0.6554621848739496,
+              "median_direction_rate": 0.7075268817204301,
+              "median_count_ratio": 0.7090909090909091
+            }
+          },
+          "dir_boundary_w05": {
+            "summary": {
+              "micro": {
+                "tp": 482,
+                "fp": 135,
+                "fn": 346,
+                "precision": 0.7811993517017828,
+                "recall": 0.5821256038647343,
+                "f1": 0.6671280276816609
+              },
+              "macro_boundary_f1": 0.6662627326998931,
+              "windows_ge_0_6": 10,
+              "windows": 13,
+              "count_ratio_median": 0.7323943661971831,
+              "windows_count_within_30pct": 10,
+              "direction_rate_mean": 0.7114253059968288,
+              "merged_pairs": 0,
+              "median_f1": 0.6949152542372882,
+              "median_direction_rate": 0.7099099099099099,
+              "median_count_ratio": 0.7323943661971831
+            }
+          }
+        },
+        "per_fund": {
+          "002415": {
+            "dir_only": {
+              "micro": {
+                "tp": 100,
+                "fp": 36,
+                "fn": 24,
+                "precision": 0.7352941176470589,
+                "recall": 0.8064516129032258,
+                "f1": 0.7692307692307693
+              },
+              "macro_boundary_f1": 0.7718651525060942,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.1111395646606914,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7324343380927198,
+              "merged_pairs": 0,
+              "median_f1": 0.7718651525060942,
+              "median_direction_rate": 0.7324343380927198,
+              "median_count_ratio": 1.1111395646606914
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 61,
+                "fp": 16,
+                "fn": 63,
+                "precision": 0.7922077922077922,
+                "recall": 0.49193548387096775,
+                "f1": 0.6069651741293532
+              },
+              "macro_boundary_f1": 0.6138811328280813,
+              "windows_ge_0_6": 1,
+              "windows": 2,
+              "count_ratio_median": 0.636235595390525,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6857306539749691,
+              "merged_pairs": 0,
+              "median_f1": 0.6138811328280813,
+              "median_direction_rate": 0.6857306539749691,
+              "median_count_ratio": 0.636235595390525
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 65,
+                "fp": 17,
+                "fn": 59,
+                "precision": 0.7926829268292683,
+                "recall": 0.5241935483870968,
+                "f1": 0.6310679611650486
+              },
+              "macro_boundary_f1": 0.638024550385384,
+              "windows_ge_0_6": 1,
+              "windows": 2,
+              "count_ratio_median": 0.673495518565941,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6805063458487572,
+              "merged_pairs": 0,
+              "median_f1": 0.638024550385384,
+              "median_direction_rate": 0.6805063458487572,
+              "median_count_ratio": 0.673495518565941
+            }
+          },
+          "600309": {
+            "dir_only": {
+              "micro": {
+                "tp": 92,
+                "fp": 39,
+                "fn": 28,
+                "precision": 0.7022900763358778,
+                "recall": 0.7666666666666667,
+                "f1": 0.7330677290836654
+              },
+              "macro_boundary_f1": 0.7287994891443168,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.0951153324287652,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.765392012940233,
+              "merged_pairs": 0,
+              "median_f1": 0.7287994891443168,
+              "median_direction_rate": 0.765392012940233,
+              "median_count_ratio": 1.0951153324287652
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 70,
+                "fp": 19,
+                "fn": 50,
+                "precision": 0.7865168539325843,
+                "recall": 0.5833333333333334,
+                "f1": 0.6698564593301436
+              },
+              "macro_boundary_f1": 0.6661389457999627,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.7409769335142469,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6971074773342032,
+              "merged_pairs": 0,
+              "median_f1": 0.6661389457999627,
+              "median_direction_rate": 0.6971074773342032,
+              "median_count_ratio": 0.7409769335142469
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 69,
+                "fp": 22,
+                "fn": 51,
+                "precision": 0.7582417582417582,
+                "recall": 0.575,
+                "f1": 0.6540284360189573
+              },
+              "macro_boundary_f1": 0.6485328959358484,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.7591587516960652,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.6835147956340306,
+              "merged_pairs": 0,
+              "median_f1": 0.6485328959358484,
+              "median_direction_rate": 0.6835147956340306,
+              "median_count_ratio": 0.7591587516960652
+            }
+          },
+          "601899": {
+            "dir_only": {
+              "micro": {
+                "tp": 87,
+                "fp": 41,
+                "fn": 50,
+                "precision": 0.6796875,
+                "recall": 0.635036496350365,
+                "f1": 0.6566037735849056
+              },
+              "macro_boundary_f1": 0.6548475505310039,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.9435045948203844,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7008430090306508,
+              "merged_pairs": 0,
+              "median_f1": 0.6548475505310039,
+              "median_direction_rate": 0.7008430090306508,
+              "median_count_ratio": 0.9435045948203844
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 60,
+                "fp": 13,
+                "fn": 77,
+                "precision": 0.821917808219178,
+                "recall": 0.43795620437956206,
+                "f1": 0.5714285714285714
+              },
+              "macro_boundary_f1": 0.5717168011738811,
+              "windows_ge_0_6": 0,
+              "windows": 2,
+              "count_ratio_median": 0.5382205513784462,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.6870597743078726,
+              "merged_pairs": 0,
+              "median_f1": 0.5717168011738811,
+              "median_direction_rate": 0.6870597743078726,
+              "median_count_ratio": 0.5382205513784462
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 61,
+                "fp": 12,
+                "fn": 76,
+                "precision": 0.8356164383561644,
+                "recall": 0.44525547445255476,
+                "f1": 0.580952380952381
+              },
+              "macro_boundary_f1": 0.5823550990462216,
+              "windows_ge_0_6": 0,
+              "windows": 2,
+              "count_ratio_median": 0.5382205513784462,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.6907836202678055,
+              "merged_pairs": 0,
+              "median_f1": 0.5823550990462216,
+              "median_direction_rate": 0.6907836202678055,
+              "median_count_ratio": 0.5382205513784462
+            }
+          },
+          "CRM": {
+            "dir_only": {
+              "micro": {
+                "tp": 104,
+                "fp": 47,
+                "fn": 20,
+                "precision": 0.6887417218543046,
+                "recall": 0.8387096774193549,
+                "f1": 0.7563636363636363
+              },
+              "macro_boundary_f1": 0.7573333333333334,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.2249679897567223,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7788476289311014,
+              "merged_pairs": 0,
+              "median_f1": 0.7573333333333334,
+              "median_direction_rate": 0.7788476289311014,
+              "median_count_ratio": 1.2249679897567223
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 77,
+                "fp": 20,
+                "fn": 47,
+                "precision": 0.7938144329896907,
+                "recall": 0.6209677419354839,
+                "f1": 0.6968325791855203
+              },
+              "macro_boundary_f1": 0.6987179487179487,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.8016645326504481,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7436463174359669,
+              "merged_pairs": 0,
+              "median_f1": 0.6987179487179487,
+              "median_direction_rate": 0.7436463174359669,
+              "median_count_ratio": 0.8016645326504481
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 82,
+                "fp": 20,
+                "fn": 42,
+                "precision": 0.803921568627451,
+                "recall": 0.6612903225806451,
+                "f1": 0.7256637168141593
+              },
+              "macro_boundary_f1": 0.7268004722550176,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.8389244558258643,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7714825008648047,
+              "merged_pairs": 0,
+              "median_f1": 0.7268004722550176,
+              "median_direction_rate": 0.7714825008648047,
+              "median_count_ratio": 0.8389244558258643
+            }
+          },
+          "TSLA": {
+            "dir_only": {
+              "micro": {
+                "tp": 153,
+                "fp": 59,
+                "fn": 54,
+                "precision": 0.7216981132075472,
+                "recall": 0.7391304347826086,
+                "f1": 0.7303102625298329
+              },
+              "macro_boundary_f1": 0.7302092785472505,
+              "windows_ge_0_6": 3,
+              "windows": 3,
+              "count_ratio_median": 1.0441176470588236,
+              "windows_count_within_30pct": 3,
+              "direction_rate_mean": 0.6944317123676046,
+              "merged_pairs": 0,
+              "median_f1": 0.7552447552447552,
+              "median_direction_rate": 0.7068181818181818,
+              "median_count_ratio": 1.0441176470588236
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 111,
+                "fp": 28,
+                "fn": 96,
+                "precision": 0.7985611510791367,
+                "recall": 0.5362318840579711,
+                "f1": 0.6416184971098265
+              },
+              "macro_boundary_f1": 0.6411259585801533,
+              "windows_ge_0_6": 3,
+              "windows": 3,
+              "count_ratio_median": 0.7222222222222222,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.6956343952464819,
+              "merged_pairs": 0,
+              "median_f1": 0.639344262295082,
+              "median_direction_rate": 0.7275985663082437,
+              "median_count_ratio": 0.7222222222222222
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 124,
+                "fp": 33,
+                "fn": 83,
+                "precision": 0.7898089171974523,
+                "recall": 0.5990338164251208,
+                "f1": 0.6813186813186813
+              },
+              "macro_boundary_f1": 0.6825890892104814,
+              "windows_ge_0_6": 3,
+              "windows": 3,
+              "count_ratio_median": 0.7777777777777778,
+              "windows_count_within_30pct": 3,
+              "direction_rate_mean": 0.7151683865036254,
+              "merged_pairs": 0,
+              "median_f1": 0.6935483870967742,
+              "median_direction_rate": 0.7545454545454545,
+              "median_count_ratio": 0.7777777777777778
+            }
+          },
+          "UNH": {
+            "dir_only": {
+              "micro": {
+                "tp": 104,
+                "fp": 63,
+                "fn": 12,
+                "precision": 0.6227544910179641,
+                "recall": 0.896551724137931,
+                "f1": 0.734982332155477
+              },
+              "macro_boundary_f1": 0.7340478813983773,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.4445573294629899,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.7568941256152601,
+              "merged_pairs": 0,
+              "median_f1": 0.7340478813983773,
+              "median_direction_rate": 0.7568941256152601,
+              "median_count_ratio": 1.4445573294629899
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 79,
+                "fp": 33,
+                "fn": 37,
+                "precision": 0.7053571428571429,
+                "recall": 0.6810344827586207,
+                "f1": 0.6929824561403509
+              },
+              "macro_boundary_f1": 0.6924506387921022,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.9709724238026125,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.6825403312917107,
+              "merged_pairs": 0,
+              "median_f1": 0.6924506387921022,
+              "median_direction_rate": 0.6825403312917107,
+              "median_count_ratio": 0.9709724238026125
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 81,
+                "fp": 31,
+                "fn": 35,
+                "precision": 0.7232142857142857,
+                "recall": 0.6982758620689655,
+                "f1": 0.7105263157894737
+              },
+              "macro_boundary_f1": 0.711111111111111,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.9761973875181422,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7252246466085515,
+              "merged_pairs": 0,
+              "median_f1": 0.711111111111111,
+              "median_direction_rate": 0.7252246466085515,
+              "median_count_ratio": 0.9761973875181422
+            }
+          }
+        },
+        "failed": []
+      },
+      "test": {
+        "funds": [
+          "600030",
+          "601088",
+          "601318",
+          "AAPL",
+          "AMZN",
+          "PG"
+        ],
+        "windows": 16,
+        "n_boundaries": 1115,
+        "settings": {
+          "dir_only": {
+            "summary": {
+              "micro": {
+                "tp": 879,
+                "fp": 281,
+                "fn": 228,
+                "precision": 0.7577586206896552,
+                "recall": 0.7940379403794038,
+                "f1": 0.7754741949713277
+              },
+              "macro_boundary_f1": 0.773528630839905,
+              "windows_ge_0_6": 16,
+              "windows": 16,
+              "count_ratio_median": 1.0437979539641944,
+              "windows_count_within_30pct": 13,
+              "direction_rate_mean": 0.7670870982396623,
+              "merged_pairs": 0,
+              "median_f1": 0.7701838529176659,
+              "median_direction_rate": 0.7553837259719614,
+              "median_count_ratio": 1.0437979539641944
+            }
+          },
+          "dir_boundary_w1": {
+            "summary": {
+              "micro": {
+                "tp": 619,
+                "fp": 138,
+                "fn": 488,
+                "precision": 0.8177014531043593,
+                "recall": 0.5591689250225835,
+                "f1": 0.6641630901287554
+              },
+              "macro_boundary_f1": 0.6662693762050619,
+              "windows_ge_0_6": 13,
+              "windows": 16,
+              "count_ratio_median": 0.6807909604519774,
+              "windows_count_within_30pct": 7,
+              "direction_rate_mean": 0.7010345181340636,
+              "merged_pairs": 0,
+              "median_f1": 0.6763236763236764,
+              "median_direction_rate": 0.6947257230276098,
+              "median_count_ratio": 0.6807909604519774
+            }
+          },
+          "dir_boundary_w05": {
+            "summary": {
+              "micro": {
+                "tp": 639,
+                "fp": 144,
+                "fn": 468,
+                "precision": 0.8160919540229885,
+                "recall": 0.5772357723577236,
+                "f1": 0.6761904761904762
+              },
+              "macro_boundary_f1": 0.6771490360083392,
+              "windows_ge_0_6": 14,
+              "windows": 16,
+              "count_ratio_median": 0.6757990867579908,
+              "windows_count_within_30pct": 7,
+              "direction_rate_mean": 0.7121321131940841,
+              "merged_pairs": 0,
+              "median_f1": 0.6927307508369202,
+              "median_direction_rate": 0.7250303291198685,
+              "median_count_ratio": 0.6757990867579908
+            }
+          }
+        },
+        "per_fund": {
+          "600030": {
+            "dir_only": {
+              "micro": {
+                "tp": 237,
+                "fp": 66,
+                "fn": 68,
+                "precision": 0.7821782178217822,
+                "recall": 0.7770491803278688,
+                "f1": 0.7796052631578947
+              },
+              "macro_boundary_f1": 0.7783610120134656,
+              "windows_ge_0_6": 4,
+              "windows": 4,
+              "count_ratio_median": 1.0196514012303486,
+              "windows_count_within_30pct": 4,
+              "direction_rate_mean": 0.7677331883997387,
+              "merged_pairs": 0,
+              "median_f1": 0.7826107535024612,
+              "median_direction_rate": 0.7813636586042112,
+              "median_count_ratio": 1.0196514012303486
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 156,
+                "fp": 34,
+                "fn": 149,
+                "precision": 0.8210526315789474,
+                "recall": 0.5114754098360655,
+                "f1": 0.6303030303030303
+              },
+              "macro_boundary_f1": 0.6277755823210368,
+              "windows_ge_0_6": 2,
+              "windows": 4,
+              "count_ratio_median": 0.6214721586575134,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.6893943731675702,
+              "merged_pairs": 0,
+              "median_f1": 0.6306306306306306,
+              "median_direction_rate": 0.6915641870402688,
+              "median_count_ratio": 0.6214721586575134
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 162,
+                "fp": 35,
+                "fn": 143,
+                "precision": 0.8223350253807107,
+                "recall": 0.5311475409836065,
+                "f1": 0.6454183266932271
+              },
+              "macro_boundary_f1": 0.643072423904446,
+              "windows_ge_0_6": 3,
+              "windows": 4,
+              "count_ratio_median": 0.6484553775743707,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.6980973580969697,
+              "merged_pairs": 0,
+              "median_f1": 0.6462287712287712,
+              "median_direction_rate": 0.6991563779296397,
+              "median_count_ratio": 0.6484553775743707
+            }
+          },
+          "601088": {
+            "dir_only": {
+              "micro": {
+                "tp": 103,
+                "fp": 31,
+                "fn": 27,
+                "precision": 0.7686567164179104,
+                "recall": 0.7923076923076923,
+                "f1": 0.7803030303030303
+              },
+              "macro_boundary_f1": 0.7777777777777778,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.0338983050847457,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7449791688922124,
+              "merged_pairs": 0,
+              "median_f1": 0.7777777777777778,
+              "median_direction_rate": 0.7449791688922124,
+              "median_count_ratio": 1.0338983050847457
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 76,
+                "fp": 15,
+                "fn": 54,
+                "precision": 0.8351648351648352,
+                "recall": 0.5846153846153846,
+                "f1": 0.6877828054298643
+              },
+              "macro_boundary_f1": 0.6884021901443504,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.703622010680288,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7031528988050728,
+              "merged_pairs": 0,
+              "median_f1": 0.6884021901443504,
+              "median_direction_rate": 0.7031528988050728,
+              "median_count_ratio": 0.703622010680288
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 76,
+                "fp": 17,
+                "fn": 54,
+                "precision": 0.8172043010752689,
+                "recall": 0.5846153846153846,
+                "f1": 0.6816143497757847
+              },
+              "macro_boundary_f1": 0.6819802301085723,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.7238216856280473,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.7071741419567507,
+              "merged_pairs": 0,
+              "median_f1": 0.6819802301085723,
+              "median_direction_rate": 0.7071741419567507,
+              "median_count_ratio": 0.7238216856280473
+            }
+          },
+          "601318": {
+            "dir_only": {
+              "micro": {
+                "tp": 106,
+                "fp": 34,
+                "fn": 38,
+                "precision": 0.7571428571428571,
+                "recall": 0.7361111111111112,
+                "f1": 0.7464788732394366
+              },
+              "macro_boundary_f1": 0.7469052945563013,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.9969401415184548,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7462731386260798,
+              "merged_pairs": 0,
+              "median_f1": 0.7469052945563013,
+              "median_direction_rate": 0.7462731386260798,
+              "median_count_ratio": 0.9969401415184548
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 71,
+                "fp": 29,
+                "fn": 73,
+                "precision": 0.71,
+                "recall": 0.4930555555555556,
+                "f1": 0.5819672131147541
+              },
+              "macro_boundary_f1": 0.5805864509605663,
+              "windows_ge_0_6": 1,
+              "windows": 2,
+              "count_ratio_median": 0.7177280550774526,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6478116001645413,
+              "merged_pairs": 0,
+              "median_f1": 0.5805864509605663,
+              "median_direction_rate": 0.6478116001645413,
+              "median_count_ratio": 0.7177280550774526
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 71,
+                "fp": 30,
+                "fn": 73,
+                "precision": 0.7029702970297029,
+                "recall": 0.4930555555555556,
+                "f1": 0.5795918367346938
+              },
+              "macro_boundary_f1": 0.5782608695652174,
+              "windows_ge_0_6": 1,
+              "windows": 2,
+              "count_ratio_median": 0.7237521514629948,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.6698519127930893,
+              "merged_pairs": 0,
+              "median_f1": 0.5782608695652174,
+              "median_direction_rate": 0.6698519127930893,
+              "median_count_ratio": 0.7237521514629948
+            }
+          },
+          "AAPL": {
+            "dir_only": {
+              "micro": {
+                "tp": 218,
+                "fp": 72,
+                "fn": 29,
+                "precision": 0.7517241379310344,
+                "recall": 0.8825910931174089,
+                "f1": 0.8119180633147114
+              },
+              "macro_boundary_f1": 0.8079649212499551,
+              "windows_ge_0_6": 4,
+              "windows": 4,
+              "count_ratio_median": 1.2636363636363637,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.7839070881047975,
+              "merged_pairs": 0,
+              "median_f1": 0.8037280701754386,
+              "median_direction_rate": 0.7992626184073681,
+              "median_count_ratio": 1.2636363636363637
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 151,
+                "fp": 31,
+                "fn": 96,
+                "precision": 0.8296703296703297,
+                "recall": 0.611336032388664,
+                "f1": 0.703962703962704
+              },
+              "macro_boundary_f1": 0.7108549170228211,
+              "windows_ge_0_6": 4,
+              "windows": 4,
+              "count_ratio_median": 0.8188311688311688,
+              "windows_count_within_30pct": 3,
+              "direction_rate_mean": 0.725386242635245,
+              "merged_pairs": 0,
+              "median_f1": 0.7037611160969242,
+              "median_direction_rate": 0.7268329050474287,
+              "median_count_ratio": 0.8188311688311688
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 160,
+                "fp": 33,
+                "fn": 87,
+                "precision": 0.8290155440414507,
+                "recall": 0.6477732793522267,
+                "f1": 0.7272727272727273
+              },
+              "macro_boundary_f1": 0.7293468165737915,
+              "windows_ge_0_6": 4,
+              "windows": 4,
+              "count_ratio_median": 0.8350649350649351,
+              "windows_count_within_30pct": 3,
+              "direction_rate_mean": 0.7427560462581058,
+              "merged_pairs": 0,
+              "median_f1": 0.7248756218905472,
+              "median_direction_rate": 0.7584021212603884,
+              "median_count_ratio": 0.8350649350649351
+            }
+          },
+          "AMZN": {
+            "dir_only": {
+              "micro": {
+                "tp": 108,
+                "fp": 48,
+                "fn": 20,
+                "precision": 0.6923076923076923,
+                "recall": 0.84375,
+                "f1": 0.7605633802816901
+              },
+              "macro_boundary_f1": 0.7541449069614156,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 1.2501861504095308,
+              "windows_count_within_30pct": 1,
+              "direction_rate_mean": 0.769118973835955,
+              "merged_pairs": 0,
+              "median_f1": 0.7541449069614156,
+              "median_direction_rate": 0.769118973835955,
+              "median_count_ratio": 1.2501861504095308
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 81,
+                "fp": 18,
+                "fn": 47,
+                "precision": 0.8181818181818182,
+                "recall": 0.6328125,
+                "f1": 0.7136563876651982
+              },
+              "macro_boundary_f1": 0.7083063994828701,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.7851824274013403,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.6707429490448358,
+              "merged_pairs": 0,
+              "median_f1": 0.7083063994828701,
+              "median_direction_rate": 0.6707429490448358,
+              "median_count_ratio": 0.7851824274013403
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 84,
+                "fp": 18,
+                "fn": 44,
+                "precision": 0.8235294117647058,
+                "recall": 0.65625,
+                "f1": 0.7304347826086957
+              },
+              "macro_boundary_f1": 0.7257490710728121,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.8041697691734921,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.6888420350684501,
+              "merged_pairs": 0,
+              "median_f1": 0.7257490710728121,
+              "median_direction_rate": 0.6888420350684501,
+              "median_count_ratio": 0.8041697691734921
+            }
+          },
+          "PG": {
+            "dir_only": {
+              "micro": {
+                "tp": 107,
+                "fp": 30,
+                "fn": 46,
+                "precision": 0.781021897810219,
+                "recall": 0.6993464052287581,
+                "f1": 0.7379310344827587
+              },
+              "macro_boundary_f1": 0.7367492008969038,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.9128634212305613,
+              "windows_count_within_30pct": 2,
+              "direction_rate_mean": 0.773044951553979,
+              "merged_pairs": 0,
+              "median_f1": 0.7367492008969038,
+              "median_direction_rate": 0.773044951553979,
+              "median_count_ratio": 0.9128634212305613
+            },
+            "dir_boundary_w1": {
+              "micro": {
+                "tp": 84,
+                "fp": 11,
+                "fn": 69,
+                "precision": 0.8842105263157894,
+                "recall": 0.5490196078431373,
+                "f1": 0.6774193548387096
+              },
+              "macro_boundary_f1": 0.6755989703649925,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.6265212981744421,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.7570074654524276,
+              "merged_pairs": 0,
+              "median_f1": 0.6755989703649925,
+              "median_direction_rate": 0.7570074654524276,
+              "median_count_ratio": 0.6265212981744421
+            },
+            "dir_boundary_w05": {
+              "micro": {
+                "tp": 86,
+                "fp": 11,
+                "fn": 67,
+                "precision": 0.8865979381443299,
+                "recall": 0.5620915032679739,
+                "f1": 0.688
+              },
+              "macro_boundary_f1": 0.6863636363636363,
+              "windows_ge_0_6": 2,
+              "windows": 2,
+              "count_ratio_median": 0.6396213657876944,
+              "windows_count_within_30pct": 0,
+              "direction_rate_mean": 0.7494820070242318,
+              "merged_pairs": 0,
+              "median_f1": 0.6863636363636363,
+              "median_direction_rate": 0.7494820070242318,
+              "median_count_ratio": 0.6396213657876944
+            }
+          }
+        },
+        "failed": []
+      }
+    }
+  ]
+}

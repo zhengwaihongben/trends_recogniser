@@ -34,7 +34,7 @@ CLASSES = SM.CLASSES
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description="Train stock segment classifier")
     p.add_argument("--config", default=str(ROOT / "config.stock.toml"))
-    p.add_argument("--data", default=str(ROOT / "data/stock/.cache/segment_dataset_v1.npz"))
+    p.add_argument("--data", default=str(ROOT / "data/stock/.cache/segment_dataset_v2.npz"))
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out-dir", default=str(ROOT / "artifacts/stock"))
     p.add_argument("--results", default=str(ROOT / "docs/stock_segment_results.json"))
@@ -130,12 +130,20 @@ def main(argv=None) -> int:
     X_tr, y_tr = data["train__X"], data["train__y"].astype(np.int64)
     X_dev, y_dev = data["dev__X"], data["dev__y"].astype(np.int64)
     print(f"train={X_tr.shape} dev={X_dev.shape} classes={CLASSES}")
-    # 類別平衡權重
+    # 類別平衡權重；class_weight_mult 可再調整各類倍率（up/down/range/mixed）
     counts = np.bincount(y_tr, minlength=4).astype(np.float64)
+    raw_mult = cfg_get(cfg, "segment_model", "class_weight_mult", default=[1.0, 1.0, 1.0, 1.0])
+    if not isinstance(raw_mult, (list, tuple)) or len(raw_mult) != 4:
+        print("class_weight_mult 必須是 4 個正數（up/down/range/mixed）", file=sys.stderr)
+        return 2
+    mult = [float(v) for v in raw_mult]
+    if any(v <= 0 for v in mult):
+        print("class_weight_mult 必須是 4 個正數（up/down/range/mixed）", file=sys.stderr)
+        return 2
     weights = np.zeros(len(y_tr), dtype=np.float64)
     for ci in range(4):
         if counts[ci] > 0:
-            weights[y_tr == ci] = len(y_tr) / (4.0 * counts[ci])
+            weights[y_tr == ci] = len(y_tr) / (4.0 * counts[ci]) * mult[ci]
     t0 = time.time()
     clf = SM.IntervalClassifier.fit(X_tr, y_tr, cfg, seed=int(args.seed), sample_weight=weights)
     fit_seconds = time.time() - t0
@@ -154,6 +162,7 @@ def main(argv=None) -> int:
         "n_train": int(len(y_tr)),
         "n_dev": int(len(y_dev)),
         "n_train_by_class": [int(c) for c in counts],
+        "class_weight_mult": mult,
         "fit_seconds": float(fit_seconds),
         "temperature": float(temp),
         "temperature_fitted": True,

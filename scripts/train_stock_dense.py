@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """股票專用 dense CNN baseline（3 seeds）：完全在 `data/stock/` 上從零訓練。
 
-- 切分固定讀 `data/stock/split_v1.json`（symbol-disjoint、A/US 分層）。
+- 切分讀 config `[stock_split].freeze_file`（預設 `data/stock/split_v2.json`，
+  symbol-disjoint、A/US 分層），沿用凍結符號分組。
 - 模型/特徵/訓練沿用 `trendseg/model.py`、`trendseg/train.py`、`run_stage2.py`
   的同一套 API；資料、設定、輸出全部獨立於統一模型。
 - 只在 train split 訓練、dev split 早停；test 只做最後報告。
@@ -223,7 +224,9 @@ def main(argv=None) -> int:
     out_doc = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "model": "stock_dense_baseline",
-        "split_file": "data/stock/split_v1.json",
+        "split_file": str(SS.manifest_path(cfg, args.manifest).relative_to(ROOT))
+        if SS.manifest_path(cfg, args.manifest).is_relative_to(ROOT)
+        else str(SS.manifest_path(cfg, args.manifest)),
         "runs": runs,
     }
     atomic_write_text(out_path, json.dumps(out_doc, ensure_ascii=False, indent=2) + "\n")
