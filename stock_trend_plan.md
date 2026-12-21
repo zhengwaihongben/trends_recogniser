@@ -27,7 +27,7 @@
 - split v2（`data/stock/split_v2.json`，沿用 v1 的 36 檔 symbol 分組，symbol-disjoint）：train 24 檔／74 窗、dev 6 檔／15 窗、test 6 檔／18 窗
 - 股票-only dense baseline 3 seeds 重訓（`artifacts/stock/dense_seed{0,1,2}_params.npz`；`docs/stock_dense_baseline.json`）
 - 段資料集 v2（`data/stock/.cache/segment_dataset_v2.npz`；train 28,762／dev 5,578 樣本）＋ HistGBDT 段分類器 3 seeds，`class_weight_mult=[1,1,1.6,1]`、HP hpA_deep（`max_iter=450, learning_rate=0.045, min_samples_leaf=25, l2_regularization=2.0`）、溫度 T=1.643；dev acc 0.674、macro-F1 0.688、mixed AUC 0.797、mixed recall 0.628（`artifacts/stock/segment_clf_seed{0,1,2}.pkl/json`）
-- 混合 DP（`trendseg/segment_decode.py`：候選切點／段分數＋`class_bias`／方向頭／邊界頭／merge_short）、評估腳本、CLI 預測（`scripts/predict_stock.py`）、股票版 GUI（`tools/predict_stock_gui.py`／`predict_stock_gui.bat`，NAV／log(NAV) 切換，`--selftest` 43 checks）；v2 關閉 refine、`direction_weight=2.0`、`boundary_weight=4.0`、`segment_penalty=-4.0`、`merge_short_span=3`、`candidate_top_k=50`、`candidate_quantile=0.85`、bias (up/down/range) = (0, −0.3, +0.4)
+- 混合 DP（`trendseg/segment_decode.py`：候選切點／段分數＋`class_bias`／方向頭／邊界頭／merge_short）、評估腳本、CLI 預測（`scripts/predict_stock.py`）、股票版 GUI（`tools/predict_stock_gui.py`／`predict_stock_gui.bat`，NAV／log(NAV) 切換、走勢圖顯示視窗縮放／平移／表格聚焦、鼠標移到 NAV 線顯示當日價格，`--selftest` 63 checks）；v2 關閉 refine、`direction_weight=2.0`、`boundary_weight=4.0`、`segment_penalty=-4.0`、`merge_short_span=3`、`candidate_top_k=50`、`candidate_quantile=0.85`、bias (up/down/range) = (0, −0.3, +0.4)
 - 測試：新增 8 個 stock/segment/GUI 測試檔（v2 另加 class weight／bias 測試）；全套 38 個測試檔全部通過
 - 文件：`docs/stock_model_results.md`（v2）、`docs/stock_*_results.json`（含 v1/v2 版本副本）、README／README.en 更新
 
@@ -56,7 +56,7 @@
 ### 目前資料與下一步
 - 已標 **134 窗／48 檔**（A 24／US 24）、**9,443 段**、96,979 交易日；`data/stock/non_labelled` 尚餘 22 個原始檔（皆為既有符號的未標窗口，非本次 v3 新批）
 - v3 完成：split v3、validate（0 error／5,441 warn）、ext12 特徵、段資料集 v3、dense seed0（ext12、range weight 1.2）、段分類器（hpA、`class_weight_mult=[1,1,1.6,1]`）、dev-only 調參（zigzag/extrema 候選＋dw7/pen-7/merge2/topk75）、最終 test 一次、文件與備份；v3 test 已使用一次，後續改進須另立 split v4 或補新資料。
-- 股票版 GUI 已完成並載入最終單 seed0（`tools/predict_stock_gui.py`／`predict_stock_gui.bat`，`--selftest` 43 checks）；v3 baseline 3-seed 備份在 `artifacts/stock/v3_baseline_3seed/`、`docs/v3_baseline_3seed/`。
+- 股票版 GUI 已完成並載入最終單 seed0（`tools/predict_stock_gui.py`／`predict_stock_gui.bat`，走勢圖可用「顯示視窗」下拉、交易日數、滾輪縮放、拖曳平移、雙擊還原，點表格列聚焦該段，鼠標移到 NAV 線附近顯示當日 NAV（log 模式另顯示 log(NAV)），`--selftest` 63 checks）；v3 baseline 3-seed 備份在 `artifacts/stock/v3_baseline_3seed/`、`docs/v3_baseline_3seed/`。
 
 ---
 
@@ -476,7 +476,7 @@ run_tests.bat
 - 寫 `scripts/predict_stock.py` / `predict_stock.bat`：輸入股票代碼+日期或 CSV，載入 `artifacts/stock/`，輸出分段（txt/json/csv）與圖（可重用現有 predict GUI 繪圖元件，但參數/模型獨立）。
 - 如使用者要求圖形介面：新增股票版預測窗（不覆蓋統一 `predict_gui.py` 的預設）；可先做 CLI。
 - README 與 docs 更新；git 保持清晰 commit。
-- **進度**：`scripts/predict_stock.py` CLI 已完成並 smoke test（本地 CSV）；股票版 GUI `tools/predict_stock_gui.py`／`predict_stock_gui.bat` 已完成，`--selftest` 43 checks、`tests/test_predict_stock_logic.py` 8 checks；README／README.en、`docs/stock_model_results.md` 已更新。`train_stock.bat` 仍未做（可選）。
+- **進度**：`scripts/predict_stock.py` CLI 已完成並 smoke test（本地 CSV）；股票版 GUI `tools/predict_stock_gui.py`／`predict_stock_gui.bat` 已完成，走勢圖顯示視窗縮放／平移、鼠標移到 NAV 線顯示當日價格，`--selftest` 63 checks、`tests/test_predict_stock_logic.py` 8 checks；README／README.en、`docs/stock_model_results.md` 已更新。`train_stock.bat` 仍未做（可選）。
 
 ---
 
@@ -655,6 +655,6 @@ run_tests.bat
 - [x] `artifacts/stock/` 為新目錄，不覆蓋統一模型；最終只保留 seed0，v3 baseline 備份在 `artifacts/stock/v3_baseline_3seed/`。
 - [x] 新增測試／評估腳本，不影響既有 `run_tests.bat`（全套 38 檔；v3 收尾再驗）。
 - [x] v3（2026-12-21）：134 窗／48 檔已標並 validate；split v3 凍結、ext12 特徵、dense seed0、段分類器、dev-only 調參、最終 test 一次（0.7783 vs dense 0.7777）、文件與備份完成。
-- [x] 股票版 GUI／`predict_stock_gui.bat`（`--selftest` 43 checks；`tests/test_predict_stock_logic.py` 8 checks）
+- [x] 股票版 GUI／`predict_stock_gui.bat`（走勢圖顯示視窗縮放／平移、鼠標移到 NAV 線顯示當日價格；`--selftest` 63 checks；`tests/test_predict_stock_logic.py` 8 checks）
 - [x] v3 前置批（2026-12-20）：新增 12 檔新個股＋24 個新窗口（含 2005–2007／上市早期＋2023–2025）已抓到 `data/stock/non_labelled/`；預分配 `split_v3_plan.json` 待標；`extend_split` 與 `prepare_stock_batch.py` 完成，`tests/test_stock_split.py` 70 checks 通過。
 - [ ] 尚餘 22 個既有符號未標原始檔；若要再擴大資料／評估，需另立 split v4（v3 test 已使用，不可重複選參）。

@@ -25,6 +25,11 @@ import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
+from types import SimpleNamespace
+
+import matplotlib.dates as mdates
+import numpy as np
+import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS_DIR = Path(__file__).resolve().parent
@@ -56,6 +61,20 @@ DEFAULT_FUND = "002415"
 DEFAULT_START = "2010-05-28"
 DEFAULT_END = "2012-12-31"
 
+# 走勢圖顯示視窗：以「交易日數」計，讓使用者放大查看每段趨勢。
+MIN_VIEW_BARS = 10
+#: 下拉選單的快速視窗大小；`None` 代表全部。
+ZOOM_PRESETS: dict[str, int | None] = {
+    "全部": None,
+    "250 交易日": 250,
+    "120 交易日": 120,
+    "60 交易日": 60,
+    "20 交易日": 20,
+}
+ZOOM_CUSTOM = "自訂"
+#: 鼠標距離 NAV 走勢線多少像素內才顯示當日價格提示。
+HOVER_PIXEL_TOLERANCE = 18.0
+
 
 class StockPredictApp(PredictApp):
     """把 predict_gui 的輸入/流程換成股票 v3 模型；其餘（畫圖、表格、匯出）
@@ -81,6 +100,19 @@ class StockPredictApp(PredictApp):
             value=S.display_model_dir(S.DEFAULT_MODEL_DIR)
         )
         self.model_info_var = tk.StringVar(value="")
+        # 走勢圖顯示視窗狀態：`_view_span=None` 表示全部交易日；
+        # `_view_end` 是可見範圍右緣（不含）在 nav_df 的位置。
+        self._view_span: int | None = None
+        self._view_end = 0
+        self._drag_state: dict | None = None
+        self._zoom_syncing = False
+        self._hover_annotation = None
+        self._hover_vline = None
+        self._hover_point = None
+        self._hover_index: int | None = None
+        self.zoom_preset_var = tk.StringVar(value="全部")
+        self.zoom_days_var = tk.StringVar(value="—")
+        self.zoom_info_var = tk.StringVar(value="尚未推論")
 
     def _selected_engine(self) -> str:
         return S.ENGINE_STOCK
@@ -429,6 +461,609 @@ class StockPredictApp(PredictApp):
         self._bind_sidebar_wheel(content)
 
     # ------------------------------------------------------------------ #
+    # 走勢圖顯示視窗（縮放 / 平移）
+    # ------------------------------------------------------------------ #
+    def _build_workspace(self, workspace: tk.Frame) -> None:
+        super()._build_workspace(workspace)
+        hint = getattr(self, "chart_hint", None)
+        if hint is not None:
+            hint.configure(text="滾輪縮放 · 拖曳平移 · 雙擊還原")
+        self._build_zoom_bar()
+        # 點表格任一列，圖表直接放大到該段前後文，方便逐段檢查。
+        self.table.bind("<<TreeviewSelect>>", self._on_table_select, add="+")
+        self.canvas.mpl_connect("scroll_event", self._on_chart_scroll)
+        self.canvas.mpl_connect("button_press_event", self._on_chart_press)
+        self.canvas.mpl_connect("motion_notify_event", self._on_chart_drag)
+        self.canvas.mpl_connect("motion_notify_event", self._on_chart_hover)
+        self.canvas.mpl_connect("figure_leave_event", self._on_chart_leave)
+        self.canvas.mpl_connect("button_release_event", self._on_chart_release)
+        self._update_zoom_controls()
+
+    def _build_zoom_bar(self) -> None:
+        canvas_widget = self.canvas.get_tk_widget()
+        bar = tk.Frame(self.chart_card, bg=PANEL)
+        bar.pack(fill="x", padx=14, pady=(4, 0), before=canvas_widget)
+        self.zoom_bar = bar
+        tk.Label(
+            bar,
+            text="顯示視窗",
+            bg=PANEL,
+            fg=MUTED,
+            font=(self.ui_font, 8),
+        ).pack(side="left")
+        self.zoom_preset = ttk.Combobox(
+            bar,
+            textvariable=self.zoom_preset_var,
+            values=tuple(ZOOM_PRESETS) + (ZOOM_CUSTOM,),
+            state="readonly",
+            width=9,
+            font=(self.ui_font, 8),
+        )
+        self.zoom_preset.pack(side="left", padx=(5, 4))
+        self.zoom_preset.bind("<<ComboboxSelected>>", self._on_zoom_preset)
+        self.zoom_out_button = self._small_button(bar, "−", self._zoom_out)
+        self.zoom_in_button = self._small_button(bar, "＋", self._zoom_in)
+        self.zoom_prev_button = self._small_button(bar, "◀", self._zoom_prev)
+        self.zoom_next_button = self._small_button(bar, "▶", self._zoom_next)
+        for button in (
+            self.zoom_out_button,
+            self.zoom_in_button,
+            self.zoom_prev_button,
+            self.zoom_next_button,
+        ):
+            button.configure(padx=6, pady=2)
+            button.pack(side="left", padx=(0, 2))
+        self.zoom_days_spin = ttk.Spinbox(
+            bar,
+            from_=MIN_VIEW_BARS,
+            to=100000,
+            increment=10,
+            width=5,
+            textvariable=self.zoom_days_var,
+            justify="center",
+            font=(self.mono_font, 8),
+            command=self._on_zoom_days_commit,
+        )
+        self.zoom_days_spin.pack(side="left", padx=(4, 0))
+        self.zoom_days_spin.bind("<Return>", self._on_zoom_days_commit)
+        self.zoom_days_spin.bind("<KP_Enter>", self._on_zoom_days_commit)
+        self.zoom_days_spin.bind("<FocusOut>", self._on_zoom_days_commit)
+        tk.Label(
+            bar,
+            text="日",
+            bg=PANEL,
+            fg=MUTED,
+            font=(self.ui_font, 7),
+        ).pack(side="left", padx=(2, 0))
+        self.zoom_info_label = tk.Label(
+            bar,
+            textvariable=self.zoom_info_var,
+            bg=PANEL,
+            fg="#7C858D",
+            font=(self.ui_font, 7),
+        )
+        self.zoom_info_label.pack(side="right")
+
+    def _clamp_span(self, value, n: int) -> int:
+        if n <= 0:
+            return 0
+        if n <= MIN_VIEW_BARS:
+            return n
+        return max(MIN_VIEW_BARS, min(n, int(value)))
+
+    def _view_bounds(self, n: int) -> tuple[int, int, int]:
+        if n <= 0:
+            return 0, 0, 0
+        span = n if self._view_span is None else self._clamp_span(self._view_span, n)
+        end = self._view_end if self._view_end else n
+        end = max(span, min(n, int(end)))
+        return span, end - span, end
+
+    def _apply_view_to_axes(self, ax, result: dict) -> tuple[int, int, int]:
+        index = pd.DatetimeIndex(result["nav_df"].index)
+        n = len(index)
+        if n == 0:
+            return 0, 0, 0
+        span, start, end = self._view_bounds(n)
+        half_day = pd.Timedelta(hours=12)
+        ax.set_xlim(
+            pd.Timestamp(index[start]) - half_day,
+            pd.Timestamp(index[end - 1]) + half_day,
+        )
+        column = "nav" if self._price_mode == "nav" else "log_nav"
+        values = (
+            pd.to_numeric(result["nav_df"][column], errors="coerce")
+            .iloc[start:end]
+            .dropna()
+        )
+        if not values.empty:
+            lo = float(values.min())
+            hi = float(values.max())
+            pad = (hi - lo) * 0.06
+            if pad <= 0:
+                pad = max(abs(hi) * 0.01, 0.01)
+            ax.set_ylim(lo - pad, hi + pad)
+        return span, start, end
+
+    def _zoom_preset_for(self, span: int, n: int) -> str:
+        if span >= n:
+            return "全部"
+        for label, days in ZOOM_PRESETS.items():
+            if days is not None and span == days:
+                return label
+        return ZOOM_CUSTOM
+
+    def _update_zoom_controls(self) -> None:
+        if not hasattr(self, "zoom_preset"):
+            return
+        result = self._current_result
+        if result is None:
+            self.zoom_info_var.set("尚未推論")
+            self.zoom_preset_var.set("全部")
+            self.zoom_days_var.set("—")
+            self.zoom_preset.configure(state="disabled")
+            self.zoom_days_spin.configure(state="disabled")
+            for button in (
+                self.zoom_out_button,
+                self.zoom_in_button,
+                self.zoom_prev_button,
+                self.zoom_next_button,
+            ):
+                button.configure(state="disabled", cursor="arrow")
+            return
+        n = len(result["nav_df"].index)
+        span, start, end = self._view_bounds(n)
+        self._zoom_syncing = True
+        try:
+            self.zoom_days_var.set(str(span))
+            self.zoom_info_var.set(f"{span} / {n} 交易日")
+            self.zoom_preset_var.set(self._zoom_preset_for(span, n))
+        finally:
+            self._zoom_syncing = False
+        self.zoom_preset.configure(state="readonly")
+        self.zoom_days_spin.configure(state="normal", to=max(n, MIN_VIEW_BARS))
+
+        def set_button(button, enabled: bool) -> None:
+            button.configure(
+                state="normal" if enabled else "disabled",
+                cursor="hand2" if enabled else "arrow",
+            )
+
+        set_button(self.zoom_out_button, span < n)
+        set_button(self.zoom_in_button, span > MIN_VIEW_BARS)
+        set_button(self.zoom_prev_button, start > 0 and span < n)
+        set_button(self.zoom_next_button, end < n)
+
+    def _refresh_view(self) -> None:
+        if self._current_result is None:
+            return
+        self._apply_view_to_axes(self.ax, self._current_result)
+        self._update_zoom_controls()
+        self._hide_hover(redraw=False)
+        self.canvas.draw_idle()
+
+    def _draw_result(self, result: dict) -> None:
+        G._render_result_axes(self.ax, result, price_mode=self._price_mode)
+        self._apply_view_to_axes(self.ax, result)
+        self._update_zoom_controls()
+        self._init_hover_artists()
+        self.canvas.draw_idle()
+
+    def _apply_result(self, result: dict) -> None:
+        n = len(result["nav_df"].index)
+        self._view_span = None
+        self._view_end = n
+        self._drag_state = None
+        self._set_drag_cursor(False)
+        super()._apply_result(result)
+
+    def _snapshot_figure(self, result: dict):
+        figure = super()._snapshot_figure(result)
+        if result is self._current_result and figure.axes:
+            self._apply_view_to_axes(figure.axes[0], result)
+        return figure
+
+    def _set_span_centered(self, new_span) -> None:
+        if self._current_result is None:
+            return
+        n = len(self._current_result["nav_df"].index)
+        if n <= 0:
+            return
+        span = self._clamp_span(new_span, n)
+        _old_span, start, end = self._view_bounds(n)
+        center = (start + end - 1) / 2.0
+        new_start = int(round(center - (span - 1) / 2.0))
+        new_start = max(0, min(new_start, n - span))
+        self._view_span = span
+        self._view_end = new_start + span
+        self._refresh_view()
+
+    def _reset_view(self) -> None:
+        if self._current_result is None:
+            return
+        self._view_span = None
+        self._view_end = len(self._current_result["nav_df"].index)
+        self._refresh_view()
+
+    def _zoom_by(self, factor: float) -> None:
+        if self._current_result is None:
+            return
+        n = len(self._current_result["nav_df"].index)
+        if n <= MIN_VIEW_BARS:
+            return
+        span, _start, _end = self._view_bounds(n)
+        if factor < 1.0:
+            if span <= MIN_VIEW_BARS:
+                return
+            target = max(MIN_VIEW_BARS, int(round(span * factor)))
+            if target >= span:
+                target = span - 1
+        else:
+            if span >= n:
+                return
+            target = min(n, int(round(span * factor)))
+            if target <= span:
+                target = span + 1
+        self._set_span_centered(target)
+
+    def _zoom_in(self) -> None:
+        self._zoom_by(0.75)
+
+    def _zoom_out(self) -> None:
+        self._zoom_by(1.0 / 0.75)
+
+    def _pan_by(self, steps: int) -> None:
+        if self._current_result is None:
+            return
+        n = len(self._current_result["nav_df"].index)
+        span, _start, end = self._view_bounds(n)
+        if span >= n:
+            return
+        new_end = max(span, min(n, end + int(steps)))
+        if new_end == end:
+            return
+        self._view_span = span
+        self._view_end = new_end
+        self._refresh_view()
+
+    def _zoom_prev(self) -> None:
+        if self._current_result is None:
+            return
+        n = len(self._current_result["nav_df"].index)
+        span, _start, _end = self._view_bounds(n)
+        self._pan_by(-max(1, int(round(span * 0.25))))
+
+    def _zoom_next(self) -> None:
+        if self._current_result is None:
+            return
+        n = len(self._current_result["nav_df"].index)
+        span, _start, _end = self._view_bounds(n)
+        self._pan_by(max(1, int(round(span * 0.25))))
+
+    def _on_zoom_preset(self, _event=None) -> None:
+        if self._current_result is None:
+            return
+        choice = self.zoom_preset_var.get()
+        if choice == ZOOM_CUSTOM or choice not in ZOOM_PRESETS:
+            return
+        days = ZOOM_PRESETS[choice]
+        if days is None:
+            self._reset_view()
+        else:
+            self._set_span_centered(days)
+
+    def _on_zoom_days_commit(self, _event=None) -> None:
+        if self._zoom_syncing or self._current_result is None:
+            return
+        raw = self.zoom_days_var.get().strip()
+        if not raw.isdigit():
+            self._update_zoom_controls()
+            return
+        n = len(self._current_result["nav_df"].index)
+        target = self._clamp_span(int(raw), n)
+        span, _start, _end = self._view_bounds(n)
+        if target == span:
+            return
+        self._set_span_centered(target)
+
+    def _focus_segment(self, start, end) -> None:
+        if self._current_result is None:
+            return
+        index = pd.DatetimeIndex(self._current_result["nav_df"].index)
+        n = len(index)
+        if n == 0:
+            return
+        s = int(index.searchsorted(pd.Timestamp(start), side="left"))
+        e = int(index.searchsorted(pd.Timestamp(end), side="right")) - 1
+        if s >= n or e < 0:
+            return
+        s = max(0, min(n - 1, s))
+        e = max(s, min(n - 1, e))
+        seg_len = e - s + 1
+        pad = max(3, int(round(seg_len * 0.25)))
+        span = self._clamp_span(seg_len + 2 * pad, n)
+        center = (s + e) / 2.0
+        new_start = int(round(center - (span - 1) / 2.0))
+        new_start = max(0, min(new_start, n - span))
+        self._view_span = span
+        self._view_end = new_start + span
+        self._refresh_view()
+
+    def _on_table_select(self, _event=None) -> None:
+        if self._current_result is None:
+            return
+        selection = self.table.selection()
+        if not selection:
+            return
+        try:
+            index = self.table.index(selection[0])
+        except tk.TclError:
+            return
+        segments = self._current_result.get("segments") or []
+        if 0 <= index < len(segments):
+            start, end, _label = segments[index]
+            self._focus_segment(start, end)
+
+    def _on_chart_scroll(self, event) -> None:
+        if (
+            self._current_result is None
+            or getattr(event, "inaxes", None) is not self.ax
+            or getattr(event, "xdata", None) is None
+        ):
+            return
+        n = len(self._current_result["nav_df"].index)
+        if n <= MIN_VIEW_BARS:
+            return
+        span, start, _end = self._view_bounds(n)
+        factor = 0.8 if getattr(event, "button", "up") == "up" else 1.25
+        if factor < 1.0:
+            if span <= MIN_VIEW_BARS:
+                return
+            new_span = max(MIN_VIEW_BARS, int(round(span * factor)))
+            if new_span >= span:
+                new_span = span - 1
+        else:
+            if span >= n:
+                return
+            new_span = min(n, int(round(span * factor)))
+            if new_span <= span:
+                new_span = span + 1
+        if new_span >= n:
+            new_start = 0
+        else:
+            x0, x1 = self.ax.get_xlim()
+            frac = 0.5 if x1 == x0 else (float(event.xdata) - x0) / (x1 - x0)
+            frac = max(0.0, min(1.0, frac))
+            anchor = start + frac * (span - 1)
+            new_start = int(round(anchor - frac * (new_span - 1)))
+            new_start = max(0, min(new_start, n - new_span))
+        self._view_span = new_span
+        self._view_end = new_start + new_span
+        self._refresh_view()
+
+    def _set_drag_cursor(self, active: bool) -> None:
+        try:
+            self.canvas.get_tk_widget().configure(cursor="fleur" if active else "")
+        except tk.TclError:
+            pass
+
+    def _on_chart_press(self, event) -> None:
+        if (
+            self._current_result is None
+            or getattr(event, "inaxes", None) is not self.ax
+            or getattr(event, "button", None) != 1
+        ):
+            return
+        if getattr(event, "dblclick", False):
+            self._drag_state = None
+            self._set_drag_cursor(False)
+            self._reset_view()
+            return
+        self._hide_hover(redraw=False)
+        try:
+            x = float(event.x)
+        except (TypeError, ValueError):
+            return
+        try:
+            width = float(self.ax.get_window_extent().width)
+        except Exception:  # noqa: BLE001 - 版面尚未完成時保守取 1
+            width = 1.0
+        self._drag_state = {"x": x, "end": self._view_end, "width": max(1.0, width)}
+        self._set_drag_cursor(True)
+
+    def _on_chart_drag(self, event) -> None:
+        state = self._drag_state
+        if state is None or self._current_result is None:
+            return
+        try:
+            x = float(event.x)
+        except (TypeError, ValueError):
+            return
+        n = len(self._current_result["nav_df"].index)
+        span, _start, end = self._view_bounds(n)
+        if span >= n:
+            return
+        dx = x - state["x"]
+        shift = int(round(-dx / state["width"] * span))
+        new_end = max(span, min(n, int(state["end"]) + shift))
+        if new_end != end:
+            self._view_span = span
+            self._view_end = new_end
+            self._refresh_view()
+
+    def _on_chart_release(self, _event=None) -> None:
+        if self._drag_state is None:
+            return
+        self._drag_state = None
+        self._set_drag_cursor(False)
+
+    # ------------------------------------------------------------------ #
+    # 鼠標懸停：顯示當日 NAV
+    # ------------------------------------------------------------------ #
+    def _init_hover_artists(self) -> None:
+        self._hover_vline = self.ax.vlines(
+            [0.0],
+            0.0,
+            1.0,
+            transform=self.ax.get_xaxis_transform(),
+            colors="#274060",
+            linewidths=0.7,
+            linestyles="dashed",
+            alpha=0.65,
+            zorder=5,
+        )
+        self._hover_vline.set_visible(False)
+        self._hover_point = self.ax.scatter(
+            [],
+            [],
+            s=32,
+            facecolors=[ACCENT],
+            edgecolors="white",
+            linewidths=1.2,
+            visible=False,
+            zorder=6,
+        )
+        self._hover_annotation = self.ax.annotate(
+            "",
+            xy=(0.0, 0.0),
+            xytext=(12, 12),
+            textcoords="offset points",
+            color=INK,
+            fontsize=8,
+            zorder=7,
+            visible=False,
+            bbox={
+                "boxstyle": "round,pad=0.35",
+                "facecolor": PANEL,
+                "edgecolor": LINE,
+                "linewidth": 0.8,
+                "alpha": 0.96,
+            },
+        )
+        self._hover_index = None
+
+    def _hide_hover(self, redraw: bool = True) -> None:
+        annotation = getattr(self, "_hover_annotation", None)
+        if annotation is None:
+            self._hover_index = None
+            return
+        was_visible = bool(annotation.get_visible())
+        annotation.set_visible(False)
+        if self._hover_vline is not None:
+            self._hover_vline.set_visible(False)
+        if self._hover_point is not None:
+            self._hover_point.set_visible(False)
+        self._hover_index = None
+        if redraw and was_visible:
+            self.canvas.draw_idle()
+
+    def _on_chart_leave(self, _event=None) -> None:
+        self._hide_hover()
+
+    def _on_chart_hover(self, event) -> None:
+        if (
+            self._current_result is None
+            or getattr(event, "inaxes", None) is not self.ax
+            or self._drag_state is not None
+        ):
+            self._hide_hover()
+            return
+        xdata = getattr(event, "xdata", None)
+        ydata = getattr(event, "ydata", None)
+        if xdata is None or ydata is None:
+            self._hide_hover()
+            return
+        try:
+            event_x = float(event.x)
+            event_y = float(event.y)
+        except (AttributeError, TypeError, ValueError):
+            self._hide_hover()
+            return
+        annotation = getattr(self, "_hover_annotation", None)
+        if (
+            annotation is None
+            or self._hover_vline is None
+            or self._hover_point is None
+            or annotation.axes is not self.ax
+        ):
+            self._init_hover_artists()
+        result = self._current_result
+        nav = result["nav_df"]
+        index = pd.DatetimeIndex(nav.index)
+        n = len(index)
+        if n == 0:
+            self._hide_hover()
+            return
+        x_values = mdates.date2num(index)
+        nav_values = nav["nav"].to_numpy(dtype=float)
+        log_values = nav["log_nav"].to_numpy(dtype=float)
+        position = int(np.searchsorted(x_values, float(xdata)))
+        if position <= 0:
+            nearest = 0
+        elif position >= n:
+            nearest = n - 1
+        else:
+            left_gap = float(xdata) - float(x_values[position - 1])
+            right_gap = float(x_values[position]) - float(xdata)
+            nearest = position if right_gap < left_gap else position - 1
+        current_y = (
+            nav_values[nearest]
+            if self._price_mode == "nav"
+            else log_values[nearest]
+        )
+        if not np.isfinite(current_y):
+            self._hide_hover()
+            return
+        point_x, point_y = self.ax.transData.transform(
+            (float(x_values[nearest]), float(current_y))
+        )
+        distance = ((float(point_x) - event_x) ** 2 + (float(point_y) - event_y) ** 2) ** 0.5
+        if distance > HOVER_PIXEL_TOLERANCE:
+            self._hide_hover()
+            return
+        if (
+            self._hover_index == nearest
+            and annotation.get_visible()
+        ):
+            return
+        date_text = index[nearest].strftime("%Y-%m-%d")
+        nav_text = f"{float(nav_values[nearest]):.4f}"
+        if self._price_mode == "nav":
+            text = f"{date_text}\nNAV {nav_text}"
+        else:
+            text = (
+                f"{date_text}\nNAV {nav_text}\n"
+                f"log(NAV) {float(log_values[nearest]):.4f}"
+            )
+        self._hover_vline.set_segments(
+            [
+                [
+                    (float(x_values[nearest]), 0.0),
+                    (float(x_values[nearest]), 1.0),
+                ]
+            ]
+        )
+        self._hover_vline.set_visible(True)
+        self._hover_point.set_offsets(
+            [[float(x_values[nearest]), float(current_y)]]
+        )
+        self._hover_point.set_visible(True)
+        self._hover_annotation.xy = (
+            float(x_values[nearest]),
+            float(current_y),
+        )
+        self._hover_annotation.set_text(text)
+        ax_box = self.ax.get_window_extent()
+        offset_x = -12 if point_x > ax_box.x0 + ax_box.width * 0.7 else 12
+        offset_y = -14 if point_y > ax_box.y0 + ax_box.height * 0.72 else 14
+        self._hover_annotation.set_position((offset_x, offset_y))
+        self._hover_annotation.set_ha("right" if offset_x < 0 else "left")
+        self._hover_annotation.set_va("top" if offset_y < 0 else "bottom")
+        self._hover_annotation.set_visible(True)
+        self._hover_index = nearest
+        self.canvas.draw_idle()
+
+    # ------------------------------------------------------------------ #
     # 側欄狀態
     # ------------------------------------------------------------------ #
     def _sync_fetch_check(self) -> None:
@@ -650,6 +1285,11 @@ class StockPredictApp(PredictApp):
             settle()
             check(self.root.title() == TITLE, "視窗標題是股票 v3")
             check(str(self.export_button.cget("state")) == "disabled", "推論前匯出 disabled")
+            check(
+                str(self.zoom_preset.cget("state")) == "disabled"
+                and self.zoom_info_var.get() == "尚未推論",
+                "推論前顯示視窗控件 disabled",
+            )
             check(self.source_var.get() == SOURCE_FUND, "預設是股票模式")
             check(bool(self.ensemble_var.get()), "全部種子平均預設勾選")
             check(self.fund_var.get() == DEFAULT_FUND, "預設股票代碼")
@@ -720,6 +1360,189 @@ class StockPredictApp(PredictApp):
             check(len(self.table.get_children()) > 0, "結果表格有列")
             row_count = len(result["segments"])
 
+            # 走勢圖顯示視窗：預設全部、縮放、平移、滾輪、表格聚焦、自訂大小
+            index_data = pd.DatetimeIndex(result["nav_df"].index)
+            n_days = len(index_data)
+            line_x = mdates.date2num(pd.DatetimeIndex(self.ax.lines[-1].get_xdata()))
+            nav_all = result["nav_df"]["nav"].to_numpy(dtype=float)
+            log_values_all = result["nav_df"]["log_nav"].to_numpy(dtype=float)
+
+            def visible_bars() -> int:
+                x0, x1 = self.ax.get_xlim()
+                return int(((line_x >= x0) & (line_x <= x1)).sum())
+
+            check(
+                str(self.zoom_preset.cget("state")) == "readonly"
+                and self.zoom_days_var.get() == str(n_days)
+                and self.zoom_info_var.get() == f"{n_days} / {n_days} 交易日",
+                "推論後顯示視窗預設為全部交易日",
+            )
+            check(visible_bars() == n_days, "預設 x 軸看到全部 K 線")
+            check(self.zoom_preset_var.get() == "全部", "視窗下拉選單顯示全部")
+            self.zoom_preset_var.set("120 交易日")
+            self._on_zoom_preset()
+            settle()
+            x0, x1 = self.ax.get_xlim()
+            visible_mask = (line_x >= x0) & (line_x <= x1)
+            visible_values = log_values_all[visible_mask]
+            y_lo, y_hi = self.ax.get_ylim()
+            check(
+                self.zoom_days_var.get() == "120"
+                and self.zoom_info_var.get() == f"120 / {n_days} 交易日"
+                and visible_bars() == 120,
+                "選 120 交易日可放大到 120 根 K 線",
+            )
+            check(
+                y_lo < float(visible_values.min())
+                and y_hi > float(visible_values.max()),
+                "縮放後 y 軸跟隨可見區間",
+            )
+            x_mid = (x0 + x1) / 2.0
+            self._on_chart_scroll(SimpleNamespace(inaxes=self.ax, xdata=x_mid, button="up"))
+            settle()
+            wheel_span = int(self.zoom_days_var.get())
+            check(
+                visible_bars() == wheel_span and wheel_span < 120,
+                f"滾輪向上放大（{wheel_span} 根）",
+            )
+            self._on_chart_scroll(SimpleNamespace(inaxes=self.ax, xdata=x_mid, button="down"))
+            settle()
+            check(visible_bars() == 120, "滾輪向下縮小回 120 根")
+            left_before = self.ax.get_xlim()[0]
+            self._zoom_next()
+            settle()
+            check(
+                self.ax.get_xlim()[0] > left_before and visible_bars() == 120,
+                "▶ 可把顯示視窗往後平移",
+            )
+            self._zoom_prev()
+            settle()
+            check(
+                abs(self.ax.get_xlim()[0] - left_before) < 1e-6
+                and visible_bars() == 120,
+                "◀ 可把顯示視窗往前平移",
+            )
+            self._on_chart_press(
+                SimpleNamespace(inaxes=self.ax, button=1, dblclick=True, x=600.0)
+            )
+            settle()
+            check(
+                self.zoom_preset_var.get() == "全部" and visible_bars() == n_days,
+                "雙擊圖表還原全部交易日",
+            )
+            first_item = self.table.get_children()[0]
+            self.table.selection_set(first_item)
+            self._on_table_select()
+            settle()
+            seg_start, seg_end, _seg_label = result["segments"][0]
+            seg_s = int(index_data.searchsorted(pd.Timestamp(seg_start), side="left"))
+            seg_e = (
+                int(index_data.searchsorted(pd.Timestamp(seg_end), side="right")) - 1
+            )
+            seg_len = seg_e - seg_s + 1
+            focused_span = self._clamp_span(
+                seg_len + 2 * max(3, int(round(seg_len * 0.25))), n_days
+            )
+            check(
+                visible_bars() == focused_span
+                and self.zoom_info_var.get() == f"{focused_span} / {n_days} 交易日",
+                f"點表格第 1 列放大到該段（{focused_span} 根）",
+            )
+            self.zoom_preset_var.set("120 交易日")
+            self._on_zoom_preset()
+            settle()
+            width = float(self.ax.get_window_extent().width)
+            press_x = float(self.ax.get_window_extent().x0) + width / 2.0
+            left_before = self.ax.get_xlim()[0]
+            self._on_chart_press(
+                SimpleNamespace(inaxes=self.ax, button=1, dblclick=False, x=press_x)
+            )
+            self._on_chart_drag(SimpleNamespace(x=press_x - width * 0.2))
+            self._on_chart_release()
+            settle()
+            check(
+                self.ax.get_xlim()[0] > left_before and visible_bars() == 120,
+                "拖曳可平移顯示視窗",
+            )
+            self.zoom_days_var.set("60")
+            self._on_zoom_days_commit()
+            settle()
+            check(
+                self.zoom_days_var.get() == "60" and visible_bars() == 60,
+                "自訂視窗輸入 60 生效",
+            )
+            self.zoom_days_var.set("3")
+            self._on_zoom_days_commit()
+            settle()
+            check(
+                self.zoom_days_var.get() == str(MIN_VIEW_BARS)
+                and visible_bars() == MIN_VIEW_BARS,
+                f"自訂視窗下限 {MIN_VIEW_BARS} 根",
+            )
+            self.zoom_preset_var.set("120 交易日")
+            self._on_zoom_preset()
+            settle()
+            preview_figure = self._snapshot_figure(result)
+            preview_ax = preview_figure.axes[0]
+            preview_line_x = mdates.date2num(
+                pd.DatetimeIndex(preview_ax.lines[-1].get_xdata())
+            )
+            pv0, pv1 = preview_ax.get_xlim()
+            preview_bars = int(((preview_line_x >= pv0) & (preview_line_x <= pv1)).sum())
+            check(preview_bars == 120, "匯出用快照沿用目前縮放視窗")
+            self._reset_view()
+            settle()
+
+            # 鼠標懸停：靠近 NAV 線時顯示當日 NAV；離開線即隱藏
+            self.canvas.draw()
+            hover_idx = n_days // 2
+            hover_x = float(line_x[hover_idx])
+            hover_y = float(log_values_all[hover_idx])
+            hover_px, hover_py = self.ax.transData.transform((hover_x, hover_y))
+            self._on_chart_hover(
+                SimpleNamespace(
+                    inaxes=self.ax,
+                    xdata=hover_x,
+                    ydata=hover_y,
+                    x=float(hover_px),
+                    y=float(hover_py),
+                )
+            )
+            settle()
+            hover_text = self._hover_annotation.get_text()
+            check(
+                self._hover_annotation.get_visible()
+                and index_data[hover_idx].strftime("%Y-%m-%d") in hover_text
+                and f"{float(nav_all[hover_idx]):.4f}" in hover_text
+                and "log(NAV)" in hover_text,
+                "鼠標停在 NAV 走勢線上顯示日期、NAV 與 log(NAV)",
+            )
+            check(
+                self._hover_point.get_visible()
+                and self._hover_vline.get_visible()
+                and abs(
+                    float(self._hover_vline.get_segments()[0][0][0]) - hover_x
+                )
+                < 1e-9,
+                "hover 顯示走勢點與垂直參考線",
+            )
+            self._on_chart_hover(
+                SimpleNamespace(
+                    inaxes=self.ax,
+                    xdata=hover_x,
+                    ydata=hover_y,
+                    x=float(hover_px),
+                    y=float(hover_py) - 80.0,
+                )
+            )
+            settle()
+            check(
+                not self._hover_annotation.get_visible()
+                and not self._hover_point.get_visible()
+                and not self._hover_vline.get_visible(),
+                "鼠標離開 NAV 線後提示隱藏",
+            )
+
             # 價格顯示切換：預設 log(NAV)，可切回 NAV 再切回 log(NAV)
             check(self.ax.get_ylabel() == "log(NAV)", "圖表預設 y 軸 log(NAV)")
             check(
@@ -740,6 +1563,28 @@ class StockPredictApp(PredictApp):
                 self.price_button.cget("text") == "價格：NAV ⇄",
                 "價格切換按鈕顯示 NAV",
             )
+            self.canvas.draw()
+            nav_hover_x = float(line_x[hover_idx])
+            nav_hover_y = float(nav_all[hover_idx])
+            nav_px, nav_py = self.ax.transData.transform((nav_hover_x, nav_hover_y))
+            self._on_chart_hover(
+                SimpleNamespace(
+                    inaxes=self.ax,
+                    xdata=nav_hover_x,
+                    ydata=nav_hover_y,
+                    x=float(nav_px),
+                    y=float(nav_py),
+                )
+            )
+            settle()
+            check(
+                self._hover_annotation.get_visible()
+                and "NAV " in self._hover_annotation.get_text()
+                and "log(NAV)" not in self._hover_annotation.get_text(),
+                "NAV 模式 hover 只顯示日期與 NAV",
+            )
+            self._hide_hover()
+            settle()
             self._toggle_price_mode()
             settle()
             log_values = result["nav_df"]["log_nav"].to_numpy(dtype=float)

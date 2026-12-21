@@ -1760,13 +1760,14 @@ class PredictApp:
             fg=INK,
             font=(self.ui_font, 10, "bold"),
         ).pack(side="left")
-        tk.Label(
+        self.chart_hint = tk.Label(
             chart_header,
             text="底色 = 預測趨勢段",
             bg=PANEL,
             fg="#989187",
             font=(self.ui_font, 8),
-        ).pack(side="right")
+        )
+        self.chart_hint.pack(side="right")
         self.price_button = tk.Button(
             chart_header,
             textvariable=self.price_mode_var,

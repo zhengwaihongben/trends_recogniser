@@ -438,7 +438,7 @@ test 的 FN 有 83% 對應 <5% 反轉（GT 粒度細，不是漏掉大轉折）�
 - v3 最終 dev 比 dense 高 +0.0074、test 僅高 **+0.0006**，**未達**「≥ dense baseline +0.02」門檻；其餘門檻（F1@5 ≥0.65、方向一致、A/US 市場皆未退步 >0.05、段數比 0.85–1.15、MAE 較 dense 低）皆達標。v3 最終設定只評估 test 一次；v3 前的 v2 結果（107 窗，test 曾使用兩次）保留在 `docs/v2_final_107/`，v3 baseline（3 seeds）保留在 `docs/v3_baseline_3seed/`。
 - 最終設定：`[features].names` 12 維 ext12；dense seed0（`class_weight=[1,1,1.2]`）；段分類器 seed0（HP hpA：max_iter 450／lr 0.045／max_leaf_nodes 31／min_samples_leaf 25／l2 2.0；`class_weight_mult=[1,1,1.6,1]`；T=1.565）；解碼 `boundary_weight=4.0`、`direction_weight=7.0`、`segment_penalty=-7.0`、`merge_short_span=2`、`candidate_top_k=75`、`candidate_quantile=0.85`、`candidate_zigzag_threshold=0.04`、`candidate_extrema_window=5`、bias (up/down/range) = (0, −0.3, +0.4)，refine 關閉。
 - 分類器 dev：accuracy 0.6659、macro-F1 0.6897、mixed AUC 0.7878、ECE 0.1043→0.0264、mixed recall 0.608（未達初步 0.7）。v3 調參只使用 dev；最終 test 一次。完整設定、調參紀錄與門檻表見 [`docs/stock_model_results.md`](docs/stock_model_results.md)。
-- 推論入口：`scripts/predict_stock.py`（CLI）；`tools/predict_stock_gui.py`／`predict_stock_gui.bat`（GUI，預設讀 `artifacts/stock/` 的最終單 seed0 dense＋段分類器，支援股票代碼／CSV、NAV／log(NAV) 顯示切換、λ_b 重新解碼、匯出與 `--selftest` 43 checks）。
+- 推論入口：`scripts/predict_stock.py`（CLI）；`tools/predict_stock_gui.py`／`predict_stock_gui.bat`（GUI，預設讀 `artifacts/stock/` 的最終單 seed0 dense＋段分類器，支援股票代碼／CSV、NAV／log(NAV) 顯示切換、λ_b 重新解碼、匯出與 `--selftest` 63 checks；走勢圖可用「顯示視窗」下拉、交易日數、滾輪縮放、拖曳平移、雙擊還原，點表格列可聚焦該段前後文；鼠標移到 NAV 線附近會顯示當日日期與 NAV，log 模式另顯示 log(NAV)）。
 - 本輪 v3 資料批次（12 檔新個股＋24 個新窗口，另補標 3 個舊代號窗口）與 split v3 凍結紀錄見 [`docs/stock_batch_v3_plan.md`](docs/stock_batch_v3_plan.md)；v3 最終產物只保留 seed0，v3 baseline 3-seed 備份在 `artifacts/stock/v3_baseline_3seed/`。
 
 ## 6. 資料現況（2026-12-14，GT 規則修正後）
@@ -605,7 +605,7 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 | `tests/test_gt_rules_apply.py` | 24 | ALL PASS |
 | `tests/test_predict_stock_logic.py` | 8 | ALL PASS |
 
-（一鍵全跑：`run_tests.bat`；共 **38 套**，2026-12-21 實測全部 exit 0；股票版 GUI `--selftest` 43 checks。）
+（一鍵全跑：`run_tests.bat`；共 **38 套**，2026-12-21 實測全部 exit 0；股票版 GUI `--selftest` 63 checks。）
 
 已安裝（`machine_learning`）：numpy 2.5.4、pandas 3.0.6、scipy 1.18.1、matplotlib 3.11.1、scikit-learn 1.9.1、akshare 1.20.74、tkinter 8.6、torch 2.15.0+cpu、tensorflow 2.21.0。
 直接依賴見 `requirements.txt`（numpy／pandas／matplotlib；Python ≥ 3.11，因 `tomllib`）。

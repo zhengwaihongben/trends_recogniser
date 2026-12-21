@@ -426,7 +426,7 @@ Separate from the unified model: data, config (`config.stock.toml`), artifacts (
 - The v3 final hybrid beats dense by +0.0074 on dev and only **+0.0006** on test, **missing** the ">= dense baseline + 0.02" threshold; all other thresholds (F1@5 >= 0.65, direction agreement, A/US markets without >0.05 regression, count ratio 0.85–1.15, lower MAE than dense) pass. The final v3 setting was evaluated on test once. Pre-v3 v2 results (107 windows; test used twice) remain in `docs/v2_final_107/`; the v3 3-seed baseline remains in `docs/v3_baseline_3seed/`.
 - Final settings: 12-dim ext12 `[features].names`; dense seed0 (`class_weight=[1,1,1.2]`); segment classifier seed0 (HP hpA: max_iter 450 / lr 0.045 / max_leaf_nodes 31 / min_samples_leaf 25 / l2 2.0; `class_weight_mult=[1,1,1.6,1]`; T=1.565); decode `boundary_weight=4.0`, `direction_weight=7.0`, `segment_penalty=-7.0`, `merge_short_span=2`, `candidate_top_k=75`, `candidate_quantile=0.85`, `candidate_zigzag_threshold=0.04`, `candidate_extrema_window=5`, bias (up/down/range) = (0, -0.3, +0.4), refine off.
 - Classifier dev: accuracy 0.6659, macro-F1 0.6897, mixed AUC 0.7878, ECE 0.1043 -> 0.0264, mixed recall 0.608 (below the preliminary 0.7). v3 tuning used dev only; final test was run once. Full settings, tuning log and threshold table: [`docs/stock_model_results.md`](docs/stock_model_results.md).
-- Inference entry points: `scripts/predict_stock.py` (CLI); `tools/predict_stock_gui.py` / `predict_stock_gui.bat` (GUI; loads the final single-seed0 dense + segment classifier from `artifacts/stock/`, supports code/CSV input, NAV/log(NAV) display toggle, live λ_b re-decode, export and `--selftest` 43 checks).
+- Inference entry points: `scripts/predict_stock.py` (CLI); `tools/predict_stock_gui.py` / `predict_stock_gui.bat` (GUI; loads the final single-seed0 dense + segment classifier from `artifacts/stock/`, supports code/CSV input, NAV/log(NAV) display toggle, live λ_b re-decode, export and `--selftest` 63 checks; the price chart has a "display window" preset/custom trading-day control, mouse-wheel zoom, drag-to-pan, double-click reset, and clicking a table row focuses that segment's context; hovering near the NAV line shows that date's NAV and, in log mode, log(NAV)).
 - This v3 batch (12 new symbols + 24 new windows, plus 3 backfilled windows on existing symbols) and split freeze are documented in [`docs/stock_batch_v3_plan.md`](docs/stock_batch_v3_plan.md); only seed0 is kept in `artifacts/stock/`, the 3-seed v3 baseline is backed up in `artifacts/stock/v3_baseline_3seed/`.
 
 ## 6. Data Inventory (2026-12-14, after GT rule fixes)
@@ -589,7 +589,7 @@ C:\Users\user\anaconda3\envs\machine_learning\python.exe -X utf8 tests\test_labe
 | `tests/test_gt_rules_apply.py` | 24 | ALL PASS |
 | `tests/test_predict_stock_logic.py` | 8 | ALL PASS |
 
-(One-shot run: `run_tests.bat`; **38 suites**, all exit 0 measured 2026-12-21; stock GUI `--selftest` 43 checks.)
+(One-shot run: `run_tests.bat`; **38 suites**, all exit 0 measured 2026-12-21; stock GUI `--selftest` 63 checks.)
 
 Installed in `machine_learning`: numpy 2.5.4, pandas 3.0.6, scipy 1.18.1, matplotlib 3.11.1, scikit-learn 1.9.1, akshare 1.20.74, tkinter 8.6, torch 2.15.0+cpu, tensorflow 2.21.0.
 Direct dependencies are in `requirements.txt` (numpy / pandas / matplotlib; Python ≥ 3.11 for `tomllib`).
