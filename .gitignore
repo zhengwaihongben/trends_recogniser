@@ -22,6 +22,9 @@ tmp*/
 *.bak
 data/**/*.bak
 
+# 推論匯出（可重建）
+outputs/
+
 # 可重新抓取 / 可重算的資料（不入庫；需要時用 scripts/fetch_nav.py 重抓）
 data/non_labelled/
 data/candidates/
@@ -30,8 +33,6 @@ data/retired_raw/
 data/gt_ceiling/
 
 # 沙箱殘留
-tmpfq3me0bb/
-tmpo3fg8wp8/
 *.csv.leakbak
 
 # 股票模型：原始／快取／中間產物不入庫（標注與 split_v1.json 入庫）

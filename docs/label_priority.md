@@ -1,7 +1,7 @@
 # 標注優先序（`data/non_labelled` 39 個窗口）
 
 > 產生時間：2026-12-08。資料來源：`data/non_labelled/`、`data/labelled/`、`data/candidates/` 實際檔案。
-> 這份文件只做**排序與準備**，標注本身是人力工作（GUI：`annotate_gui.bat`）。
+> 這份文件只做**排序與準備**，標注本身是人力工作（GUI：`annotate.bat`）。
 
 ## 0. 先修正一個舊說法
 
