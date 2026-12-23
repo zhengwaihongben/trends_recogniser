@@ -5,6 +5,7 @@
     `direction_share`（逐日 argmax 比例）與 `mean_boundary_prob`（最後一段 NaN）
   * `daily_dataframe()` 對齊天數、label 展開、最後一日 `p_boundary` 為 NaN
   * `export_result()` 真的寫出 CSV/JSON，且能再讀回（欄位、round-trip）
+  * `result_export_folder()` 自動資料夾 `<fund>_<YYYY-MM-DD>_<YYYY-MM-DD>/`
   * `suggest_export_path()` 撞名加 `_1`／`_2`，不覆寫既有檔
   * 缺欄位丟 `ValueError`（不是 KeyError）、不修改傳入的 result
   * `export_png()` 沒有 figure 時回 False
@@ -341,6 +342,57 @@ def daily_missing_index() -> None:
 # --------------------------------------------------------------------------- #
 # suggest_export_path
 # --------------------------------------------------------------------------- #
+@check("result_export_folder 資料夾為 <fund>_<YYYY-MM-DD>_<YYYY-MM-DD>")
+def export_folder_name() -> None:
+    base = tmpdir("folder_base")
+    folder = L.result_export_folder(make_result(), base)
+    assert folder == base / "TEST01_2024-01-01_2024-01-26", folder
+    assert not folder.exists(), "只計算路徑時不該先建空資料夾"
+
+
+@check("result_export_folder 代碼中的檔名非法字元換成底線")
+def export_folder_sanitizes_code() -> None:
+    result = make_result()
+    result["summary"]["fund"] = 'A/B:C*D?E"F<G>H|I'
+    folder = L.result_export_folder(result, tmpdir("folder_bad_code"))
+    assert folder.name == "A_B_C_D_E_F_G_H_I_2024-01-01_2024-01-26", folder.name
+
+
+@check("result_export_folder 缺日期時用 index 首尾交易日")
+def export_folder_falls_back_to_index() -> None:
+    result = make_result()
+    result["summary"] = {"fund": "TEST01"}
+    folder = L.result_export_folder(result, tmpdir("folder_index_dates"))
+    assert folder.name == "TEST01_2024-01-01_2024-01-26", folder.name
+
+
+@check("result_export_folder 沒有基金代碼丟 ValueError")
+def export_folder_needs_fund() -> None:
+    result = make_result()
+    result["summary"] = {}
+    assert_raises(
+        ValueError,
+        lambda: L.result_export_folder(result, tmpdir("folder_no_fund")),
+        "基金代碼",
+    )
+
+
+@check("result_export_folder 預設 base 是專案 outputs/")
+def export_folder_default_base() -> None:
+    folder = L.result_export_folder(make_result())
+    assert folder.parent == PROJECT_ROOT / "outputs", folder
+
+
+@check("寫檔到 result_export_folder 會自動建立子資料夾")
+def export_folder_auto_creates() -> None:
+    base = tmpdir("folder_autocreate")
+    folder = L.result_export_folder(make_result(), base)
+    report = L.export_result(make_result(), out_dir=folder, kinds=("segments",))
+    assert folder.is_dir(), "匯出時應自動建立子資料夾"
+    assert len(report["written"]) == 1, report["written"]
+    assert report["written"][0].parent == folder
+
+
 @check("suggest_export_path 檔名格式 <fund>_<start>_<end>_predict.<ext>")
 def suggest_name() -> None:
     path = L.suggest_export_path(make_result(), "segments", tmpdir("paths"))

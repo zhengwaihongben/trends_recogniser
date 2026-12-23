@@ -239,7 +239,7 @@ class ExportDialog:
     def __init__(self, app: "PredictApp"):
         self.app = app
         self.result = app._current_result or {}
-        self.out_dir = app._default_export_dir()
+        self.out_dir = app._default_export_dir(self.result)
         self._queue: queue.Queue = queue.Queue()
         # 真正的互斥是 `_job`（RunGuard 內含 threading.Lock）；`_exporting` 只是
         # 它投影出來的 UI 狀態。`_cancel` 是 worker 逐列檢查的取消事件。
@@ -1753,13 +1753,14 @@ class PredictApp:
         self.chart_card = chart
         chart_header = tk.Frame(chart, bg=PANEL)
         chart_header.pack(fill="x", padx=14, pady=(10, 0))
-        tk.Label(
+        self.chart_title_label = tk.Label(
             chart_header,
             text="走勢與預測分段",
             bg=PANEL,
             fg=INK,
             font=(self.ui_font, 10, "bold"),
-        ).pack(side="left")
+        )
+        self.chart_title_label.pack(side="left")
         self.chart_hint = tk.Label(
             chart_header,
             text="底色 = 預測趨勢段",
@@ -2447,7 +2448,15 @@ class PredictApp:
     # ------------------------------------------------------------------ #
     # 匯出
     # ------------------------------------------------------------------ #
-    def _default_export_dir(self) -> Path:
+    def _default_export_dir(self, result=None) -> Path:
+        """這次推論的自動匯出資料夾：``outputs/<基金或股票代碼>_<起日>_<迄日>/``。"""
+        target = self._current_result if result is None else result
+        if target:
+            try:
+                return L.result_export_folder(target, PROJECT_ROOT / "outputs")
+            except ValueError:
+                # 缺代碼/日期的異常結果仍可手動挑資料夾，不要因此在這裡擋死。
+                pass
         return PROJECT_ROOT / "outputs"
 
     def _display_dir(self, path) -> str:
@@ -2582,7 +2591,9 @@ class PredictApp:
 
     def _on_export_done(self, payload: dict) -> None:
         written = payload.get("written") or []
-        out_dir = payload.get("out_dir") or self._default_export_dir()
+        out_dir = payload.get("out_dir") or self._default_export_dir(
+            self._current_result
+        )
         self._set_status(
             f"已匯出 {len(written)} 個檔案 → {self._display_dir(out_dir)}",
             "done",
@@ -3076,9 +3087,16 @@ class PredictApp:
                 str(dialog.probs_check.cget("state")) in ("normal", "active"),
                 "逐日機率子選項可用",
             )
+            expected_default = L.result_export_folder(
+                result, PROJECT_ROOT / "outputs"
+            )
             check(
-                dialog.dir_var.get().endswith("outputs" + os.sep),
-                "預設目的地是 outputs/",
+                Path(dialog.out_dir) == expected_default
+                and str(dialog.dir_var.get()).endswith(
+                    f"outputs{os.sep}"
+                    + f"{expected_default.name}{os.sep}"
+                ),
+                "預設目的地是 outputs/<代碼>_<起日>_<迄日>/",
             )
             check(
                 dialog.hint_var.get().startswith("已選 4"),

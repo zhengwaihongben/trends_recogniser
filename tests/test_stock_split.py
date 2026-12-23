@@ -1,6 +1,7 @@
 """tests/test_stock_split.py — 股票 split/manifest 自檢（純 assert）。"""
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import tempfile
@@ -201,6 +202,103 @@ def main() -> int:
             D.list_label_entries = orig_le
             D.load_window_nav = orig_ln
             SS.load_labels = orig_ll
+
+    # test freeze：test 窗口 + 標籤/原始淨值 hash 的封存與驗證（純 assert）
+    with tempfile.TemporaryDirectory() as td2:
+        root2 = Path(td2)
+        lab2 = root2 / "lab"
+        lab2.mkdir()
+        label_csv = lab2 / "AAA_20200102_20200110.csv"
+        label_text = "fund,start_date,end_date,label,scale,source,note\n"
+        label_csv.write_text(label_text, encoding="utf-8")
+        label_sha = hashlib.sha256(label_csv.read_bytes()).hexdigest()
+        test_row = {
+            "key": "AAA_20200102_20200110",
+            "symbol": "AAA",
+            "market": "US",
+            "file": "lab/AAA_20200102_20200110.csv",
+            "sha256": label_sha,
+            "split": "test",
+            "start": "2020-01-02",
+            "end": "2020-01-10",
+            "trading_days": 7,
+            "segments": 2,
+        }
+        mini_manifest = {
+            "version": "stock_split_test",
+            "split": {"train": ["CCC"], "dev": ["DDD"], "test": ["AAA"]},
+            "windows": [test_row],
+        }
+        frozen = SS.freeze_test_doc(
+            mini_manifest,
+            manifest_path=root2 / "manifest.json",
+            frozen_at="2026-12-21T00:00:00",
+            reason="unit test",
+        )
+        check(frozen["freeze_version"] == SS.FREEZE_VERSION, "freeze_version")
+        check(frozen["n_test_symbols"] == 1 and frozen["n_test_windows"] == 1, "freeze 統計")
+        check(frozen["test_windows"][0]["nav_file"] is None, "freeze 未給 cfg 時不記錄 nav")
+        check(SS.verify_test_freeze(frozen, mini_manifest, root=root2)["ok"], "freeze 驗證通過")
+        # 封存後改標籤檔 → hash 驗證失敗
+        label_csv.write_text("changed", encoding="utf-8")
+        raised = False
+        try:
+            SS.verify_test_freeze(frozen, mini_manifest, root=root2)
+        except ValueError:
+            raised = True
+        check(raised, "封存標籤檔被改 → 拒絕")
+        label_csv.write_text(label_text, encoding="utf-8")
+        # freeze digest 被改 → 拒絕
+        bad_freeze = json.loads(json.dumps(frozen))
+        bad_freeze["test_windows"][0]["segments"] = 99
+        bad_freeze["test_windows_sha256"] = SS.test_windows_digest(bad_freeze["test_windows"])
+        bad_freeze["n_test_windows"] = 1
+        raised = False
+        try:
+            SS.verify_test_freeze(bad_freeze, mini_manifest, root=root2)
+        except ValueError:
+            raised = True
+        check(raised, "manifest row 與 freeze 不一致 → 拒絕")
+        # manifest 的 test rows 被移除/改動 → 拒絕
+        manifest_changed = json.loads(json.dumps(mini_manifest))
+        manifest_changed["windows"] = []
+        raised = False
+        try:
+            SS.verify_test_freeze(frozen, manifest_changed, root=root2)
+        except ValueError:
+            raised = True
+        check(raised, "manifest test rows 被移除 → 拒絕")
+        # test symbol 洩漏到 train → 建立 freeze 時拒絕
+        leak_manifest = json.loads(json.dumps(mini_manifest))
+        leak_manifest["split"]["train"] = ["CCC", "AAA"]
+        raised = False
+        try:
+            SS.freeze_test_doc(leak_manifest)
+        except ValueError:
+            raised = True
+        check(raised, "test 符號洩漏到 train → 拒絕")
+        # 原始淨值檔 hash 也納入封存
+        nav_csv = root2 / "raw" / "AAA_nav.csv"
+        nav_csv.parent.mkdir()
+        nav_csv.write_text("Date,NAV\n2020-01-02,1.0\n", encoding="utf-8")
+        frozen_nav = SS.freeze_test_doc(
+            mini_manifest,
+            nav_paths={"AAA_20200102_20200110": nav_csv},
+            frozen_at="2026-12-21T00:00:00",
+        )
+        check(
+            frozen_nav["test_windows"][0]["nav_file"] is not None
+            and len(frozen_nav["test_windows"][0]["nav_sha256"]) == 64,
+            "freeze 記錄原始淨值檔",
+        )
+        check(SS.verify_test_freeze(frozen_nav, mini_manifest, root=root2)["ok"], "freeze nav 驗證通過")
+        nav_csv.write_text("tampered", encoding="utf-8")
+        raised = False
+        try:
+            SS.verify_test_freeze(frozen_nav, mini_manifest, root=root2)
+        except ValueError:
+            raised = True
+        check(raised, "封存原始淨值被改 → 拒絕")
 
     # manifest_path()
     check(str(SS.manifest_path({"stock_split": {"freeze_file": "data/stock/split_v1.json"}})).endswith("split_v1.json"), "manifest_path 由 config")

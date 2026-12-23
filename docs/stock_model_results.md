@@ -37,7 +37,7 @@
   `merge_short_span=2`、`candidate_top_k=75`、`candidate_local_max=true`、`candidate_quantile=0.85`、
   `candidate_zigzag_threshold=0.04`、`candidate_extrema_window=5`、`class_bias_up=0.0`、`class_bias_down=-0.3`、`class_bias_range=0.4`。
 - **最終產物**：`artifacts/stock/` 只放 seed 0 的 `dense_seed0_params.npz`、`segment_clf_seed0.pkl/.json`；v3 baseline 3-seed 成品保留在 `artifacts/stock/v3_baseline_3seed/`。
-- **推論入口**：`scripts/predict_stock.py`（CLI）；`tools/predict_stock_gui.py`／`predict_stock_gui.bat`（GUI，載入 `artifacts/stock/`，支援股票代碼或 CSV、NAV／log(NAV) 切換、λ_b 重新解碼、匯出；走勢圖顯示視窗可選預設／自訂交易日數、滾輪縮放、拖曳平移、雙擊還原、點表格列聚焦該段，鼠標移到 NAV 線附近顯示當日日期與 NAV（log 模式另顯示 log(NAV)）；`--selftest` 63 checks）。
+- **推論入口**：`scripts/predict_stock.py`（CLI）；`tools/predict_stock_gui.py`／`predict_stock_gui.bat`（GUI，載入 `artifacts/stock/`，支援股票代碼或 CSV、NAV／log(NAV) 切換、λ_b 重新解碼、匯出（預設自動建立 `outputs/<代碼>_<起日>_<迄日>/`）；走勢圖顯示視窗可選預設／自訂交易日數、滾輪縮放、拖曳平移、雙擊還原、點表格列聚焦該段，鼠標移到 NAV 線附近顯示當日日期與 NAV（log 模式另顯示 log(NAV)）；圖表上方顯示「股票代碼 股票名稱 · 走勢與預測分段」，匯出 PNG 也有同樣標題（名稱優先查 `data/stock/symbol_names.json`、`stock_record.csv`、`annotation_batch_*.json`）；`--selftest` 69 checks）。
 
 ## 3. 最終結果（dev 選參；v3 test 最終設定評估一次）
 
@@ -68,7 +68,7 @@
 | MAE 低於 dense baseline | 達到（1.213 vs 1.350） |
 | 分類器 dev macro-F1 高於多數類基線、ECE 低於未校準 | 達到（macro-F1 0.6897、ECE 0.1043→0.0264） |
 | 分類器 mixed recall ≥ 0.7（初步） | **未達**（0.608） |
-| 流程：全套測試通過、統一模型未改、test 一次 | 已驗證：38 套測試全部通過、GUI `--selftest` 63 checks 通過；統一模型未改；v3 最終設定 test 只評估一次 |
+| 流程：全套測試通過、統一模型未改、test 一次 | 已驗證：38 套測試全部通過、GUI `--selftest` 69 checks 通過；統一模型未改；v3 最終設定 test 只評估一次 |
 | 誤差分析可解釋 | 達到（range/mixed 混淆、個別窗口仍落後 dense；最大落後 −0.028） |
 
 - 結論：v3 把 hybrid 由 v2 的 test 0.7768 提升到 **0.7783**，dev 為 0.7713（dense 0.7639），且方向、段數比、MAE、A/US 均達標；

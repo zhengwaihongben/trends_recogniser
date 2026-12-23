@@ -115,6 +115,17 @@ def _():
     assert S.resolve_fund_code("SZ399001", cfg) == "SZ399001"
 
 
+@check("股票名稱：本地名稱表查詢與失敗回空字串")
+def _():
+    assert S.stock_display_name("300750", allow_fetch=False) == "寧德時代"
+    assert S.stock_display_name("SZ300750", allow_fetch=False) == "寧德時代"
+    assert S.stock_display_name("600019", allow_fetch=False) == "寶鋼股份"
+    assert S.stock_display_name("US.AAPL", allow_fetch=False) == "Apple Inc."
+    assert S.stock_display_name("002415", allow_fetch=False) == "海康威视"
+    assert S.stock_display_name("", allow_fetch=False) == ""
+    assert S.stock_display_name("NO_SUCH_CODE", allow_fetch=False) == ""
+
+
 @check("模型載入：全部種子、分類器可預測")
 def _():
     n_seeds = len(S.resolve_model_paths(None, ensemble=True)[0])
@@ -151,6 +162,7 @@ def _():
         gold_df=gold,
         gold_note=note,
         boundary_weight=S.default_boundary_weight(cfg),
+        stock_code=code,
     )
     summary = result["summary"]
     assert summary["engine"] == S.ENGINE_STOCK
@@ -161,6 +173,8 @@ def _():
     )
     assert abs(summary["boundary_weight"] - 4.0) < 1e-9
     assert summary["direction_rate"] > 0.5
+    assert result["stock_code"] == "002415" and result["stock_name"] == "海康威视"
+    assert summary["stock_code"] == "002415" and summary["stock_name"] == "海康威视"
     base_n = summary["n_segments"]
 
     recoded = S.redecode_stock(result, boundary_weight=2.0, cfg=cfg)
@@ -169,6 +183,7 @@ def _():
     assert recoded["summary"]["n_segments"] >= 1
     assert abs(recoded["summary"]["n_segments"] - base_n) >= 0
     assert "_classifier" in recoded and "_extra_positions" in recoded
+    assert recoded["stock_code"] == "002415" and recoded["stock_name"] == "海康威视"
 
 
 @check("CSV 模式：DataFrame 直接推論（不重新載入）")

@@ -1,10 +1,11 @@
 # 股票走向識別（個股專用模型）詳細開發計劃
 
-- 日期：2026-12-18（最後更新：2026-12-21 03:45）
+- 日期：2026-12-18（最後更新：2026-12-21 19:15，v4 批次已抽取）
 - 範圍：**只做個股（A 股 + 美股），不含 ETF、指數、基金**
 - 方向：**方案 A（段級形狀分類器）為核心**；邊界採「段分類器評分 + 邊界頭 + DP 全域拼段」混合解碼（v2/v3 關閉 refine）
-- 狀態（2026-12-21）：**v3 完成**；134 窗／48 檔（A 24／US 24）、9,443 段、split v3 已凍結；v3 最終 hybrid（單 seed0、ext12 特徵、zigzag+extrema 候選）dev **0.7713**／test **0.7783**；dense seed0 dev 0.7639／test 0.7777 → test +0.0006，仍未達 +0.02 門檻；方向、段數比、MAE、A/US 均達標；分類器 mixed recall 0.608 未達初步 0.7
-- 目前階段：v3 資料標注、split v3、dense/段分類器重訓、dev-only 調參、最終 test 評估與文件更新完成；最終產物只部署 seed0（`artifacts/stock/`），v3 baseline 3-seed 保留在 `artifacts/stock/v3_baseline_3seed/`；股票版 GUI 已完成（`tools/predict_stock_gui.py`／`predict_stock_gui.bat`）；v3 test 已使用一次
+- 狀態（2026-12-21）：**v3 完成、v3 test 已封存**；134 窗／48 檔（A 24／US 24）、9,443 段、split v3 已凍結；v3 最終 hybrid（單 seed0、ext12 特徵、zigzag+extrema 候選）dev **0.7713**／test **0.7783**；dense seed0 dev 0.7639／test 0.7777 → test +0.0006，仍未達 +0.02 門檻；方向、段數比、MAE、A/US 均達標；分類器 mixed recall 0.608 未達初步 0.7
+- v4 準備（2026-12-21）：**新批次 24 檔／48 窗已抓入 `data/stock/non_labelled/`，等待人手標註**；`config.stock.toml` 已加入 12 檔新 A 股、`data/stock/split_v4_plan.json` 已產生（未凍結）；完整抽取與標註計劃見 **`stock_v4_plan.md`**
+- 目前階段：v3 資料標注、split v3、dense/段分類器重訓、dev-only 調參、最終 test 評估與文件更新完成；最終產物只部署 seed0（`artifacts/stock/`），v3 baseline 3-seed 保留在 `artifacts/stock/v3_baseline_3seed/`；股票版 GUI 已完成（`tools/predict_stock_gui.py`／`predict_stock_gui.bat`）；v3 test 已使用一次；下一步標註 v4 48 窗（`annotate_stock.bat`）
 - 相關現況：統一模型照舊凍結不動（`data/labelled` 206 窗、91 檔、6,851 段），股票專用資料全部走 `data/stock/` 與 `config.stock.toml`
 
 ---
@@ -54,8 +55,9 @@
 → dev +0.0074；test +0.0006（**未達** ≥baseline+0.02）。F1@5 ≥0.65、方向一致、A/US 市場（A −0.0020／US +0.0029）、段數比 0.85–1.15、MAE 1.213 < 1.350 均達標；分類器 mixed recall 0.608 未達初步 0.7。v3 test 已使用一次。
 
 ### 目前資料與下一步
-- 已標 **134 窗／48 檔**（A 24／US 24）、**9,443 段**、96,979 交易日；`data/stock/non_labelled` 尚餘 22 個原始檔（皆為既有符號的未標窗口，非本次 v3 新批）
-- v3 完成：split v3、validate（0 error／5,441 warn）、ext12 特徵、段資料集 v3、dense seed0（ext12、range weight 1.2）、段分類器（hpA、`class_weight_mult=[1,1,1.6,1]`）、dev-only 調參（zigzag/extrema 候選＋dw7/pen-7/merge2/topk75）、最終 test 一次、文件與備份；v3 test 已使用一次，後續改進須另立 split v4 或補新資料。
+- 已標 **134 窗／48 檔**（A 24／US 24）、**9,443 段**、96,979 交易日；`data/stock/non_labelled` 現在 70 個原始檔（22 個既有未標窗口＋v4 新增 48 窗）
+- v3 完成：split v3、validate（0 error／5,441 warn）、ext12 特徵、段資料集 v3、dense seed0（ext12、range weight 1.2）、段分類器（hpA、`class_weight_mult=[1,1,1.6,1]`）、dev-only 調參（zigzag/extrema 候選＋dw7/pen-7/merge2/topk75）、最終 test 一次、文件與備份；v3 test 已使用一次，v3 test 封存於 `data/stock/split_v3_test_freeze.json`（10 檔/28 窗），後續改進走 v4。
+- **v4 批次（2026-12-21 已抽取）**：新增 24 檔（A 12／US 12）×2 窗 = 48 窗、35,465 交易日；`annotation_batch_v4.json` 為 `ready_to_label`；`split_v4_plan.json` 全部 72 檔（train 32/90、dev 16/36、test 24/56；`awaiting_labels`）；`config.stock.toml` `[assets].stocks` 25→37 檔；`data/stock_record.csv` 152→200 列。**下一步：先以 `annotate_stock.bat` 標註 48 窗（dev 12 → train 8 → test 28），0 error 後凍結 `split_v4.json`／`split_v4_test_freeze.json`，再重訓與 dev-only 調參。** v4 完整計劃：`stock_v4_plan.md`。
 - 股票版 GUI 已完成並載入最終單 seed0（`tools/predict_stock_gui.py`／`predict_stock_gui.bat`，走勢圖可用「顯示視窗」下拉、交易日數、滾輪縮放、拖曳平移、雙擊還原，點表格列聚焦該段，鼠標移到 NAV 線附近顯示當日 NAV（log 模式另顯示 log(NAV)），`--selftest` 63 checks）；v3 baseline 3-seed 備份在 `artifacts/stock/v3_baseline_3seed/`、`docs/v3_baseline_3seed/`。
 
 ---

@@ -113,6 +113,7 @@ class StockPredictApp(PredictApp):
         self.zoom_preset_var = tk.StringVar(value="全部")
         self.zoom_days_var = tk.StringVar(value="—")
         self.zoom_info_var = tk.StringVar(value="尚未推論")
+        self.chart_title_var = tk.StringVar(value="走勢與預測分段")
 
     def _selected_engine(self) -> str:
         return S.ENGINE_STOCK
@@ -468,6 +469,9 @@ class StockPredictApp(PredictApp):
         hint = getattr(self, "chart_hint", None)
         if hint is not None:
             hint.configure(text="滾輪縮放 · 拖曳平移 · 雙擊還原")
+        title_label = getattr(self, "chart_title_label", None)
+        if title_label is not None:
+            title_label.configure(textvariable=self.chart_title_var)
         self._build_zoom_bar()
         # 點表格任一列，圖表直接放大到該段前後文，方便逐段檢查。
         self.table.bind("<<TreeviewSelect>>", self._on_table_select, add="+")
@@ -649,7 +653,15 @@ class StockPredictApp(PredictApp):
         self._init_hover_artists()
         self.canvas.draw_idle()
 
+    def _chart_title(self, result: dict) -> str:
+        code = str(result.get("stock_code") or "").strip()
+        name = str(result.get("stock_name") or "").strip()
+        if not code:
+            return "走勢與預測分段"
+        return f"{code} {name} · 走勢與預測分段" if name else f"{code} · 走勢與預測分段"
+
     def _apply_result(self, result: dict) -> None:
+        self.chart_title_var.set(self._chart_title(result))
         n = len(result["nav_df"].index)
         self._view_span = None
         self._view_end = n
@@ -661,6 +673,21 @@ class StockPredictApp(PredictApp):
         figure = super()._snapshot_figure(result)
         if result is self._current_result and figure.axes:
             self._apply_view_to_axes(figure.axes[0], result)
+        title = self._chart_title(result)
+        if title != "走勢與預測分段" and figure.axes:
+            ax = figure.axes[0]
+            x0, y0, width, height = ax.get_position().bounds
+            ax.set_position([x0, y0, width, height - 0.085])
+            figure.text(
+                0.014,
+                0.982,
+                title,
+                ha="left",
+                va="top",
+                color=INK,
+                fontsize=11,
+                fontweight="bold",
+            )
         return figure
 
     def _set_span_centered(self, new_span) -> None:
@@ -1185,6 +1212,13 @@ class StockPredictApp(PredictApp):
             else:
                 nav_df = request["nav_df"]
 
+            stock_name = ""
+            if actual_code:
+                stock_name = S.stock_display_name(
+                    actual_code,
+                    allow_fetch=bool(request.get("allow_fetch", True)),
+                    timeout=2.0,
+                )
             result = S.infer_stock(
                 nav_df,
                 request.get("model_dir"),
@@ -1193,6 +1227,8 @@ class StockPredictApp(PredictApp):
                 gold_df=gold_df,
                 gold_note=gold_note,
                 ensemble=bool(request.get("ensemble", True)),
+                stock_code=actual_code,
+                stock_name=stock_name,
             )
             if actual_code:
                 result["fund"] = actual_code
@@ -1345,6 +1381,18 @@ class StockPredictApp(PredictApp):
             check(summary.get("n_days") == 624, f"載入 {summary.get('n_days')} 交易日")
             check(summary.get("n_segments", 0) > 0, "有預測片段")
             check(result.get("fund") == fund, "結果補上股票代碼")
+            stock_name = str(result.get("stock_name") or "")
+            check(
+                bool(stock_name)
+                and stock_name == S.stock_display_name(fund, allow_fetch=False),
+                "結果補上股票名稱",
+            )
+            check(
+                self.chart_title_var.get()
+                == f"{fund} {stock_name} · 走勢與預測分段"
+                and bool(str(self.chart_title_label.cget("textvariable"))),
+                "圖表上方顯示股票代碼與名稱",
+            )
             check(
                 abs(float(summary.get("boundary_weight")) - default_weight) < 1e-9,
                 "推論套用預設 boundary_weight",
@@ -1490,6 +1538,11 @@ class StockPredictApp(PredictApp):
             pv0, pv1 = preview_ax.get_xlim()
             preview_bars = int(((preview_line_x >= pv0) & (preview_line_x <= pv1)).sum())
             check(preview_bars == 120, "匯出用快照沿用目前縮放視窗")
+            preview_texts = [text.get_text() for text in preview_figure.texts]
+            check(
+                any(fund in text and stock_name in text for text in preview_texts),
+                "匯出用圖表快照含股票代碼與名稱",
+            )
             self._reset_view()
             settle()
 
@@ -1614,6 +1667,10 @@ class StockPredictApp(PredictApp):
             )
             check(r2 is not None and r2.get("fund") == fund, "重新解碼保留股票代碼")
             check(
+                r2 is not None and r2.get("stock_name") == stock_name,
+                "重新解碼保留股票名稱",
+            )
+            check(
                 r2 is not None and len(r2["segments"]) >= 1,
                 "重新解碼仍有片段",
             )
@@ -1629,6 +1686,14 @@ class StockPredictApp(PredictApp):
             if dialog is None:
                 raise RuntimeError("匯出對話框沒有建立")
             check(dialog.summary_fund_text == fund, "匯出摘要顯示股票代碼")
+            expected_default = L.result_export_folder(result, ROOT / "outputs")
+            check(
+                Path(dialog.out_dir) == expected_default
+                and str(dialog.dir_var.get()).endswith(
+                    f"outputs{os.sep}{expected_default.name}{os.sep}"
+                ),
+                "匯出預設目的地是 outputs/<股票代碼>_<起日>_<迄日>/",
+            )
             export_dir = ROOT / "data" / ".tmp" / "stock_gui_export_selftest"
             if export_dir.exists():
                 for old in export_dir.iterdir():
@@ -1689,6 +1754,10 @@ class StockPredictApp(PredictApp):
                 check(
                     csv_result["summary"].get("engine") == S.ENGINE_STOCK,
                     "CSV 模式仍使用股票模型",
+                )
+                check(
+                    self.chart_title_var.get() == "走勢與預測分段",
+                    "CSV 模式圖表標題回到預設",
                 )
             self.source_var.set(SOURCE_FUND)
             self._on_source_change()

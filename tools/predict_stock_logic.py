@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import re
 import sys
 from pathlib import Path
@@ -38,6 +39,7 @@ import predict_logic as L  # noqa: E402
 from trendseg import dataio  # noqa: E402
 from trendseg import eval as E  # noqa: E402
 from trendseg import stock_common as SC  # noqa: E402
+from trendseg import stockfetch as SF  # noqa: E402
 from trendseg import stock_eval as SE  # noqa: E402
 from trendseg import segment_decode as SD  # noqa: E402
 from trendseg import segment_model as SM  # noqa: E402
@@ -58,6 +60,10 @@ DEFAULT_MODEL_DIR = ROOT / "artifacts" / "stock"
 MIN_BOUNDARY_WEIGHT = 0.0
 MAX_BOUNDARY_WEIGHT = 10.0
 MODEL_DIR_HINT = "artifacts/stock"
+
+_NAME_TABLE_PATH = ROOT / "data" / "stock" / "symbol_names.json"
+_BATCH_SPEC_DIR = ROOT / "data" / "stock"
+_NAME_CACHE: dict[str, str] = {}
 
 _DENSE_RE = re.compile(r"^dense_seed(\d+)_params\.npz$")
 _CLF_RE = re.compile(r"^segment_clf_seed(\d+)\.pkl$")
@@ -101,6 +107,112 @@ def validate_boundary_weight(value) -> float:
             f"邊界權重必須在 {MIN_BOUNDARY_WEIGHT:g}–{MAX_BOUNDARY_WEIGHT:g} 之間"
         )
     return number
+
+
+def _symbol_key(code) -> str:
+    """代碼 → 名稱表使用的 canonical key；無法正規化時退回大寫原文。"""
+    text = str(code or "").strip()
+    if not text:
+        return ""
+    try:
+        return SF.normalize_code(text).upper()
+    except Exception:  # noqa: BLE001 - 名稱查詢不應因怪代碼中斷推論
+        return text.upper()
+
+
+def _batch_spec_symbol_key(symbol: str, market: str) -> str:
+    text = str(symbol or "").strip().upper()
+    if not text:
+        return ""
+    market = str(market or "").strip().upper()
+    if market == "US" or text.startswith("US."):
+        base = text[3:] if text.startswith("US.") else text
+        return f"US.{base}".upper()
+    try:
+        return SF.normalize_code(text).upper()
+    except Exception:  # noqa: BLE001
+        return text.upper()
+
+
+def _load_local_name_tables() -> tuple[dict[str, str], list[dict]]:
+    """本地名稱來源：符號表 JSON、stock_record.csv、annotation batch specs。"""
+    names: dict[str, str] = {}
+    records: list[dict] = []
+
+    try:
+        payload = json.loads(_NAME_TABLE_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        payload = {}
+    if isinstance(payload, dict):
+        for key, value in payload.items():
+            text = str(value or "").strip()
+            if text:
+                names.setdefault(_symbol_key(key), text)
+
+    names.update(_NAME_CACHE)
+
+    try:
+        for record in SF.read_records():
+            record_names = str(record.name or "").strip()
+            if record_names:
+                records.append(
+                    {
+                        "key": _symbol_key(record.code),
+                        "name": record_names,
+                    }
+                )
+    except Exception:  # noqa: BLE001
+        pass
+
+    for spec_path in sorted(_BATCH_SPEC_DIR.glob("annotation_batch_*.json")):
+        try:
+            payload = json.loads(spec_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for entry in payload.get("symbols") or []:
+            name = str(entry.get("name") or "").strip()
+            if not name:
+                continue
+            key = _batch_spec_symbol_key(
+                str(entry.get("symbol") or ""), str(entry.get("market") or "")
+            )
+            if key:
+                records.append({"key": key, "name": name})
+    return names, records
+
+
+def stock_display_name(
+    code,
+    *,
+    allow_fetch: bool = False,
+    timeout: float = 2.0,
+) -> str:
+    """回傳股票顯示名稱；先查本機表，找不到才可選擇向網路查詢。
+
+    來源依序：``data/stock/symbol_names.json``、``stock_record.csv``、
+    ``data/stock/annotation_batch_*.json`` 的 symbols，最後才是
+    ``stockfetch.stock_name``（僅在 ``allow_fetch=True`` 時）。失敗一律回
+    空字串，讓圖表仍可只顯示代碼。
+    """
+    key = _symbol_key(code)
+    if not key:
+        return ""
+    names, records = _load_local_name_tables()
+    name = names.get(key, "")
+    if name:
+        return name
+    for record in records:
+        if record["key"] == key and record["name"]:
+            return record["name"]
+    if allow_fetch:
+        try:
+            fetched = SF.stock_name(key, timeout=timeout).strip()
+        except Exception:  # noqa: BLE001 - 名稱只是裝飾，失敗不應擋推論
+            fetched = ""
+        if fetched:
+            _NAME_CACHE[key] = fetched
+            return fetched
+    return ""
 
 
 def resolve_model_dir(path: Path | str | None = None) -> Path:
@@ -346,6 +458,8 @@ def _stock_result_from_segments(
     classifier,
     extra_positions: list[int],
     n_model_seeds: int,
+    stock_code: str | None = None,
+    stock_name: str | None = None,
 ) -> dict:
     ecfg = _decode_overrides(cfg, boundary_weight)
     merge_span = dataio.cfg_get(
@@ -378,6 +492,13 @@ def _stock_result_from_segments(
     summary["engine_text"] = ENGINE_STOCK_LABEL
     summary["stock_model_dir"] = str(model_dir)
     summary["n_model_seeds"] = int(n_model_seeds)
+    code_text = str(stock_code or "").strip()
+    if code_text:
+        name_text = str(stock_name or "").strip()
+        result["stock_code"] = code_text
+        result["stock_name"] = name_text
+        summary["stock_code"] = code_text
+        summary["stock_name"] = name_text
     return result
 
 
@@ -391,6 +512,8 @@ def infer_stock(
     gold_note: str | None = None,
     ensemble: bool = True,
     model_name: str | None = None,
+    stock_code: str | None = None,
+    stock_name: str | None = None,
 ) -> dict:
     """用股票 v3 模型做一次完整推論。
 
@@ -430,6 +553,9 @@ def infer_stock(
     )
     segments = SD.segments_to_labels(decoded["segments"], index)
     name = model_name or bundle["model_name"]
+    code_text = str(stock_code or "").strip()
+    if code_text and stock_name is None:
+        stock_name = stock_display_name(code_text, allow_fetch=False)
     return _stock_result_from_segments(
         nav_df=frame,
         segments=segments,
@@ -445,6 +571,8 @@ def infer_stock(
         classifier=bundle["classifier"],
         extra_positions=extra,
         n_model_seeds=len(bundle["dense_params"]),
+        stock_code=code_text,
+        stock_name=stock_name,
     )
 
 
@@ -507,6 +635,8 @@ def redecode_stock(
             (result.get("summary") or {}).get("n_model_seeds")
             or len(resolve_model_paths(result.get("stock_model_dir"), ensemble=True)[0])
         ),
+        stock_code=result.get("stock_code"),
+        stock_name=result.get("stock_name"),
     )
 
 
@@ -525,6 +655,7 @@ __all__ = [
     "describe_model_dir",
     "load_stock_bundle",
     "resolve_fund_code",
+    "stock_display_name",
     "load_stock_window",
     "infer_stock",
     "redecode_stock",

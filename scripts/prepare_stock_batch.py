@@ -1,16 +1,17 @@
 # -*- coding: utf-8 -*-
-"""把新的股票代號／時間段批次抓進 `data/stock/non_labelled` 並產生 v3 split 計畫。
+"""把新的股票代號／時間段批次抓進 `data/stock/non_labelled` 並產生 split 計畫。
 
-批次設定檔（預設 ``data/stock/annotation_batch_v3.json``）列出新 symbol、標注前
+批次設定檔（預設 ``data/stock/annotation_batch_v4.json``）列出新 symbol、標注前
 固定的 split 指派，以及每個 symbol 的窗口；本腳本：
 
-1. 讀 ``[stock_split].base_file``（或計畫指定的 base_split）的凍結 ``by_symbol``，
-   用 :func:`trendseg.stock_split.extend_split` 加入新 symbol，舊 symbol 分組不動。
+1. 讀批次設定 ``base_split``（或 ``[stock_split].base_file``）的凍結
+   ``by_symbol``，用 :func:`trendseg.stock_split.extend_split` 加入新 symbol，
+   舊 symbol 分組不動。
 2. 逐窗用 ``stockfetch.get_range`` 取資料，寫成
    ``data/stock/non_labelled/<代碼>_<實際起>_<實際迄>.csv``，並記錄到
    ``data/stock_record.csv``；不改動 labelled。
 3. 把實際日期、檔名、列數寫回批次設定檔，並寫出
-   ``data/stock/split_v3_plan.json``（尚未啟用；等全部標注完成才凍結成 v3）。
+   ``data/stock/split_v4_plan.json``（尚未啟用；等全部標注完成才凍結新版本）。
 
 用法::
 
@@ -39,8 +40,8 @@ from trendseg import stock_split as SS  # noqa: E402
 from trendseg import stockfetch  # noqa: E402
 from trendseg.fileio import atomic_write_text  # noqa: E402
 
-DEFAULT_SPEC = ROOT / "data" / "stock" / "annotation_batch_v3.json"
-DEFAULT_PLAN = ROOT / "data" / "stock" / "split_v3_plan.json"
+DEFAULT_SPEC = ROOT / "data" / "stock" / "annotation_batch_v4.json"
+DEFAULT_PLAN = ROOT / "data" / "stock" / "split_v4_plan.json"
 
 
 def _rel(path: Path | str) -> str:
@@ -291,12 +292,14 @@ def prepare_batch(
     out_spec["status"] = "ready_to_label"
     out_spec["updated_at"] = datetime.now().isoformat(timespec="seconds")
     plan_path_raw = spec.get("planned_split") or _rel(DEFAULT_PLAN)
+    planned_version = str(spec.get("planned_version") or "stock_split_v3_plan")
     plan = build_split_plan(
         base_doc,
         assignments,
         base_split=_rel(base_path),
         batch=_rel(spec_path),
         pending_windows=pending_windows,
+        version=planned_version,
     )
     plan["generated_at"] = datetime.now().isoformat(timespec="seconds")
     if spec.get("planned_split"):
@@ -313,7 +316,7 @@ def prepare_batch(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="抓取新股票代號批次並產生 v3 split 計畫")
+    parser = argparse.ArgumentParser(description="抓取新股票代號批次並產生 split 計畫")
     parser.add_argument("--config", default=str(ROOT / "config.stock.toml"))
     parser.add_argument("--spec", default=str(DEFAULT_SPEC), help="批次設定 JSON")
     parser.add_argument("--dry-run", action="store_true", help="只驗證/列印，不連網、不寫檔")

@@ -1,0 +1,709 @@
+{
+  "batch": "stock_batch_v4",
+  "created_at": "2026-12-21",
+  "base_split": "data/stock/split_v3.json",
+  "planned_split": "data/stock/split_v4_plan.json",
+  "planned_version": "stock_split_v4_plan",
+  "adjust": "hfq",
+  "status": "ready_to_label",
+  "rationale": "v4 新資料批次：新增 24 個從未出現的股票代號（A 12 + US 12），每檔 2 個窗口（合計 48 窗）。新時期以 2008-2010 與 2018-2020 為主，較晚上市者用上市後最早可用的 3 年窗口；新 split 以 sha256('stock_v4_20261221:'+symbol) 排序預先指派（A/US 各 test 7、dev 3、train 2），舊 v3 分組不動。v3 test 已封存；v4 主要乾淨評估集為本批新 test 的 14 檔/28 窗。",
+  "symbols": [
+    {
+      "symbol": "000001",
+      "name": "平安銀行",
+      "market": "A",
+      "split": "test",
+      "note": "銀行",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/000001_20080102_20101231.csv",
+          "rows": 668,
+          "source": "tencent",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/000001_20180102_20201231.csv",
+          "rows": 730,
+          "source": "tencent",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "000002",
+      "name": "萬科A",
+      "market": "A",
+      "split": "train",
+      "note": "房地產",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/000002_20080102_20101231.csv",
+          "rows": 726,
+          "source": "tencent",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/000002_20180102_20201231.csv",
+          "rows": 730,
+          "source": "tencent",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "000333",
+      "name": "美的集團",
+      "market": "A",
+      "split": "test",
+      "note": "家電；2013-09 上市，早期窗用上市後首個完整年度起 2014-2016",
+      "windows": [
+        {
+          "requested_start": "2014-01-02",
+          "requested_end": "2016-12-30",
+          "start": "2014-01-02",
+          "end": "2016-12-30",
+          "file": "data/stock/non_labelled/000333_20140102_20161230.csv",
+          "rows": 711,
+          "source": "tencent",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2020-01-02",
+          "requested_end": "2022-12-30",
+          "start": "2020-01-02",
+          "end": "2022-12-30",
+          "file": "data/stock/non_labelled/000333_20200102_20221230.csv",
+          "rows": 728,
+          "source": "tencent",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "000725",
+      "name": "京東方A",
+      "market": "A",
+      "split": "dev",
+      "note": "面板／顯示",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/000725_20080102_20101231.csv",
+          "rows": 709,
+          "source": "tencent",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/000725_20180102_20201231.csv",
+          "rows": 730,
+          "source": "tencent",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "002594",
+      "name": "比亞迪",
+      "market": "A",
+      "split": "dev",
+      "note": "新能源車；2011-06 上市，早期窗 2013-2015",
+      "windows": [
+        {
+          "requested_start": "2013-01-04",
+          "requested_end": "2015-12-31",
+          "start": "2013-01-04",
+          "end": "2015-12-31",
+          "file": "data/stock/non_labelled/002594_20130104_20151231.csv",
+          "rows": 717,
+          "source": "tencent",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/002594_20180102_20201231.csv",
+          "rows": 730,
+          "source": "tencent",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "600000",
+      "name": "浦發銀行",
+      "market": "A",
+      "split": "test",
+      "note": "銀行",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/600000_20080102_20101231.csv",
+          "rows": 717,
+          "source": "tencent",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/600000_20180102_20201231.csv",
+          "rows": 730,
+          "source": "tencent",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "600050",
+      "name": "中國聯通",
+      "market": "A",
+      "split": "test",
+      "note": "電信營運",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/600050_20080102_20101231.csv",
+          "rows": 719,
+          "source": "tencent",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/600050_20180102_20201231.csv",
+          "rows": 730,
+          "source": "tencent",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "600104",
+      "name": "上汽集團",
+      "market": "A",
+      "split": "test",
+      "note": "汽車",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/600104_20080102_20101231.csv",
+          "rows": 719,
+          "source": "tencent",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/600104_20180102_20201231.csv",
+          "rows": 730,
+          "source": "tencent",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "600438",
+      "name": "通威股份",
+      "market": "A",
+      "split": "dev",
+      "note": "光伏／農業",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/600438_20080102_20101231.csv",
+          "rows": 714,
+          "source": "tencent",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/600438_20180102_20201231.csv",
+          "rows": 730,
+          "source": "tencent",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "600690",
+      "name": "海爾智家",
+      "market": "A",
+      "split": "test",
+      "note": "家電",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/600690_20080102_20101231.csv",
+          "rows": 718,
+          "source": "tencent",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/600690_20180102_20201231.csv",
+          "rows": 728,
+          "source": "tencent",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "600809",
+      "name": "山西汾酒",
+      "market": "A",
+      "split": "train",
+      "note": "白酒",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/600809_20080102_20101231.csv",
+          "rows": 726,
+          "source": "tencent",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/600809_20180102_20201231.csv",
+          "rows": 720,
+          "source": "tencent",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "601668",
+      "name": "中國建築",
+      "market": "A",
+      "split": "test",
+      "note": "建築；2009-07 上市，早期窗 2010-2012",
+      "windows": [
+        {
+          "requested_start": "2010-01-04",
+          "requested_end": "2012-12-31",
+          "start": "2010-01-04",
+          "end": "2012-12-31",
+          "file": "data/stock/non_labelled/601668_20100104_20121231.csv",
+          "rows": 722,
+          "source": "tencent",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/601668_20180102_20201231.csv",
+          "rows": 730,
+          "source": "tencent",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "ADBE",
+      "name": "Adobe",
+      "market": "US",
+      "split": "test",
+      "note": "軟件",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/ADBE_20080102_20101231.csv",
+          "rows": 757,
+          "source": "yahoo",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/ADBE_20180102_20201231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "AMD",
+      "name": "AMD",
+      "market": "US",
+      "split": "test",
+      "note": "半導體",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/AMD_20080102_20101231.csv",
+          "rows": 757,
+          "source": "yahoo",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/AMD_20180102_20201231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "AVGO",
+      "name": "Broadcom",
+      "market": "US",
+      "split": "test",
+      "note": "半導體；2009-08 上市，早期窗 2010-2012",
+      "windows": [
+        {
+          "requested_start": "2010-01-04",
+          "requested_end": "2012-12-31",
+          "start": "2010-01-04",
+          "end": "2012-12-31",
+          "file": "data/stock/non_labelled/AVGO_20100104_20121231.csv",
+          "rows": 754,
+          "source": "yahoo",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/AVGO_20180102_20201231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "BAC",
+      "name": "Bank of America",
+      "market": "US",
+      "split": "test",
+      "note": "銀行",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/BAC_20080102_20101231.csv",
+          "rows": 757,
+          "source": "yahoo",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/BAC_20180102_20201231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "C",
+      "name": "Citigroup",
+      "market": "US",
+      "split": "train",
+      "note": "銀行",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/C_20080102_20101231.csv",
+          "rows": 757,
+          "source": "yahoo",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/C_20180102_20201231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "CVX",
+      "name": "Chevron",
+      "market": "US",
+      "split": "train",
+      "note": "能源",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/CVX_20080102_20101231.csv",
+          "rows": 757,
+          "source": "yahoo",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/CVX_20180102_20201231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "INTC",
+      "name": "Intel",
+      "market": "US",
+      "split": "test",
+      "note": "半導體",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/INTC_20080102_20101231.csv",
+          "rows": 757,
+          "source": "yahoo",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/INTC_20180102_20201231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "NFLX",
+      "name": "Netflix",
+      "market": "US",
+      "split": "dev",
+      "note": "串流媒體",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/NFLX_20080102_20101231.csv",
+          "rows": 757,
+          "source": "yahoo",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/NFLX_20180102_20201231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "PEP",
+      "name": "PepsiCo",
+      "market": "US",
+      "split": "dev",
+      "note": "消費品",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/PEP_20080102_20101231.csv",
+          "rows": 757,
+          "source": "yahoo",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/PEP_20180102_20201231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "PFE",
+      "name": "Pfizer",
+      "market": "US",
+      "split": "dev",
+      "note": "製藥",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/PFE_20080102_20101231.csv",
+          "rows": 757,
+          "source": "yahoo",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/PFE_20180102_20201231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "QCOM",
+      "name": "Qualcomm",
+      "market": "US",
+      "split": "test",
+      "note": "半導體",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/QCOM_20080102_20101231.csv",
+          "rows": 757,
+          "source": "yahoo",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/QCOM_20180102_20201231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "fetched"
+        }
+      ]
+    },
+    {
+      "symbol": "WFC",
+      "name": "Wells Fargo",
+      "market": "US",
+      "split": "test",
+      "note": "銀行",
+      "windows": [
+        {
+          "requested_start": "2008-01-02",
+          "requested_end": "2010-12-31",
+          "start": "2008-01-02",
+          "end": "2010-12-31",
+          "file": "data/stock/non_labelled/WFC_20080102_20101231.csv",
+          "rows": 757,
+          "source": "yahoo",
+          "status": "fetched"
+        },
+        {
+          "requested_start": "2018-01-02",
+          "requested_end": "2020-12-31",
+          "start": "2018-01-02",
+          "end": "2020-12-31",
+          "file": "data/stock/non_labelled/WFC_20180102_20201231.csv",
+          "rows": 756,
+          "source": "yahoo",
+          "status": "fetched"
+        }
+      ]
+    }
+  ],
+  "updated_at": "2026-12-21T19:12:43"
+}

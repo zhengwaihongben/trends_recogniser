@@ -87,6 +87,7 @@ __all__ = [
     "redecode",
     "segment_rows",
     "EXPORT_KINDS",
+    "result_export_folder",
     "suggest_export_path",
     "segments_dataframe",
     "daily_dataframe",
@@ -1311,6 +1312,21 @@ def _jsonable(value):
 def _optional_float(value) -> float | None:
     out = float(value)
     return None if not math.isfinite(out) else out
+
+
+def result_export_folder(result, base_dir=None) -> Path:
+    """每次推論的自動匯出資料夾：``<base>/<fund>_<startYYYY-MM-DD>_<endYYYY-MM-DD>/``。
+
+    基金或股票代碼取自結果（summary.fund → result.fund → window／attrs），
+    起迄日取自 summary，缺日期時用 index 首尾交易日。預設 base 是專案根的
+    ``outputs/``；只計算路徑，真正寫檔時才建立資料夾。代碼中的 Windows
+    檔名非法字元會換成 ``_``，避免造出無法開啟的資料夾。
+    """
+    index = _result_index(result)
+    fund, start, end = _window_bounds(result, index)
+    code = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", str(fund)).strip(" .") or "window"
+    base = PROJECT_ROOT / "outputs" if base_dir is None else _resolve_path(base_dir)
+    return base / f"{code}_{start:%Y-%m-%d}_{end:%Y-%m-%d}"
 
 
 def suggest_export_path(result, kind: str, out_dir=None) -> Path:
