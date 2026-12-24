@@ -4,7 +4,7 @@
 
 # trends_recogniser
 
-A **trend segmentation labeling** project for fund NAV curves: it splits a NAV history into consecutive segments of "uptrend / downtrend / sideways range" and marks the turning points. The output is segmented label data ready for machine-learning training and programmatic validation.
+A **trend segmentation labeling** project for stock price and fund NAV curves: it splits a price or a NAV history into consecutive segments of "uptrend / downtrend / sideways range" and marks the turning points. The output is segmented label data ready for machine-learning training and programmatic validation.
 
 **This is a standalone project**: it was conceptually inspired by NAV event detection in `fund_analyzer`, but it is not a sub-project of it and does not depend on its code or data formats. It installs, runs and ships on its own; the only contact point is the optional integration described in [`docs/fund_analyzer_整合開發說明.md`](docs/fund_analyzer_整合開發說明.md). The goal is not trading signals but an objective description of "what trend is this stretch in". The z-score event detection in `fund_analyzer` catches 1–11 trading-day spikes; this project works at the 1–5 month trend scale.
 
