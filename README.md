@@ -46,6 +46,14 @@
 
 環境與手動執行方式見 §5.6。
 
+### 1.4 展示
+
+[模型劃分趨勢](trends_recogniser_display/display_NVDA.mp4)
+
+[人工標注](trends_recogniser_display/manual_annotation.png)
+
+其他展示內容可見於 [trends_recogniser_display](trends_recogniser_display)
+
 ## 2. 目錄結構
 
 ```

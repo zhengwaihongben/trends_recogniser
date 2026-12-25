@@ -46,6 +46,14 @@ The interface contract and per-key settings are in [`docs/ml_training_architectu
 
 Environment and manual commands are in §5.6.
 
+### 1.4 Display
+
+[Model segementing trends](trends_recogniser_display/display_NVDA.mp4)
+
+[Manual Annotation](trends_recogniser_display/manual_annotation.png)
+
+Other exhibits can be viewed at [trends_recogniser_display](trends_recogniser_display)
+
 ## 2. Directory Layout
 
 ```
